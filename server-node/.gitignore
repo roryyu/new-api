@@ -1,0 +1,16 @@
+node_modules/
+dist/
+logs/
+*.tsbuildinfo
+.env
+generated/
+.cache/
+.scratch/
+# Emitted from src/db/schema/tables; the migration trees under prisma/ are kept.
+prisma/*/main/schema.prisma
+prisma/*/log/schema.prisma
+prisma/*/main/partial-indexes.sql
+prisma/*/log/partial-indexes.sql
+prisma/*/main/prisma.config.mjs
+prisma/*/log/prisma.config.mjs
+one-api.db*
