@@ -22,7 +22,7 @@ import { RelayAuthGuard, getRelayAccess } from '../relay/relay-auth.guard';
 import { resolveAdvancedCustomRoute } from '../relay/upstream/advanced-custom-route';
 import { GeminiUpstreamService, type GeminiUpstreamResult } from '../relay/upstream/gemini-transport';
 import { OpenAIUpstreamService, type UpstreamTransportResult } from '../relay/upstream/openai-transport';
-import { openAIErrorBody, relayNotFound, relayNotImplemented } from '../http/error-shapes';
+import { openAIErrorBody, relayNotFound } from '../http/error-shapes';
 import { BillingService, type BillingSession, type Settlement } from '../service/billing-session';
 import { ChannelAffinityService } from '../service/channel-affinity';
 import { ChannelHealthService } from '../service/channel-health';
@@ -87,8 +87,13 @@ export class RelayGeminiController {
       next();
       return;
     }
+    // `router/relay-router.go:203-208`: Veo's `:predictLongRunning` is offered to
+    // a plugin route that declares it, and without one it "stays with the relay" —
+    // the plugin dispatcher calls `c.Next()`, so authentication and channel
+    // selection still run. Delegating to the Gemini handler below keeps that order
+    // instead of answering a 501 that Go only uses for explicit stub routes.
     if (await this.nativeRoutes.dispatch(req, res, () => undefined)) return;
-    relayNotImplemented(res);
+    next();
   }
 
   @Post(GEMINI_MODEL_PATHS)

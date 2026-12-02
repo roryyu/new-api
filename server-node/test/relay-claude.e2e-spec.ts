@@ -1355,7 +1355,7 @@ describe('the native Claude relay', () => {
       expect(row).toMatchObject({ model_name: request.model, quota: 44n });
     });
 
-    it('uses configured base paths and auth for NewAPI and Sub2API without forwarding Claude beta headers', async () => {
+    it('uses configured base paths and auth for NewAPI and Sub2API, forwarding the request query but not Claude beta headers', async () => {
       await database.main.option.update({
         where: { key: 'claude' },
         data: {
@@ -1377,7 +1377,9 @@ describe('the native Claude relay', () => {
         const captured = upstreamRequests.at(-1)!;
         const url = new URL(captured.path, upstreamOrigin);
         expect(url.pathname).toBe(fixture.path);
-        expect(url.searchParams.has('beta')).toBe(false);
+        // Go's RelayInfo.RequestURLPath is c.Request.URL.String(), so the original
+        // ?beta=true query is carried through for NewAPI/Sub2API channel types.
+        expect(url.searchParams.get('beta')).toBe('true');
         expect(captured.headers.authorization).toBe(`Bearer ${fixture.secret}`);
         expect(captured.headers['x-api-key']).toBe(fixture.secret);
         expect(captured.headers['anthropic-version']).toBe('2024-10-22');

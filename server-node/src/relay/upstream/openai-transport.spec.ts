@@ -1455,7 +1455,7 @@ describe('OpenAIUpstreamService', () => {
     );
   });
 
-  it('uses the default OpenRouter URL and rejects unsupported endpoints before fetch', async () => {
+  it('uses the default OpenRouter URL and rejects responses/compact before fetch', async () => {
     const fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(
       JSON.stringify({ choices: [], usage: { prompt_tokens: 1, completion_tokens: 0, total_tokens: 1 } }),
       { status: 200, headers: { 'content-type': 'application/json' } },
@@ -1468,15 +1468,15 @@ describe('OpenAIUpstreamService', () => {
         new AbortController().signal,
       );
       expect(fetchSpy.mock.calls[0][0]).toBe('https://openrouter.ai/api/v1/chat/completions');
-      for (const endpoint of ['responses', 'responses/compact', 'embeddings', 'rerank', 'images/generations', 'audio/speech'] as const) {
-        await expect(service.forward(
-          { type: CHANNEL_TYPE_OPENROUTER, base_url: 'https://openrouter.ai/api', key: 'secret', header_override: null, param_override: null },
-          'openai/gpt-5',
-          { model: 'original' },
-          new AbortController().signal,
-          endpoint,
-        )).rejects.toThrow('channel does not support this endpoint');
-      }
+      // Go only gates responses/compact by api type (relay/responses_request.go:26);
+      // every other endpoint on an OpenAI-shaped channel is forwarded as-is.
+      await expect(service.forward(
+        { type: CHANNEL_TYPE_OPENROUTER, base_url: 'https://openrouter.ai/api', key: 'secret', header_override: null, param_override: null },
+        'openai/gpt-5',
+        { model: 'original' },
+        new AbortController().signal,
+        'responses/compact',
+      )).rejects.toThrow('unsupported endpoint "/v1/responses/compact" for api type 25');
       expect(fetchSpy).toHaveBeenCalledTimes(1);
     } finally {
       fetchSpy.mockRestore();
@@ -2040,7 +2040,7 @@ describe('OpenAIUpstreamService', () => {
     expect(requests[3].body).toEqual({ model: 'grok-imagine-image', prompt: 'cat', n: 2, response_format: 'url' });
   });
 
-  it('uses the default xAI URL and rejects unsupported endpoints before fetch', async () => {
+  it('uses the default xAI URL and rejects responses/compact before fetch', async () => {
     const fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(
       JSON.stringify({ choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }),
       { status: 200, headers: { 'content-type': 'application/json' } },
@@ -2068,15 +2068,14 @@ describe('OpenAIUpstreamService', () => {
         'https://api.x.ai/v1/moderations',
         'https://api.x.ai/v1/images/generations',
       ]);
-      for (const endpoint of ['embeddings', 'rerank', 'audio/speech', 'responses/compact'] as const) {
-        await expect(service.forward(
-          { type: 48, base_url: 'https://api.x.ai', key: 'xai-secret', header_override: null, param_override: null },
-          'grok-4',
-          { model: 'original' },
-          new AbortController().signal,
-          endpoint,
-        )).rejects.toThrow('channel does not support this endpoint');
-      }
+      // xAI maps to api type 27, which Go excludes from SupportsResponsesCompact.
+      await expect(service.forward(
+        { type: 48, base_url: 'https://api.x.ai', key: 'xai-secret', header_override: null, param_override: null },
+        'grok-4',
+        { model: 'original' },
+        new AbortController().signal,
+        'responses/compact',
+      )).rejects.toThrow('unsupported endpoint "/v1/responses/compact" for api type 27');
       expect(fetchSpy).toHaveBeenCalledTimes(4);
     } finally {
       fetchSpy.mockRestore();

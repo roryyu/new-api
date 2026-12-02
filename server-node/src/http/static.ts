@@ -10,7 +10,7 @@
  * Applied to these paths: the plugin dispatcher (in `NoRouteService`), the
  * `GlobalWebRateLimit`/`GlobalStaticRateLimit` budgets (in `NoRouteService`,
  * ahead of this handler), and the gzip compression gin-contrib/gzip applies to
- * non-build-file answers (the JSON 404/501 and the SPA document).
+ * non-build-file answers (the JSON 404 and the SPA document).
  *
  * Not applied to these paths: the web-path arm of `AccessTokenAudit` (the Node
  * port audits only `/api` requests). The global gzip middleware stays off
@@ -22,7 +22,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 
-import { relayNotImplemented, relayNotFound } from './error-shapes';
+import { relayNotFound } from './error-shapes';
 import { routeTag } from './route-tag';
 import { marshal } from '../common/json';
 import { logText } from '../common/log-text';
@@ -37,14 +37,6 @@ const CACHE_VERSION = 'b688f2fb5be447c25e5aa3bd063087a83db32a288bf6a4f35f2d8db31
  * `/assets` is a file tree, so a miss there is a missing file, not an API.
  */
 const NOT_FOUND_PREFIXES = ['/v1', '/api', '/assets'];
-
-/**
- * Route groups registered in `router/` but not ported to Node yet. A path under
- * one of these is a route the gateway is missing, which is why the answer is
- * 501 `api_not_implemented` and not a 404 that would tell an SDK the URL is
- * wrong. Each entry leaves this list when its controller is ported.
- */
-const UNIMPLEMENTED_PREFIXES = ['/v1', '/v1beta', '/api', '/dashboard', '/pg', '/mj'];
 
 /**
  * `frontendFS.Exists("/", path)` for the GlobalWebRateLimit static/web budget
@@ -62,8 +54,8 @@ function applyCacheHeaders(res: Response, requestUri: string): void {
 
 /**
  * gin-contrib/gzip's `compress(c)`: invoked for every path that is not a build
- * file, it compresses whatever the chain writes afterwards — here the JSON
- * 404/501 bodies and the SPA document — when the client accepts gzip.
+ * file, it compresses whatever the chain writes afterwards — here the JSON 404
+ * body and the SPA document — when the client accepts gzip.
  */
 function compressResponses(req: Request, res: Response): void {
   const accept = req.headers['accept-encoding'];
@@ -125,13 +117,7 @@ export function createWebFallback(webRoot: string): RequestHandler {
     compressResponses(req, res);
 
     // Go checks `c.Request.RequestURI`, the escaped path plus query, so a
-    // prefixed directory cannot slip through as a document. An unported route
-    // group is checked first: its paths are missing features, not bad URLs.
-    if (UNIMPLEMENTED_PREFIXES.some((prefix) => req.originalUrl.startsWith(prefix))) {
-      relayNotImplemented(res);
-      return;
-    }
-
+    // prefixed directory cannot slip through as a document.
     if (NOT_FOUND_PREFIXES.some((prefix) => req.originalUrl.startsWith(prefix))) {
       // `controller/relay.go:478` names `c.Request.URL.Path`: the path with no
       // query. Echoing `req.originalUrl` here would repeat a credential that

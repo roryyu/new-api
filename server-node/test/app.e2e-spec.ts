@@ -220,36 +220,48 @@ describe('the gateway serving HTTP with a trusted loopback proxy', () => {
     await gateway.close();
   });
 
-  it('answers every unported route group with a real 501 in the relay error shape', async () => {
-    // These prefixes are routes `router/` registers in Go that this port has not
-    // implemented. The answer must be a status an SDK understands rather than a
-    // silent proxy to the Go binary, and not a 404 that claims the URL is wrong.
-    // Each group leaves this list when its controller is ported.
-    const cases: [string, string][] = [
-      ['GET', '/api/status'],
-      ['GET', '/v1/realtime'],
-      ['GET', '/pg/pricing'],
-      ['GET', '/dashboard/billing'],
-      ['POST', '/mj/submit/imagine'],
-      ['GET', '/v1beta/models/gemini-pro'],
-    ];
+  it('serves the ported route groups and answers the rest as Go does', async () => {
+    // These paths used to answer 501 while their controllers were being ported,
+    // which is exactly the fallback that has to disappear for the Go tree to be
+    // deletable. Each is now Go's own answer: the console bootstrap document, two
+    // token-authenticated relay entry points that reject an anonymous client, and
+    // the `NoRoute` JSON 404 for a method/path combination `router/` never
+    // registers. The SPA fallbacks (`/pg`, `/dashboard`) are covered by the
+    // frontend-build suite below, where the document actually exists.
+    const status = await probe(gateway, 'GET', '/api/status');
+    expect(status.status).toBe(200);
+    expect(JSON.parse(status.body)).toMatchObject({ success: true, message: '' });
 
-    for (const [method, urlPath] of cases) {
+    const unauthenticated: [string, string][] = [
+      ['GET', '/v1/realtime'],
+      ['POST', '/mj/submit/imagine'],
+    ];
+    for (const [method, urlPath] of unauthenticated) {
       const result = await probe(gateway, method, urlPath, {
         headers: { 'content-type': 'application/json' },
         body: method === 'GET' ? undefined : '{}',
       });
-      expect([urlPath, result.status]).toEqual([urlPath, 501]);
+      expect([urlPath, result.status]).toEqual([urlPath, 401]);
       expect([urlPath, result.headers['content-type']]).toEqual([urlPath, 'application/json; charset=utf-8']);
-      expect(JSON.parse(result.body)).toEqual({
-        error: {
-          message: 'API not implemented',
-          type: 'new_api_error',
-          param: '',
-          code: 'api_not_implemented',
-        },
-      });
+      expect([urlPath, JSON.parse(result.body)]).toEqual([
+        urlPath,
+        { error: { message: 'Invalid token', type: 'invalid_request_error', param: '', code: 'invalid_api_key' } },
+      ]);
     }
+
+    // `GET /v1beta/models` is registered exactly and `POST /v1beta/models/*path`
+    // for generation; a GET on a model subpath is not a route, so the `NoRoute`
+    // chain answers the relay 404 instead of proxying.
+    const gemini = await probe(gateway, 'GET', '/v1beta/models/gemini-pro');
+    expect(gemini.status).toBe(404);
+    expect(JSON.parse(gemini.body)).toEqual({
+      error: {
+        message: 'Invalid URL (GET /v1beta/models/gemini-pro)',
+        type: 'invalid_request_error',
+        param: '',
+        code: '',
+      },
+    });
   });
 
   it('authenticates the chat relay before dispatch and rejects an invalid token', async () => {
@@ -272,7 +284,7 @@ describe('the gateway serving HTTP with a trusted loopback proxy', () => {
     expect(result.headers['x-new-api-version']).toBe(VERSION);
     // Gin does not advertise itself, and Express would add this header.
     expect(result.headers['x-powered-by']).toBeUndefined();
-    expect(result.accessLine).toContain(`| ${result.requestId} | 501 |`);
+    expect(result.accessLine).toContain(`| ${result.requestId} | 200 |`);
   });
 
   it('writes the Gin access line with the client address the policy believed', async () => {
@@ -313,7 +325,7 @@ describe('the gateway serving HTTP with a trusted loopback proxy', () => {
     // with the Go widths `%13v`, `%15s` and `%7s` producing the padding.
     // `middleware.RouteTag("web")` is what the `NoRoute` chain sets.
     expect(direct.accessLine).toMatch(
-      /^\[GIN\] \d{4}-\d{2}-\d{2} - \d{2}:\d{2}:\d{2} \| web \| \d{23}[0-9a-f]{8}[0-9a-zA-Z]{8} \| 501 \|\s+[\d.]+(µs|ms|s) \|\s+127\.0\.0\.1 \|\s+GET \/api\/status\n$/,
+      /^\[GIN\] \d{4}-\d{2}-\d{2} - \d{2}:\d{2}:\d{2} \| web \| \d{23}[0-9a-f]{8}[0-9a-zA-Z]{8} \| 200 \|\s+[\d.]+(µs|ms|s) \|\s+127\.0\.0\.1 \|\s+GET \/api\/status\n$/,
     );
   });
 
@@ -332,14 +344,19 @@ describe('the gateway serving HTTP with a trusted loopback proxy', () => {
     }
   });
 
-  it('answers OPTIONS and HEAD through the same chain', async () => {
-    // Only POST is registered for chat completions, so OPTIONS reaches the
-    // `NoRoute` chain.
+  it('answers OPTIONS and HEAD through the same fallback chain', async () => {
+    // Neither method has a route of its own, so both reach the `NoRoute` chain
+    // and get the relay 404 plus a request id. The probe uses a POST-only path
+    // because Express maps HEAD onto a matching GET handler while Gin matches
+    // methods exactly; on `/api/status` that difference would surface as a 200
+    // where Gin answers 404. That HEAD-to-GET mapping is the one intentional
+    // divergence from Gin and is called out in the migration notes.
     const options = await probe(gateway, 'OPTIONS', '/v1/chat/completions');
-    expect(options.status).toBe(501);
+    expect(options.status).toBe(404);
+    expect(options.requestId).toMatch(/^\d{23}/);
 
-    const head = await probe(gateway, 'HEAD', '/api/status');
-    expect(head.status).toBe(501);
+    const head = await probe(gateway, 'HEAD', '/v1/chat/completions');
+    expect(head.status).toBe(404);
     expect(head.body).toBe('');
     expect(head.requestId).toMatch(/^\d{23}/);
   });
@@ -386,12 +403,25 @@ describe('the gateway serving its frontend build', () => {
     expect(document.status).toBe(200);
     expect(document.body).toContain('new-api SPA');
     expect(document.headers['cache-control']).toBe('no-cache');
+
+    // `/pg` and `/dashboard` register only their own API paths in `router/`, so a
+    // console path under either prefix falls through `NoRoute` to the same SPA
+    // document rather than a 404 — the paths are the browser's routes, not the
+    // gateway's.
+    for (const urlPath of ['/pg/pricing', '/dashboard/billing']) {
+      const route = await probe(gateway, 'GET', urlPath);
+      expect([urlPath, route.status]).toEqual([urlPath, 200]);
+      expect([urlPath, route.body.includes('new-api SPA')]).toEqual([urlPath, true]);
+      expect([urlPath, route.headers['cache-control']]).toEqual([urlPath, 'no-cache']);
+    }
   });
 
   it('keeps a credential that arrived in a query string out of the access log', async () => {
     const secret = 'sk-live-abcdef123456';
     const result = await probe(gateway, 'GET', `/v1/realtime?key=${secret}`);
-    expect(result.status).toBe(501);
+    // Go registers `/v1/realtime` under `TokenAuth`, so an anonymous request is
+    // rejected by the guard before the upgrade handler is reached.
+    expect(result.status).toBe(401);
     expect(result.accessLine).not.toContain(secret);
     // `middleware/logger.go` rebuilds the query with Go's `url.Values.Encode`,
     // and Go's `shouldEscape` escapes `*` in a query value (`%2A`), so the mask

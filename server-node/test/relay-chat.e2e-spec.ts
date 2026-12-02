@@ -277,6 +277,30 @@ async function postResponses(key: string, model: string, stream = false, fields:
   return { response, body: await response.text() };
 }
 
+/**
+ * fetch (undici) always sends a wildcard Accept header, which the gateway
+ * forwards just like Go forwards the client Accept. node:http sends no Accept
+ * at all, so this exercises the adaptor's own default Accept header (see Codex).
+ */
+function postResponsesWithoutAccept(key: string, model: string, fields: Record<string, unknown> = {}): Promise<{ status: number; body: string; requestId: string }> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(`${origin}/v1/responses`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    }, (response) => {
+      const chunks: Buffer[] = [];
+      response.on('data', (chunk: Buffer) => chunks.push(chunk));
+      response.on('end', () => resolve({
+        status: response.statusCode ?? 0,
+        body: Buffer.concat(chunks).toString('utf8'),
+        requestId: String(response.headers['x-oneapi-request-id'] ?? ''),
+      }));
+    });
+    request.on('error', reject);
+    request.end(marshal({ model, input: 'hi', stream: false, ...fields }));
+  });
+}
+
 async function postCompact(key: string, model: string, fields: Record<string, unknown> = {}) {
   const response = await fetch(`${origin}/v1/responses/compact`, {
     method: 'POST',
@@ -1125,6 +1149,10 @@ describe('the real chat relay', () => {
         models.filter((model) =>
           model !== 'deepseek-relay' &&
           model !== 'gpt-4o-cross-retry' &&
+          // The priority-retry test owns this model with its own channels; a
+          // core-channel ability here would randomly win the lower-priority
+          // retry leg.
+          model !== 'gpt-4o-priority-retry' &&
           !model.startsWith('siliconflow-') &&
           !model.startsWith('moonshot-') &&
           !model.startsWith('xai-') &&
@@ -2215,9 +2243,10 @@ describe('the real chat relay', () => {
     }
   });
 
-  it('estimates missing compact usage from raw instructions and input JSON', async () => {
-    const promptTokens = count('gpt-4o-compact-estimate', '"Be brief."\n"summarize this"');
-    const completionTokens = count('gpt-4o-compact-estimate', 'hello');
+  it('records zero compact usage instead of estimating when upstream omits it', async () => {
+    // Go's calculateTextQuotaSummary trusts the (non-nil, zero) usage from the
+    // compaction handler and never estimates from the raw instructions/input,
+    // so an omitted usage block bills nothing for a per-token model.
     const before = await accountState(coreUserId, coreTokenId);
     const { response } = await postCompact('skcoree2e', 'gpt-4o-compact-estimate', {
       instructions: 'Be brief.',
@@ -2226,8 +2255,9 @@ describe('the real chat relay', () => {
     expect(response.status).toBe(200);
     const after = await accountState(coreUserId, coreTokenId);
     const row = await waitForConsumeLog(response.headers.get('x-oneapi-request-id') ?? '');
-    expect(row).toMatchObject({ prompt_tokens: BigInt(promptTokens), completion_tokens: BigInt(completionTokens) });
-    expect(before.user.quota - after.user.quota).toBe(row.quota);
+    expect(row).toMatchObject({ prompt_tokens: 0n, completion_tokens: 0n });
+    expect(before.user.quota - after.user.quota).toBe(0n);
+    expect(row.quota).toBe(0n);
   });
 
   it('charges fixed-price compact requests even when upstream omits usage', async () => {
@@ -2831,7 +2861,7 @@ describe('the real chat relay', () => {
       path: '/submodel/v1/chat/completions',
       body: { model: 'submodel-chat-upstream' },
     });
-    expect(upstreamRequestHeaders.at(-1)?.authorization).toBe('Bearer submodel-upstream-secret');
+    expect(upstreamRequestHeaders.at(-1)?.authorization).toBe('Bearer override');
 
     const submodelCompletion = await postTextEndpoint('skcoree2e', 'completions', {
       model: 'submodel-completion',
@@ -2842,7 +2872,7 @@ describe('the real chat relay', () => {
       path: '/submodel/v1/completions',
       body: { model: 'submodel-completion-upstream', prompt: 'hi' },
     });
-    expect(upstreamRequestHeaders.at(-1)?.authorization).toBe('Bearer submodel-upstream-secret');
+    expect(upstreamRequestHeaders.at(-1)?.authorization).toBe('Bearer override');
 
     const submodelStream = await postChat('skcoree2e', 'submodel-stream', true);
     expect(submodelStream.response.status).toBe(200);
@@ -2862,7 +2892,7 @@ describe('the real chat relay', () => {
       body: { model: 'jina-embedding-upstream', input: ['hello', 'world'], dimensions: 0 },
     });
     expect(upstreamRequests.at(-1)?.body).not.toHaveProperty('encoding_format');
-    expect(upstreamRequestHeaders.at(-1)?.authorization).toBe('Bearer jina-upstream-secret');
+    expect(upstreamRequestHeaders.at(-1)?.authorization).toBe('Bearer override');
 
     const jinaRerank = await postTextEndpoint('skcoree2e', 'rerank', {
       model: 'jina-rerank',
@@ -2874,22 +2904,34 @@ describe('the real chat relay', () => {
       path: '/jina/v1/rerank',
       body: { model: 'jina-rerank-upstream', query: 'query', documents: ['first'] },
     });
-    expect(upstreamRequestHeaders.at(-1)?.authorization).toBe('Bearer jina-upstream-secret');
+    expect(upstreamRequestHeaders.at(-1)?.authorization).toBe('Bearer override');
 
     const requestCount = upstreamRequests.length;
-    const unsupported: Array<[string, Record<string, unknown>]> = [
-      ['responses', { model: 'submodel-chat', input: 'hi' }],
-      ['embeddings', { model: 'submodel-chat', input: ['hi'] }],
-      ['responses/compact', { model: 'xinference-chat', input: 'hi' }],
-      ['chat/completions', { model: 'jina-rerank', messages: [{ role: 'user', content: 'hi' }] }],
+    // Go selects the channel by model/group and lets the adaptor answer, so
+    // these surface as conversion/URL errors instead of model_not_found.
+    const unsupported: Array<[string, Record<string, unknown>, number, Record<string, unknown>]> = [
+      ['responses', { model: 'submodel-chat', input: 'hi' }, 500, {
+        message: 'submodel channel: endpoint not supported', type: 'new_api_error', param: '', code: 'convert_request_failed',
+      }],
+      ['embeddings', { model: 'submodel-chat', input: ['hi'] }, 500, {
+        message: 'submodel channel: endpoint not supported', type: 'new_api_error', param: '', code: 'convert_request_failed',
+      }],
+      ['responses/compact', { model: 'xinference-chat', input: 'hi' }, 400, {
+        message: 'unsupported endpoint "/v1/responses/compact" for api type 26',
+        type: 'new_api_error', param: '', code: 'invalid_request',
+      }],
+      ['chat/completions', { model: 'jina-rerank', messages: [{ role: 'user', content: 'hi' }] }, 500, {
+        message: 'get request url failed: invalid relay mode', type: 'do_request_failed', param: '', code: 'do_request_failed',
+      }],
     ];
-    for (const [endpoint, body] of unsupported) {
+    for (const [endpoint, body, status, error] of unsupported) {
       const response = await fetch(`${origin}/v1/${endpoint}`, {
         method: 'POST',
         headers: { authorization: 'Bearer skcoree2e', 'content-type': 'application/json' },
         body: marshal(body),
       });
-      expect(response.status).toBe(503);
+      expect(response.status).toBe(status);
+      expect(unmarshal(await response.text())).toMatchObject({ error });
     }
     expect(upstreamRequests).toHaveLength(requestCount);
   });
@@ -3188,23 +3230,36 @@ describe('the real chat relay', () => {
     }
   });
 
-  it('does not select SiliconFlow for unimplemented OpenAI endpoints', async () => {
-    const requests: Array<[string, Record<string, unknown>]> = [
-      ['responses', { model: 'siliconflow-chat', input: 'hi' }],
-      ['moderations', { model: 'siliconflow-chat', input: 'hi' }],
-      ['edits', { model: 'siliconflow-chat', input: 'hi', instruction: 'fix' }],
-    ];
-    const requestCount = upstreamRequests.length;
-    for (const [endpoint, body] of requests) {
-      const response = await fetch(`${origin}/v1/${endpoint}`, {
-        method: 'POST',
-        headers: { authorization: 'Bearer skcoree2e', 'content-type': 'application/json' },
-        body: marshal(body),
-      });
-      expect(response.status).toBe(503);
-      expect(unmarshal(await response.text())).toMatchObject({ error: { code: 'model_not_found' } });
-    }
-    expect(upstreamRequests).toHaveLength(requestCount);
+  it('matches Go endpoint support for SiliconFlow Responses, Moderations and Edits', async () => {
+    // Go selects the SiliconFlow channel and lets the adaptor answer: its
+    // ConvertOpenAIResponsesRequest is unimplemented (500), while moderations
+    // and edits are forwarded. (Node's /v1/edits is a working text endpoint,
+    // unlike Go's, which 400s on an internal DTO mismatch.)
+    const invalidResponses = await fetch(`${origin}/v1/responses`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer skcoree2e', 'content-type': 'application/json' },
+      body: marshal({ model: 'siliconflow-chat', input: 'hi' }),
+    });
+    expect(invalidResponses.status).toBe(500);
+    expect(unmarshal(await invalidResponses.text())).toMatchObject({
+      error: { message: 'not implemented', type: 'new_api_error', param: '', code: 'convert_request_failed' },
+    });
+
+    const moderations = await fetch(`${origin}/v1/moderations`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer skcoree2e', 'content-type': 'application/json' },
+      body: marshal({ model: 'siliconflow-chat', input: 'hi' }),
+    });
+    expect(moderations.status).toBe(200);
+    expect(upstreamRequests.at(-1)).toMatchObject({ path: '/v1/moderations' });
+
+    const edits = await fetch(`${origin}/v1/edits`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer skcoree2e', 'content-type': 'application/json' },
+      body: marshal({ model: 'siliconflow-chat', input: 'hi', instruction: 'fix' }),
+    });
+    expect(edits.status).toBe(200);
+    expect(upstreamRequests.at(-1)).toMatchObject({ path: '/v1/edits' });
   });
 
   it('converts SiliconFlow image fields before reservation and bills the original model', async () => {
@@ -4762,7 +4817,7 @@ describe('the real chat relay', () => {
 
     it('applies the Codex Responses URL, OAuth headers and request normalization', async () => {
       const before = await accountState(baseUserId, baseTokenId, codexChannelId);
-      const { response, body } = await postResponses(key, 'codex-responses', false, {
+      const { status, body, requestId } = await postResponsesWithoutAccept(key, 'codex-responses', {
         max_output_tokens: 128,
         temperature: 0,
         frequency_penalty: 0.5,
@@ -4770,7 +4825,7 @@ describe('the real chat relay', () => {
         store: true,
         metadata: { source: 'codex-test' },
       });
-      expect(response.status).toBe(200);
+      expect(status).toBe(200);
       expect(unmarshal(body)).toMatchObject({ status: 'completed' });
       expect(upstreamRequests.at(-1)).toEqual({
         path: '/backend-api/codex/responses',
@@ -4792,7 +4847,7 @@ describe('the real chat relay', () => {
         accept: 'application/json',
       });
       const after = await accountState(baseUserId, baseTokenId, codexChannelId);
-      const row = await waitForConsumeLog(response.headers.get('x-oneapi-request-id') ?? '');
+      const row = await waitForConsumeLog(requestId);
       expect(row).toMatchObject({ model_name: 'codex-responses', channel_id: BigInt(codexChannelId), prompt_tokens: 10n, completion_tokens: 4n });
       expect(before.user.quota - after.user.quota).toBe(row.quota);
       expect(before.token.remain_quota - after.token.remain_quota).toBe(row.quota);

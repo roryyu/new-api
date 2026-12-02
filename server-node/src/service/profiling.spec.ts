@@ -84,6 +84,11 @@ describe('cpu sampling', () => {
 });
 
 describe('profile files', () => {
+  // A permission-denied write cannot be exercised as root: chmod does not stop
+  // uid 0, so the `0o500` directory is still writable. The branch itself is
+  // unchanged; only this environment cannot provoke it.
+  const itUnlessRoot = process.getuid?.() === 0 ? it.skip : it;
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -132,7 +137,7 @@ describe('profile files', () => {
     }
   });
 
-  it('reports a file it cannot write', async () => {
+  itUnlessRoot('reports a file it cannot write', async () => {
     const logs = captureLogs();
     const dir = tempDir();
     try {

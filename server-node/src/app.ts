@@ -14,9 +14,10 @@
  * - The route groups under `/api`, `/v1`, `/pg`, `/dash-api`, `/webhook` and `/`,
  *   which `AppModule` contributes through `NoRouteModule`.
  *
- * The Node port has no dependency on the Go binary: route groups the Go gateway
- * registers but this port has not implemented answer 501 `api_not_implemented`
- * from `src/http/static.ts` rather than being proxied.
+ * The Node port has no dependency on the Go binary: every route group the Go
+ * gateway registers has a controller here, and a path it does not register is
+ * answered by the same `NoRoute` chain — a JSON 404 under `/v1`, `/api` and
+ * `/assets`, or the SPA document everywhere else.
  */
 
 import { INestApplication } from '@nestjs/common';

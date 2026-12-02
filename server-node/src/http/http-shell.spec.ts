@@ -2,7 +2,7 @@
  * The contracts of the HTTP shell: the access-log line operators grep, the
  * credential masking around it, the `TRUSTED_PROXIES` policy that decides which
  * client addresses are believed, and the `NoRoute` answers a client gets for a
- * path this port has not implemented.
+ * path no route claims.
  */
 
 import fs from 'node:fs';
@@ -224,11 +224,18 @@ describe('NoRoute fallback over HTTP', () => {
     );
   });
 
-  it('answers an unported route group with 501, not a 404', async () => {
+  it('answers an unmatched API path with the relay 404, not a stub', async () => {
+    // `/api` is one of the prefixes Go answers with JSON rather than the SPA, and
+    // an unmatched path under it is a bad URL, not a missing feature.
     const response = await get('/api/user/login');
-    expect(response.status).toBe(501);
+    expect(response.status).toBe(404);
     expect(JSON.parse(response.body)).toEqual({
-      error: { message: 'API not implemented', type: 'new_api_error', param: '', code: 'api_not_implemented' },
+      error: {
+        message: 'Invalid URL (GET /api/user/login)',
+        type: 'invalid_request_error',
+        param: '',
+        code: '',
+      },
     });
   });
 

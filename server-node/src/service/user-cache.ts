@@ -47,9 +47,17 @@ import type { Prisma } from '../../generated/sqlite';
 import { cryptoSecret, generateHMACWithKey } from '../common/crypto';
 import { marshal } from '../common/json';
 import { logText } from '../common/log-text';
+import { sessionSecret } from '../common/session-secret';
 import { sysError, sysLog } from '../common/sys-log';
 import { loadEnv, type ServerEnv } from '../config/env';
 import { setAuthCachePort, type AuthCachePort } from '../model/auth-cache-port';
+import {
+  setSessionCachePort,
+  type SessionCacheEntry,
+  type SessionCachePort,
+  type SessionCacheRead,
+  type SessionCacheWrite,
+} from '../model/session-cache-port';
 import { readUserBaseFromDb, type UserBase } from '../model/user';
 
 /** `model/user_cache.go:14` `userCacheSchemaVersion`. */
@@ -162,6 +170,57 @@ end
 redis.call('HINCRBY', KEYS[1], 'Quota', ARGV[1])
 return 1`;
 
+/** `model/user_session.go:21` `userSessionCacheSchema`. */
+export const USER_SESSION_CACHE_SCHEMA = 1;
+
+/**
+ * `model/user_session.go:290` `writeUserSessionCache`'s script, verbatim. An
+ * active snapshot may not overwrite a `revoking`/`revoked` tombstone and may not
+ * lower `Version`; a deny tombstone uses the same HSET so the fields stay one
+ * shape, and its TTL is relative (`PEXPIRE`) rather than an absolute deadline.
+ */
+const USER_SESSION_WRITE_SCRIPT = `
+local current_status = redis.call('HGET', KEYS[1], 'Status')
+local current_version = tonumber(redis.call('HGET', KEYS[1], 'Version') or '0')
+if ARGV[5] == 'active' and (current_status == 'revoking' or current_status == 'revoked') then
+  return 0
+end
+if current_version > tonumber(ARGV[3]) then
+  return 0
+end
+redis.call('HSET', KEYS[1],
+  'SID', ARGV[1], 'UserID', ARGV[2], 'Version', ARGV[3],
+  'UserAuthVersion', ARGV[4], 'Status', ARGV[5],
+  'LoginMethod', ARGV[6], 'IP', ARGV[7], 'UserAgent', ARGV[8],
+  'CreatedAt', ARGV[9], 'LastActiveAt', ARGV[10], 'ExpiresAt', ARGV[11],
+  'RevokedAt', ARGV[12], 'RevokedReason', ARGV[13], 'CacheSchema', ARGV[14],
+  'CacheExpiresAt', ARGV[16], 'CacheMAC', ARGV[17])
+if ARGV[5] == 'active' then
+  redis.call('PEXPIREAT', KEYS[1], ARGV[15])
+else
+  redis.call('PEXPIRE', KEYS[1], ARGV[15])
+end
+return 1`;
+
+/**
+ * `model/auth_cache_integrity.go:10` `authCacheMAC`. The MAC binds the purpose
+ * (`auth-cache-v1:`), the Redis key and the JSON of the entry, whose key order is
+ * Go's struct field order. Sharing it here keeps the user hash and the session
+ * snapshot signed identically.
+ */
+function authCacheMac(key: string, metadata: unknown): string {
+  return generateHMACWithKey(
+    Buffer.from(`auth-cache-v1:${cryptoSecret.value}`, 'utf8'),
+    `${key}\u0000${marshal(metadata)}`,
+  );
+}
+
+/** `model/user_session.go:126` `userSessionCacheKey`. */
+function userSessionCacheKey(sid: string): string {
+  const digest = generateHMACWithKey(Buffer.from(`user-session-cache-v1:${sessionSecret.value}`, 'utf8'), sid);
+  return `auth:session:${digest}`;
+}
+
 /** Go `RedisHGetObj` leaves an unparsable number at its zero value: a miss. */
 function integerOf(value: string | undefined): number | null {
   if (value === undefined || !/^-?\d+$/.test(value)) return null;
@@ -197,7 +256,7 @@ function sameMetadata(left: UserCacheEntry, right: UserCacheEntry): boolean {
 }
 
 @Injectable()
-export class UserCacheService implements AuthCachePort, OnModuleInit, OnModuleDestroy {
+export class UserCacheService implements AuthCachePort, SessionCachePort, OnModuleInit, OnModuleDestroy {
   private readonly env: ServerEnv;
   private redis: Redis | null = null;
 
@@ -226,10 +285,12 @@ export class UserCacheService implements AuthCachePort, OnModuleInit, OnModuleDe
     // The model layer reaches Redis only through this registration; without it
     // every authorization read is the plain database projection.
     setAuthCachePort(this);
+    setSessionCachePort(this);
   }
 
   async onModuleDestroy(): Promise<void> {
     setAuthCachePort(null);
+    setSessionCachePort(null);
     this.redis?.disconnect();
     this.redis = null;
   }
@@ -275,7 +336,7 @@ export class UserCacheService implements AuthCachePort, OnModuleInit, OnModuleDe
    * same snapshot identically.
    */
   private mac(entry: UserCacheEntry): string {
-    const payload = marshal({
+    return authCacheMac(this.userCacheKey(entry.id), {
       User: {
         id: entry.id,
         group: entry.group,
@@ -290,8 +351,6 @@ export class UserCacheService implements AuthCachePort, OnModuleInit, OnModuleDe
       CacheSchema: entry.cacheSchema,
       CacheExpiresAt: entry.cacheExpiresAt,
     });
-    const data = `${this.userCacheKey(entry.id)}\u0000${payload}`;
-    return generateHMACWithKey(Buffer.from(`auth-cache-v1:${cryptoSecret.value}`, 'utf8'), data);
   }
 
   /** `model/user_cache.go:75` `invalidateUserCache`, the `AuthCachePort` half. */
@@ -534,6 +593,169 @@ export class UserCacheService implements AuthCachePort, OnModuleInit, OnModuleDe
     }
     await this.write(authoritative, false, true);
     throw new Error('user metadata changed repeatedly during cache refresh');
+  }
+
+  /** `model/user_session.go:131` `userSessionCacheDeadline`, captured before a read. */
+  deadlineMs(): number {
+    return Date.now() + this.ttlSeconds() * 1000;
+  }
+
+  /** `model/user_session.go:274` `authCacheMAC` over the session entry. */
+  private sessionMac(entry: SessionCacheEntry, cacheExpiresAt: number): string {
+    return authCacheMac(userSessionCacheKey(entry.sid), {
+      SID: entry.sid,
+      UserID: entry.userId,
+      Version: entry.version,
+      UserAuthVersion: entry.userAuthVersion,
+      Status: entry.status,
+      LoginMethod: entry.loginMethod,
+      IP: entry.ip,
+      UserAgent: entry.userAgent,
+      CreatedAt: entry.createdAt,
+      LastActiveAt: entry.lastActiveAt,
+      ExpiresAt: entry.expiresAt,
+      RevokedAt: entry.revokedAt,
+      RevokedReason: entry.revokedReason,
+      CacheSchema: USER_SESSION_CACHE_SCHEMA,
+      CacheExpiresAt: cacheExpiresAt,
+    });
+  }
+
+  /**
+   * `model/user_session.go:266` `getUserSessionCache`. A deny tombstone is
+   * authoritative and reported as `inactive`; every integrity or Redis failure is
+   * a miss, so the caller reads the database. Neither path falls back from a deny.
+   */
+  async readSession(sid: string): Promise<SessionCacheRead> {
+    if (this.redis === null) return { kind: 'miss' };
+    let fields: Record<string, string>;
+    try {
+      fields = await this.redis.hgetall(userSessionCacheKey(sid));
+    } catch (error: unknown) {
+      this.logSessionUnavailable(error);
+      return { kind: 'miss' };
+    }
+    if (Object.keys(fields).length === 0) return { kind: 'miss' };
+    const userId = integerOf(fields['UserID']);
+    const version = integerOf(fields['Version']);
+    const userAuthVersion = integerOf(fields['UserAuthVersion']);
+    const cacheExpiresAt = integerOf(fields['CacheExpiresAt']);
+    if (
+      integerOf(fields['CacheSchema']) !== USER_SESSION_CACHE_SCHEMA ||
+      fields['SID'] !== sid ||
+      userId === null ||
+      userId <= 0 ||
+      version === null ||
+      version <= 0 ||
+      userAuthVersion === null ||
+      userAuthVersion <= 0 ||
+      cacheExpiresAt === null
+    ) {
+      return { kind: 'miss' };
+    }
+    const entry: SessionCacheEntry = {
+      sid,
+      userId,
+      version,
+      userAuthVersion,
+      status: fields['Status'] ?? '',
+      loginMethod: fields['LoginMethod'] ?? '',
+      ip: fields['IP'] ?? '',
+      userAgent: fields['UserAgent'] ?? '',
+      createdAt: integerOf(fields['CreatedAt']) ?? 0,
+      lastActiveAt: integerOf(fields['LastActiveAt']) ?? 0,
+      expiresAt: integerOf(fields['ExpiresAt']) ?? 0,
+      revokedAt: integerOf(fields['RevokedAt']) ?? 0,
+      revokedReason: fields['RevokedReason'] ?? '',
+    };
+    const expected = this.sessionMac(entry, cacheExpiresAt);
+    if (cacheExpiresAt <= Date.now() || !macEqual(expected, fields['CacheMAC'] ?? '')) {
+      return { kind: 'miss' };
+    }
+    const now = Math.floor(Date.now() / 1000);
+    if (entry.status !== 'active' || entry.revokedAt !== 0 || entry.expiresAt <= now) {
+      return { kind: 'inactive' };
+    }
+    return { kind: 'hit', entry };
+  }
+
+  /**
+   * `model/user_session.go:290` `writeUserSessionCache`. An active snapshot needs
+   * the deadline captured before the authoritative read (`stale` when it has
+   * already passed); a deny snapshot ignores it and gets a relative TTL. The
+   * script refuses to let an active snapshot overwrite a tombstone or lower the
+   * session version, which is the fence a revoke relies on.
+   */
+  async writeActiveSession(entry: SessionCacheEntry, deadlineMs: number): Promise<SessionCacheWrite> {
+    if (this.redis === null) return 'ok';
+    const now = Date.now();
+    const sessionExpiresAt = entry.expiresAt * 1000;
+    const sessionTtl = sessionExpiresAt - now;
+    let redisExpiration: number;
+    let cacheExpiresAt: number;
+    if (entry.status === 'active') {
+      const cacheTtl = deadlineMs - now;
+      if (cacheTtl <= 0) return 'stale';
+      if (sessionTtl <= 0) return 'inactive';
+      cacheExpiresAt = Math.min(deadlineMs, sessionExpiresAt);
+      if (cacheExpiresAt - now < 1) return 'stale';
+      redisExpiration = cacheExpiresAt;
+    } else {
+      const ttl = sessionTtl > 0 && sessionTtl < this.ttlSeconds() * 1000 ? sessionTtl : this.ttlSeconds() * 1000;
+      const bounded = ttl > 0 ? ttl : 1000;
+      redisExpiration = bounded;
+      cacheExpiresAt = now + redisExpiration;
+    }
+    const mac = this.sessionMac(entry, cacheExpiresAt);
+    const result = await this.redis.eval(
+      USER_SESSION_WRITE_SCRIPT,
+      1,
+      userSessionCacheKey(entry.sid),
+      entry.sid,
+      String(entry.userId),
+      String(entry.version),
+      String(entry.userAuthVersion),
+      entry.status,
+      entry.loginMethod,
+      entry.ip,
+      entry.userAgent,
+      String(entry.createdAt),
+      String(entry.lastActiveAt),
+      String(entry.expiresAt),
+      String(entry.revokedAt),
+      entry.revokedReason,
+      String(USER_SESSION_CACHE_SCHEMA),
+      String(redisExpiration),
+      String(cacheExpiresAt),
+      mac,
+    );
+    if (Number(result) === 0) return 'inactive';
+    if (entry.status === 'active') {
+      const completedAt = Date.now();
+      if (completedAt >= deadlineMs) return 'stale';
+      if (completedAt >= sessionExpiresAt) return 'inactive';
+    }
+    return 'ok';
+  }
+
+  /** `model/user_session.go:406` `writeUserSessionDenyFence`, a relative TTL. */
+  async writeDenySession(
+    entry: SessionCacheEntry,
+    status: string,
+    nowSeconds: number,
+    reason: string,
+  ): Promise<void> {
+    if (this.redis === null) return;
+    await this.writeActiveSession(
+      { ...entry, status, revokedAt: nowSeconds, revokedReason: reason },
+      0,
+    );
+  }
+
+  private logSessionUnavailable(error: unknown): void {
+    sysLog(
+      logText('user session cache unavailable: %s', error instanceof Error ? error.message : String(error)),
+    );
   }
 
   /** `model/user_cache.go:41` `UserBase.WriteContext` reads these fields. */

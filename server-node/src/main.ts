@@ -116,8 +116,10 @@ export async function bootstrap(): Promise<{ httpServer: Server; app: INestAppli
 
   // Gin routes WebSocket upgrades through the relay router
   // (`router/relay-router.go:76-89`); Express cannot take over a socket, so the
-  // raw server does it here. Every other upgrade path is the 501 surface, same
-  // as a plain request.
+  // raw server does it here. An upgrade to any other path is not a route in Go
+  // either: the request falls through the normal `NoRoute` chain. There is no
+  // HTTP handler to hand this socket to, so the answer is the relay 404 — not a
+  // 501 "not implemented" stub, which would hide a wrong URL as a missing feature.
   const relayController = app.get(RelayOpenAIController);
   httpServer.on('upgrade', (req, socket, head) => {
     const path = (req.url ?? '/').split('?')[0];
@@ -131,14 +133,14 @@ export async function bootstrap(): Promise<{ httpServer: Server; app: INestAppli
     }
     const body = marshal(
       openAIErrorBody({
-        message: 'API not implemented',
-        type: 'new_api_error',
+        message: `Invalid URL (GET ${path})`,
+        type: 'invalid_request_error',
         param: '',
-        code: 'api_not_implemented',
+        code: '',
       }),
     );
     socket.end(
-      `HTTP/1.1 501 Not Implemented\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`,
+      `HTTP/1.1 404 Not Found\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`,
       () => socket.destroy(),
     );
   });

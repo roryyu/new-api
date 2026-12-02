@@ -64,6 +64,7 @@ import {
   createUserSession,
   getUserSessionCached,
   listActiveUserSessions,
+  publishCreatedUserSession,
   revokeAllUserSessions,
   revokeOtherUserSessions,
   revokeUserSession,
@@ -287,6 +288,8 @@ export class AuthSessionService {
         userAuthVersion: user.authVersion,
       });
     });
+    // `model/user_session.go:136-140`: publish the snapshot only after the row commits.
+    await publishCreatedUserSession(this.database.main, session);
 
     const bundle = await this.issueAuthBundle(session, prepared.rawRefreshToken, true).catch(
       async (error: unknown) => {

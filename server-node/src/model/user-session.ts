@@ -33,7 +33,10 @@ import type { Prisma } from '../../generated/sqlite';
 
 import { hmacEqual } from '../common/crypto';
 import { USER_STATUS_ENABLED } from '../common/constants';
+import { logText } from '../common/log-text';
+import { sysLog } from '../common/sys-log';
 import type { DatabaseEngine } from '../db/dsn';
+import { sessionCachePort, type SessionCacheEntry, type SessionCacheWrite } from './session-cache-port';
 import { lockForUpdate } from './sql-lock';
 import {
   AUTH_FLOW_PURPOSE_LOGIN_VERIFICATION,
@@ -50,6 +53,8 @@ export { UserSessionInactiveError } from './session-errors';
 /** `model/user_session.go:17-19`. */
 export const USER_SESSION_STATUS_ACTIVE = 'active';
 export const USER_SESSION_STATUS_REVOKED = 'revoked';
+/** The intermediate tombstone `writeUserSessionDenyFence` publishes before a commit. */
+export const USER_SESSION_STATUS_REVOKING = 'revoking';
 
 const USER_SESSION_LIST_LIMIT = 100;
 const USER_SESSION_REVOKE_BATCH_SIZE = 500;
@@ -239,7 +244,7 @@ export async function createUserSessionFromLoginFlow(
     state: UserVerificationState,
   ) => Promise<void>,
 ): Promise<UserSessionRecord> {
-  return runner.$transaction(async (tx) => {
+  const created = await runner.$transaction(async (tx) => {
     await consumeAuthFlowWithAction(
       tx,
       token,
@@ -274,6 +279,9 @@ export async function createUserSessionFromLoginFlow(
     );
     return getUserSessionBySID(tx, session.sid);
   });
+  // `model/login_verification.go:89`: publish only after the transaction commits.
+  await publishCreatedUserSession(runner, created);
+  return created;
 }
 
 /**
@@ -325,17 +333,180 @@ export async function getUserSessionBySID(
 }
 
 /**
- * `model/user_session.go:221` `GetUserSessionCached`. With the session cache not
- * ported, this is the gateway's `RedisEnabled == false` path: read the row and
- * decide from it, never from anything faster.
+ * `model/user_session.go:221` `GetUserSessionCached`: a trusted snapshot answers
+ * first, a deny tombstone is final, and everything else reads the row and then
+ * refreshes the cache. The deadline is captured before that read so a slow query
+ * cannot publish a snapshot with a fresher lease than the fence that authorized it.
  */
 export async function getUserSessionCached(
   executor: UserSessionExecutor,
   sid: string,
 ): Promise<UserSessionRecord> {
+  if (sid === '') throw new UserSessionInvalidError();
+  const port = sessionCachePort();
+  if (port !== null) {
+    const cached = await port.readSession(sid);
+    if (cached.kind === 'hit') return sessionFromCache(cached.entry);
+    if (cached.kind === 'inactive') throw new UserSessionInactiveError();
+  }
+
+  const deadline = port?.deadlineMs() ?? 0;
   const session = await getUserSessionBySID(executor, sid);
-  if (!isUsable(session, Math.floor(Date.now() / 1000))) throw new UserSessionInactiveError();
+  const now = Math.floor(Date.now() / 1000);
+  if (!isUsable(session, now)) {
+    if (port !== null) {
+      try {
+        await port.writeDenySession(cacheEntryOf(session), USER_SESSION_STATUS_REVOKED, now, '');
+      } catch (error: unknown) {
+        logSessionCacheFailure('finalize an inactive', error);
+      }
+    }
+    throw new UserSessionInactiveError();
+  }
+  if (port !== null) {
+    const result = await writeActiveSessionCache(session, deadline, 'populate');
+    if (result === 'stale') {
+      await confirmUserSessionActiveSnapshot(executor, session);
+      return session;
+    }
+    if (result === 'inactive') throw new UserSessionInactiveError();
+  }
   return session;
+}
+
+/** `userSessionCacheEntry` — only the columns a session check reads. */
+function cacheEntryOf(session: UserSessionRecord): SessionCacheEntry {
+  return {
+    sid: session.sid,
+    userId: session.userId,
+    version: session.version,
+    userAuthVersion: session.userAuthVersion,
+    status: session.status,
+    loginMethod: session.loginMethod,
+    ip: session.ip,
+    userAgent: session.userAgent,
+    createdAt: session.createdAt,
+    lastActiveAt: session.lastActiveAt,
+    expiresAt: session.expiresAt,
+    revokedAt: session.revokedAt,
+    revokedReason: session.revokedReason,
+  };
+}
+
+/** `entry.session()` — refresh digests are absent from a snapshot by design. */
+function sessionFromCache(entry: SessionCacheEntry): UserSessionRecord {
+  return {
+    sid: entry.sid,
+    userId: entry.userId,
+    version: entry.version,
+    userAuthVersion: entry.userAuthVersion,
+    status: entry.status,
+    refreshHash: '',
+    previousRefreshHash: '',
+    previousValidUntil: 0,
+    loginMethod: entry.loginMethod,
+    ip: entry.ip,
+    userAgent: entry.userAgent,
+    createdAt: entry.createdAt,
+    lastActiveAt: entry.lastActiveAt,
+    expiresAt: entry.expiresAt,
+    revokedAt: entry.revokedAt,
+    revokedReason: entry.revokedReason,
+  };
+}
+
+function logSessionCacheFailure(action: string, error: unknown): void {
+  sysLog(logText('failed to %s user session cache: %s', action, error instanceof Error ? error.message : String(error)));
+}
+
+/**
+ * `writeUserSessionCache` for an active snapshot. A Redis failure is reported as
+ * `error` so the caller can log and continue, matching Go's per-site handling.
+ */
+async function writeActiveSessionCache(
+  session: UserSessionRecord,
+  deadline: number,
+  action: string,
+): Promise<SessionCacheWrite | 'error'> {
+  const port = sessionCachePort();
+  if (port === null) return 'ok';
+  try {
+    return await port.writeActiveSession(cacheEntryOf(session), deadline);
+  } catch (error: unknown) {
+    logSessionCacheFailure(action, error);
+    return 'error';
+  }
+}
+
+/**
+ * `writeUserSessionDenyFence`. Without an `action` a Redis failure propagates,
+ * because a revoke that could not publish its tombstone must not report success;
+ * with one (the post-commit finalize) it is logged and the database stays truth.
+ */
+async function denySessionCache(
+  session: UserSessionRecord,
+  status: string,
+  now: number,
+  reason: string,
+  action?: string,
+): Promise<void> {
+  const port = sessionCachePort();
+  if (port === null) return;
+  try {
+    await port.writeDenySession(cacheEntryOf(session), status, now, reason);
+  } catch (error: unknown) {
+    if (action === undefined) throw error;
+    logSessionCacheFailure(action, error);
+  }
+}
+
+/**
+ * `model/user_session.go:382` `confirmUserSessionActiveSnapshot`: the stale-write
+ * fallback re-reads the exact row the caller believes is active.
+ */
+async function confirmUserSessionActiveSnapshot(
+  executor: UserSessionExecutor,
+  session: UserSessionRecord,
+): Promise<void> {
+  if (
+    session.sid === '' ||
+    session.userId <= 0 ||
+    session.version <= 0 ||
+    session.userAuthVersion <= 0
+  ) {
+    throw new UserSessionInvalidError();
+  }
+  const count = await executor.userSession.count({
+    where: {
+      sid: session.sid,
+      user_id: session.userId,
+      status: USER_SESSION_STATUS_ACTIVE,
+      revoked_at: 0,
+      expires_at: { gt: Math.floor(Date.now() / 1000) },
+      version: session.version,
+      user_auth_version: session.userAuthVersion,
+    },
+  });
+  if (count !== 1) throw new UserSessionInactiveError();
+}
+
+/**
+ * `publishCreatedUserSession`: write a just-committed session snapshot. A stale
+ * write confirms the row; a tombstone winning the race means the session died
+ * between commit and publish and is reported as inactive.
+ */
+export async function publishCreatedUserSession(
+  executor: UserSessionExecutor,
+  session: UserSessionRecord,
+): Promise<void> {
+  const port = sessionCachePort();
+  if (port === null) return;
+  const result = await writeActiveSessionCache(session, port.deadlineMs(), 'populate a newly created');
+  if (result === 'stale') {
+    await confirmUserSessionActiveSnapshot(executor, session);
+    return;
+  }
+  if (result === 'inactive') throw new UserSessionInactiveError();
 }
 
 /** The three conditions a live session must satisfy, as every Go path states them. */
@@ -417,6 +588,8 @@ export async function rotateUserSessionRefresh(
   const previousTokenWindowSeconds = Math.floor(previousTokenWindowMs / 1000);
 
   for (let attempt = 0; attempt < 3; attempt++) {
+    // `userSessionCacheDeadline()` is captured before the authoritative read.
+    const deadline = sessionCachePort()?.deadlineMs() ?? 0;
     const row = await executor.userSession.findFirst({ where: { sid, user_id: userId } });
     if (!row) throw new UserSessionNotFoundError();
     const session = mapUserSession(row);
@@ -441,13 +614,20 @@ export async function rotateUserSessionRefresh(
         data: rotated,
       });
       if (result.count === 0) continue;
-      return {
+      const updated: UserSessionRecord = {
         ...session,
         previousRefreshHash: rotated.previous_refresh_hash,
         previousValidUntil: rotated.previous_valid_until,
         refreshHash: rotated.refresh_hash,
         lastActiveAt: rotated.last_active_at,
       };
+      const written = await writeActiveSessionCache(updated, deadline, 'update the rotated');
+      if (written === 'stale') {
+        await confirmUserSessionActiveSnapshot(executor, updated);
+      } else if (written === 'inactive') {
+        throw new UserSessionInactiveError();
+      }
+      return updated;
     }
 
     if (session.previousRefreshHash === '' || !hmacEqual(session.previousRefreshHash, presentedHash)) {
@@ -456,8 +636,9 @@ export async function rotateUserSessionRefresh(
 
     if (at <= session.previousValidUntil) throw new UserSessionRefreshRaceError(session);
 
-    // Publish the revoke without a refresh-hash predicate so a concurrent
-    // rotation cannot let the current successor escape family revocation.
+    // Publish the deny fence before the revoke so a concurrent rotation cannot
+    // write an active snapshot over the tombstone (`model/user_session.go:538`).
+    await denySessionCache(session, USER_SESSION_STATUS_REVOKING, at, 'refresh_reuse');
     const revoked = await executor.userSession.updateMany({
       where: {
         sid,
@@ -469,6 +650,13 @@ export async function rotateUserSessionRefresh(
       data: { status: USER_SESSION_STATUS_REVOKED, revoked_at: at, revoked_reason: 'refresh_reuse' },
     });
     if (revoked.count === 0) throw new UserSessionInactiveError();
+    await denySessionCache(
+      { ...session, status: USER_SESSION_STATUS_REVOKED, revokedAt: at, revokedReason: 'refresh_reuse' },
+      USER_SESSION_STATUS_REVOKED,
+      at,
+      'refresh_reuse',
+      'finalize the refresh-reuse',
+    );
     throw new UserSessionRefreshReuseError();
   }
   throw new UserSessionRefreshInvalidError();
@@ -492,9 +680,14 @@ export async function revokeUserSession(
   // Go answers `gorm.ErrRecordNotFound` with `(false, nil)`: the caller wanted
   // the session gone, and a row that is not there is gone.
   if (!candidate) return false;
-  if (!isUsable(mapUserSession(candidate), now)) return false;
+  const candidateSession = mapUserSession(candidate);
+  if (!isUsable(candidateSession, now)) return false;
 
-  return runner.$transaction(async (tx) => {
+  // `model/user_session.go:581`: the deny fence is published before the commit so
+  // a concurrent cache fill cannot re-activate the row this revoke is closing.
+  await denySessionCache(candidateSession, USER_SESSION_STATUS_REVOKING, now, reason);
+
+  const revoked = await runner.$transaction(async (tx) => {
     const locked = await lockForUpdate(tx, engine, 'user_sessions', 'sid = ? AND user_id = ?', [sid, userId]);
     const current = locked === 0 ? null : await tx.userSession.findUnique({ where: { sid } });
     if (!current || !isUsable(mapUserSession(current), now)) return false;
@@ -504,6 +697,16 @@ export async function revokeUserSession(
     });
     return result.count === 1;
   });
+  if (revoked) {
+    await denySessionCache(
+      { ...candidateSession, status: USER_SESSION_STATUS_REVOKED, revokedAt: now, revokedReason: reason },
+      USER_SESSION_STATUS_REVOKED,
+      now,
+      reason,
+      'finalize a revoke',
+    );
+  }
+  return revoked;
 }
 
 /**
@@ -521,7 +724,8 @@ export async function revokeUserSessionByRefreshHash(
 ): Promise<boolean> {
   if (sid === '' || presentedHash === '') throw new UserSessionInvalidError();
   const now = Math.floor(Date.now() / 1000);
-  return runner.$transaction(async (tx) => {
+  let revokedSession: UserSessionRecord | null = null;
+  const revoked = await runner.$transaction(async (tx) => {
     const locked = await lockForUpdate(tx, engine, 'user_sessions', 'sid = ?', [sid]);
     const row = locked === 0 ? null : await tx.userSession.findUnique({ where: { sid } });
     if (!row) return false;
@@ -533,12 +737,21 @@ export async function revokeUserSessionByRefreshHash(
       now <= session.previousValidUntil &&
       hmacEqual(session.previousRefreshHash, presentedHash);
     if (!validCurrent && !validPrevious) return false;
+    // `model/user_session.go:645`: the fence is inside the transaction but Redis
+    // is not transactional, so it is visible before this commit completes.
+    await denySessionCache(session, USER_SESSION_STATUS_REVOKING, now, reason);
     const result = await tx.userSession.updateMany({
       where: { sid, status: USER_SESSION_STATUS_ACTIVE },
       data: { status: USER_SESSION_STATUS_REVOKED, revoked_at: now, revoked_reason: reason },
     });
-    return result.count === 1;
+    if (result.count !== 1) return false;
+    revokedSession = { ...session, status: USER_SESSION_STATUS_REVOKED, revokedAt: now, revokedReason: reason };
+    return true;
   });
+  if (revoked && revokedSession !== null) {
+    await denySessionCache(revokedSession, USER_SESSION_STATUS_REVOKED, now, reason, 'finalize a refresh-authenticated revoke');
+  }
+  return revoked;
 }
 
 /**
@@ -566,6 +779,9 @@ export async function advanceUserSessionAuthVersion(
     throw new UserSessionInvalidError();
   }
   const now = Math.floor(Date.now() / 1000);
+  // `model/user_session.go:684`: the cache deadline is captured before the
+  // transaction, so a slow commit cannot stretch the snapshot past its budget.
+  const deadline = sessionCachePort()?.deadlineMs() ?? 0;
   const session = await runner.$transaction(async (tx) => {
     const locked = await lockForUpdate(tx, engine, 'user_sessions', 'sid = ? AND user_id = ?', [sid, userId]);
     const row = locked === 0 ? null : await tx.userSession.findUnique({ where: { sid } });
@@ -601,6 +817,14 @@ export async function advanceUserSessionAuthVersion(
       lastActiveAt: next.last_active_at,
     };
   });
+  // `model/user_session.go:721`: a stale observation re-confirms the row, and a
+  // tombstone that beat this write means the session died mid-update.
+  const written = await writeActiveSessionCache(session, deadline, 'update the advanced');
+  if (written === 'stale') {
+    await confirmUserSessionActiveSnapshot(runner, session);
+  } else if (written === 'inactive') {
+    throw new UserSessionInactiveError();
+  }
   return session;
 }
 
@@ -654,19 +878,42 @@ async function revokeUserSessions(
       take: USER_SESSION_REVOKE_BATCH_SIZE,
     });
     if (candidates.length === 0) return total;
+    const candidateSessions = candidates.map(mapUserSession);
+    // `model/user_session.go:791`: every candidate gets a deny fence before the
+    // batch commit, so a concurrent fill cannot resurrect a row this pass closes.
+    for (const candidate of candidateSessions) {
+      await denySessionCache(candidate, USER_SESSION_STATUS_REVOKING, now, reason);
+    }
     const sids = candidates.map((row) => row.sid);
-    const affected = await runner.$transaction(async (tx) => {
+    const outcome = await runner.$transaction(async (tx) => {
       const placeholders = sids.map(() => '?').join(', ');
       if ((await lockForUpdate(tx, engine, 'user_sessions', `sid IN (${placeholders}) AND status = ?`, [...sids, USER_SESSION_STATUS_ACTIVE])) === 0) {
-        return 0;
+        return { affected: 0, revoked: [] as UserSessionRecord[] };
       }
-      const result = await tx.userSession.updateMany({
+      // Re-read only the rows this transaction actually locked as active; a row
+      // another path revoked meanwhile is neither written nor finalized.
+      const locked = await tx.userSession.findMany({
         where: { sid: { in: sids }, status: USER_SESSION_STATUS_ACTIVE },
+        orderBy: { sid: 'asc' },
+      });
+      if (locked.length === 0) return { affected: 0, revoked: [] as UserSessionRecord[] };
+      const lockedSids = locked.map((row) => row.sid);
+      const result = await tx.userSession.updateMany({
+        where: { sid: { in: lockedSids }, status: USER_SESSION_STATUS_ACTIVE },
         data: { status: USER_SESSION_STATUS_REVOKED, revoked_at: now, revoked_reason: reason },
       });
-      return result.count;
+      return { affected: result.count, revoked: locked.map(mapUserSession) };
     });
-    total += affected;
+    total += outcome.affected;
+    for (const candidate of outcome.revoked) {
+      await denySessionCache(
+        { ...candidate, status: USER_SESSION_STATUS_REVOKED, revokedAt: now, revokedReason: reason },
+        USER_SESSION_STATUS_REVOKED,
+        now,
+        reason,
+        'finalize a bulk revoke',
+      );
+    }
   }
 }
 

@@ -29,7 +29,9 @@ import {
   CHANNEL_TYPE_SILICONFLOW,
   CHANNEL_TYPE_SUB2API,
   CHANNEL_TYPE_SUBMODEL,
+  CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_TENCENT,
+  CHANNEL_TYPE_VERTEX,
   CHANNEL_TYPE_VOLCENGINE,
   CHANNEL_TYPE_XAI,
   CHANNEL_TYPE_XINFERENCE,
@@ -334,6 +336,7 @@ export class OpenAIUpstreamService {
   ): Promise<UpstreamTransportResult> {
     const channelType = channel.type ?? CHANNEL_TYPE_OPENAI;
     const passthroughBody = context?.passThroughBody === true && context.rawBody !== undefined;
+    assertChannelEndpointSupport(channelType, endpoint, passthroughBody);
     const relayPath = originPath ?? `/v1/${endpoint}`;
     const relayModel = originModel ?? String(request.model ?? model);
     const pluginRoute = providerPluginRelayRoute(this.providerPlugins, channel, relayPath, relayModel);
@@ -486,7 +489,9 @@ export class OpenAIUpstreamService {
       // chatgpt.com/backend-api/codex is strict about Accept, and Node's fetch
       // would otherwise send its `*/*` default (relay/channel/codex/adaptor.go:193).
       if (streaming) headers.set('Accept', 'text/event-stream');
-      else if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+      // Go checks req.Get("Accept") == "", which is true both when the header
+      // is absent and when it is present but empty (relay/channel/codex/adaptor.go:196).
+      else if (!headers.get('Accept')) headers.set('Accept', 'application/json');
       secrets.push(oauth.accessToken, oauth.accountId, headers.get('chatgpt-account-id') ?? '');
       if (!passthroughBody) outbound = codexResponsesRequest(channel, outbound, endpoint === 'responses/compact');
     }
@@ -2012,6 +2017,97 @@ function geminiStreamingUrl(value: string): string {
   url.pathname = `${url.pathname.slice(0, -':generateContent'.length)}:streamGenerateContent`;
   url.searchParams.set('alt', 'sse');
   return url.toString();
+}
+
+/**
+ * Go `common.ChannelType2APIType` (common/api_type.go). Channel types that the
+ * switch does not name fall back to APITypeOpenAI.
+ */
+function channelApiType(channelType: number): number {
+  if (isAdvancedCustomChannel(channelType)) return 35; // APITypeAdvancedCustom
+  switch (channelType) {
+    case CHANNEL_TYPE_ANTHROPIC: return 1;
+    case CHANNEL_TYPE_GEMINI: return 9;
+    case CHANNEL_TYPE_AWS: return 13;
+    case CHANNEL_TYPE_JINA: return 16;
+    case CHANNEL_TYPE_CLOUDFLARE: return 17;
+    case CHANNEL_TYPE_SILICONFLOW: return 18;
+    case CHANNEL_TYPE_VERTEX: return 19;
+    case CHANNEL_TYPE_DEEPSEEK: return 21;
+    case CHANNEL_TYPE_OPENROUTER: return 25;
+    case CHANNEL_TYPE_XINFERENCE: return 26;
+    case CHANNEL_TYPE_XAI: return 27;
+    case CHANNEL_TYPE_MOONSHOT: return 30;
+    case CHANNEL_TYPE_SUBMODEL: return 31;
+    case CHANNEL_TYPE_MINIMAX: return 32;
+    case CHANNEL_TYPE_CODEX: return 34;
+    case CHANNEL_TYPE_SUB2API: return 36;
+    case CHANNEL_TYPE_NEWAPI: return 37;
+    case CHANNEL_TYPE_TASK_PLUGIN: return 38; // APITypeProviderPlugin
+    default: return 0; // APITypeOpenAI
+  }
+}
+
+/** Go `common.SupportsResponsesCompact` (common/api_type.go:97). */
+const RESPONSES_COMPACT_API_TYPES: ReadonlySet<number> = new Set([0, 34, 35, 36, 37, 38]);
+
+/**
+ * Rejects the endpoints a channel adaptor cannot serve. Go's distributor picks
+ * a channel by model/group alone and lets the adaptor answer, so an unsupported
+ * endpoint surfaces as a conversion/URL error (400/500) rather than a
+ * model_not_found selection miss. Messages and codes mirror Go.
+ */
+function assertChannelEndpointSupport(
+  channelType: number,
+  endpoint: OpenAIEndpoint,
+  passthroughBody: boolean,
+): void {
+  if (endpoint === 'responses/compact' && !RESPONSES_COMPACT_API_TYPES.has(channelApiType(channelType))) {
+    const apiType = channelApiType(channelType);
+    throw new RelayError(400, {
+      message: `unsupported endpoint "/v1/responses/compact" for api type ${apiType}`,
+      type: 'new_api_error',
+      param: '',
+      code: 'invalid_request',
+    }, true);
+  }
+  if (!passthroughBody && endpoint === 'responses') {
+    if (channelType === CHANNEL_TYPE_SILICONFLOW || channelType === CHANNEL_TYPE_JINA) {
+      throw new RelayError(500, {
+        message: 'not implemented',
+        type: 'new_api_error',
+        param: '',
+        code: 'convert_request_failed',
+      }, true);
+    }
+    if (channelType === CHANNEL_TYPE_SUBMODEL) {
+      throw new RelayError(500, {
+        message: 'submodel channel: endpoint not supported',
+        type: 'new_api_error',
+        param: '',
+        code: 'convert_request_failed',
+      }, true);
+    }
+  }
+  if (!passthroughBody && channelType === CHANNEL_TYPE_SUBMODEL && endpoint === 'embeddings') {
+    throw new RelayError(500, {
+      message: 'submodel channel: endpoint not supported',
+      type: 'new_api_error',
+      param: '',
+      code: 'convert_request_failed',
+    }, true);
+  }
+  // Jina's adaptor only resolves a URL for rerank and embeddings
+  // (relay/channel/jina/adaptor.go:46-53); DoApiRequest wraps the rest as
+  // do_request_failed.
+  if (channelType === CHANNEL_TYPE_JINA && endpoint !== 'rerank' && endpoint !== 'embeddings') {
+    throw new RelayError(500, {
+      message: 'get request url failed: invalid relay mode',
+      type: 'do_request_failed',
+      param: '',
+      code: 'do_request_failed',
+    });
+  }
 }
 
 function upstreamUrl(
