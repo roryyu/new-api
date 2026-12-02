@@ -15,12 +15,13 @@ concurrency:
 # queued runs start, and a base branch can advance after the merge event.
 jobs:
   backend:
-    name: Backend vet, build, and test
+    name: Backend typecheck, test, and build
     if: github.event.action != 'closed' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      GOWORK: 'off'
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server-node
 
     steps:
       - name: Checkout
@@ -29,44 +30,33 @@ jobs:
           repository: ${{ github.event.pull_request.base.repo.full_name }}
           ref: ${{ github.sha }}
 
-      - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
-          go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            relaykit/go.sum
-            tokenkit/go.sum
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: server-node/package-lock.json
 
-      - name: Create frontend embed placeholder
-        run: |
-          mkdir -p web/dist
-          touch web/dist/index.html
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Vet root module
-        run: go vet ./...
+      - name: Generate Prisma clients
+        run: npm run prisma:generate
 
-      - name: Vet relaykit independently
-        working-directory: relaykit
-        run: go vet ./...
+      - name: Prepare SQLite schema
+        run: node scripts/prisma-multi-dialect.mjs push sqlite main
 
-      - name: Vet tokenkit independently
-        working-directory: tokenkit
-        run: go vet ./...
+      - name: Typecheck
+        run: npm run lint
 
-      - name: Build root module
-        run: go build ./...
+      - name: Unit tests
+        run: npm test -- --runInBand
 
-      - name: Build relaykit independently
-        working-directory: relaykit
-        run: go build ./...
+      - name: End-to-end tests
+        run: npm run test:e2e -- --runInBand
 
-      - name: Build tokenkit independently
-        working-directory: tokenkit
-        run: go build ./...
-
-      - name: Test root, relaykit, and tokenkit modules
-        run: make test
+      - name: Build
+        run: npm run build
 
   frontend:
     name: Frontend typecheck and test

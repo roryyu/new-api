@@ -728,7 +728,15 @@ export class PluginRuntime implements OnModuleInit, OnModuleDestroy {
   }
 
   private async builtinSources(): Promise<PluginSource[]> {
-    const roots = [path.resolve(process.cwd(), 'plugins/tasks'), path.resolve(__dirname, '../../../plugins/tasks')];
+    // Task plugins are Node-owned assets now: they live beside the server so a
+    // deployment never needs the Go tree. `cwd` covers `npm test`/`npm start`
+    // from server-node, the parent path covers running from the repo root, and
+    // the `__dirname` path covers `dist/plugin-runtime` in a built image.
+    const roots = [
+      path.resolve(process.cwd(), 'assets/plugins/tasks'),
+      path.resolve(process.cwd(), 'server-node/assets/plugins/tasks'),
+      path.resolve(__dirname, '../../assets/plugins/tasks'),
+    ];
     const root = roots.find((candidate) => directoryExists(candidate));
     if (root === undefined) return [];
     const result: PluginSource[] = [];

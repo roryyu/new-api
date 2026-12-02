@@ -9,4 +9,10 @@ docs
 .gocache
 /web/node_modules
 /web/dist
+/server-node/node_modules
+/server-node/dist
+/server-node/generated
+/server-node/prisma
+/server-node/.cache
+/server-node/one-api.db*
 !THIRD-PARTY-LICENSES.md

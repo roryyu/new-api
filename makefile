@@ -1,5 +1,5 @@
 WEB_DIR = ./web
-API_DIR = .
+API_DIR = ./server-node
 DEV_WEB_PORT ?= 5173
 DEV_COMPOSE_FILE = docker-compose.dev.yml
 DEV_POSTGRES_SERVICE = postgres
@@ -21,7 +21,7 @@ build-all-web: build-web
 
 start-api:
 	@echo "Starting api dev server..."
-	@cd $(API_DIR) && go run main.go &
+	@cd $(API_DIR) && npm run dev
 
 dev-api:
 	@echo "Starting api services (docker)..."
@@ -39,16 +39,19 @@ dev-web:
 
 dev: dev-api dev-web
 
-# The main package embeds the ignored web/dist output and is covered after build-web.
+# The server reads the frontend from FRONTEND_PATH (default `web/dist`), so the
+# bundle is built first for anything that boots the gateway.
 test:
-	@echo "Testing root Go module..."
-	@root_module=$$(GOWORK=off go list -m); \
-		root_packages=$$(GOWORK=off go list -e ./... | grep -vxF "$$root_module"); \
-		GOWORK=off go test $$root_packages
-	@echo "Testing relaykit Go module..."
-	@cd relaykit && GOWORK=off go test ./...
-	@echo "Testing tokenkit Go module..."
-	@cd tokenkit && GOWORK=off go test ./...
+	@echo "Generating Prisma clients..."
+	@cd $(API_DIR) && npm run prisma:generate
+	@echo "Typechecking server-node..."
+	@cd $(API_DIR) && npm run lint
+	@echo "Testing server-node unit suite..."
+	@cd $(API_DIR) && npm test -- --runInBand
+	@echo "Testing server-node e2e suite..."
+	@cd $(API_DIR) && npm run test:e2e -- --runInBand
+	@echo "Building server-node..."
+	@cd $(API_DIR) && npm run build
 
 reset-setup:
 	@echo "Resetting local setup wizard state..."

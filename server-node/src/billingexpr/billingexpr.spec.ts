@@ -3,7 +3,8 @@
  *
  * Source of truth (every expected number below is copied from these files, not derived):
  *   pkg/billingexpr/billingexpr_test.go        (main suite, 1198 lines)
- *   pkg/billingexpr/testdata/frontend_simulation.json (the shared frontend contract fixture)
+ *   pkg/billingexpr/testdata/frontend_simulation.json (the shared frontend contract fixture,
+ *     now vendored at assets/billingexpr/testdata/frontend_simulation.json)
  *
  * Grouping follows the Go test function names. Tolerances mirror Go: cases that
  * compare with math.Abs(cost-want) > 1e-6 use toBeCloseTo(…, 6), the GLM cases
@@ -848,15 +849,14 @@ interface FixtureCase {
 }
 
 /**
- * The Go fixture is the source of truth and lives outside this package, so it
- * is read from the repository path rather than copied into `server-node/`.
- * Absolute fallbacks keep the check runnable from any working directory.
+ * The frontend contract fixture is vendored beside the server now, so the test
+ * no longer reaches into the Go tree. Absolute fallbacks keep the check
+ * runnable from any working directory.
  */
 const FIXTURE_CANDIDATES = [
-  '/Users/roryyu/Downloads/code/qoder-app/new-api/pkg/billingexpr/testdata/frontend_simulation.json',
-  path.resolve(__dirname, '../../../pkg/billingexpr/testdata/frontend_simulation.json'),
-  path.resolve(process.cwd(), '../pkg/billingexpr/testdata/frontend_simulation.json'),
-  path.resolve(process.cwd(), 'pkg/billingexpr/testdata/frontend_simulation.json'),
+  path.resolve(__dirname, '../../assets/billingexpr/testdata/frontend_simulation.json'),
+  path.resolve(process.cwd(), 'assets/billingexpr/testdata/frontend_simulation.json'),
+  path.resolve(process.cwd(), 'server-node/assets/billingexpr/testdata/frontend_simulation.json'),
 ];
 
 function loadFixture(): FixtureCase[] {

@@ -13,6 +13,9 @@ on:
       - '*'
       - '!*-alpha*'
 
+# Each job produces a Node bundle: the compiled server, its generated Prisma
+# clients, and the frontend build. A deployment runs `npm ci` once and then
+# `node server-node/dist/main.js`; there is no per-platform native artifact.
 jobs:
   linux:
     name: Linux Release
@@ -41,19 +44,26 @@ jobs:
           bun install --frozen-lockfile
           DISABLE_ESLINT_PLUGIN='true' VITE_REACT_APP_VERSION=$VERSION bun run build
           cd ..
-      - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
-          go-version-file: go.mod
-      - name: Build Backend (amd64)
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: server-node/package-lock.json
+      - name: Build Backend
+        working-directory: server-node
         run: |
-          go mod download
-          go build -pgo="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo" -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$VERSION' -extldflags '-static'" -o new-api-$VERSION
-      - name: Build Backend (arm64)
+          npm ci
+          npm run prisma:generate
+          npm run build
+      - name: Package Bundle
         run: |
-          sudo apt-get update
-          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y gcc-aarch64-linux-gnu
-          CC=aarch64-linux-gnu-gcc CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -pgo="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo" -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$VERSION' -extldflags '-static'" -o new-api-arm64-$VERSION
+          mkdir -p release/server-node release/web
+          cp -r server-node/dist server-node/assets server-node/generated server-node/prisma \
+            server-node/package.json server-node/package-lock.json release/server-node/
+          cp -r web/dist release/web/
+          cp LICENSE NOTICE THIRD-PARTY-LICENSES.md release/
+          tar -czf new-api-$VERSION-linux.tar.gz -C release .
       - name: Generate checksums
         run: sha256sum new-api-* > checksums-linux.txt
 
@@ -96,14 +106,26 @@ jobs:
           bun install --frozen-lockfile
           DISABLE_ESLINT_PLUGIN='true' VITE_REACT_APP_VERSION=$VERSION bun run build
           cd ..
-      - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
-          go-version-file: go.mod
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: server-node/package-lock.json
       - name: Build Backend
+        working-directory: server-node
         run: |
-          go mod download
-          go build -pgo="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo" -ldflags "-X 'github.com/QuantumNous/new-api/common.Version=$VERSION'" -o new-api-macos-$VERSION
+          npm ci
+          npm run prisma:generate
+          npm run build
+      - name: Package Bundle
+        run: |
+          mkdir -p release/server-node release/web
+          cp -r server-node/dist server-node/assets server-node/generated server-node/prisma \
+            server-node/package.json server-node/package-lock.json release/server-node/
+          cp -r web/dist release/web/
+          cp LICENSE NOTICE THIRD-PARTY-LICENSES.md release/
+          tar -czf new-api-$VERSION-macos.tar.gz -C release .
       - name: Generate checksums
         run: shasum -a 256 new-api-macos-* > checksums-macos.txt
 
@@ -147,23 +169,35 @@ jobs:
           bun install --frozen-lockfile
           DISABLE_ESLINT_PLUGIN='true' VITE_REACT_APP_VERSION=$VERSION bun run build
           cd ..
-      - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
-          go-version-file: go.mod
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: server-node/package-lock.json
       - name: Build Backend
+        working-directory: server-node
         run: |
-          go mod download
-          go build -pgo="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo" -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$VERSION'" -o new-api-$VERSION.exe
+          npm ci
+          npm run prisma:generate
+          npm run build
+      - name: Package Bundle
+        run: |
+          mkdir -p release/server-node release/web
+          cp -r server-node/dist server-node/assets server-node/generated server-node/prisma \
+            server-node/package.json server-node/package-lock.json release/server-node/
+          cp -r web/dist release/web/
+          cp LICENSE NOTICE THIRD-PARTY-LICENSES.md release/
+          tar -czf new-api-$VERSION-windows.tar.gz -C release .
       - name: Generate checksums
-        run: sha256sum new-api-*.exe > checksums-windows.txt
+        run: sha256sum new-api-*.tar.gz > checksums-windows.txt
 
       - name: Release
         uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b # v3.0.1
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            new-api-*.exe
+            new-api-*.tar.gz
             checksums-windows.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

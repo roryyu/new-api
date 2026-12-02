@@ -1,5 +1,11 @@
 name: Build Electron App
 
+# The desktop installer used to embed the Go binary at `bin/new-api.exe`. The
+# backend is now a Node application, so this workflow builds and publishes the
+# Windows server bundle instead. Repackaging it into an Electron installer needs
+# a deliberate Node-runtime decision (ship node.exe or bundle the app) and is
+# tracked separately rather than guessed here.
+
 on:
   push:
     tags:
@@ -34,12 +40,9 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
-          node-version: '22'
-
-      - name: Setup Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
-        with:
-          go-version-file: go.mod
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: server-node/package-lock.json
 
       - name: Build frontend
         env:
@@ -51,75 +54,28 @@ jobs:
           DISABLE_ESLINT_PLUGIN='true' VITE_REACT_APP_VERSION=$(git describe --tags) bun run build
           cd ..
 
-      # - name: Build Go binary (macos/Linux)
-      #   if: runner.os != 'Windows'
-      #   run: |
-      #     go mod download
-      #     go build -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$(git describe --tags)' -extldflags '-static'" -o new-api
-
-      - name: Build Go binary (Windows)
-        if: runner.os == 'Windows'
+      - name: Build Node backend
+        working-directory: server-node
         run: |
-          go mod download
-          go build -pgo="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo" -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$(git describe --tags)'" -o new-api.exe
+          npm ci
+          npm run prisma:generate
+          npm run build
 
-      - name: Update Electron version
+      - name: Package backend bundle
         run: |
-          cd electron
           VERSION=$(git describe --tags)
-          VERSION=${VERSION#v}  # Remove 'v' prefix if present
-          # Convert to valid semver: take first 3 components and convert rest to prerelease format
-          # e.g., 0.9.3-patch.1 -> 0.9.3-patch.1
-          if [[ $VERSION =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(.*)$ ]]; then
-            MAJOR=${BASH_REMATCH[1]}
-            MINOR=${BASH_REMATCH[2]}
-            PATCH=${BASH_REMATCH[3]}
-            REST=${BASH_REMATCH[4]}
-          
-            VERSION="$MAJOR.$MINOR.$PATCH"
-          
-            # If there's extra content, append it without adding -dev
-            if [[ -n "$REST" ]]; then
-              VERSION="$VERSION$REST"
-            fi
-          fi
-          npm version $VERSION --no-git-tag-version --allow-same-version
-
-      - name: Install Electron dependencies
-        run: |
-          cd electron
-          npm install
-
-      # - name: Build Electron app (macOS)
-      #   if: runner.os == 'macOS'
-      #   run: |
-      #     cd electron
-      #     npm run build:mac
-      #   env:
-      #     CSC_IDENTITY_AUTO_DISCOVERY: false  # Skip code signing
-
-      - name: Build Electron app (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          cd electron
-          npm run build:win
-
-      # - name: Upload artifacts (macOS)
-      #   if: runner.os == 'macOS'
-      #   uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-      #   with:
-      #     name: macos-build
-      #     path: |
-      #       electron/dist/*.dmg
-      #       electron/dist/*.zip
+          mkdir -p bundle/server-node bundle/web
+          cp -r server-node/dist server-node/assets server-node/generated server-node/prisma \
+            server-node/package.json server-node/package-lock.json bundle/server-node/
+          cp -r web/dist bundle/web/
+          # PowerShell's Compress-Archive avoids depending on a zip binary.
+          powershell -NoProfile -Command "Compress-Archive -Path bundle/* -DestinationPath new-api-$VERSION-windows.zip -Force"
 
       - name: Upload artifacts (Windows)
-        if: runner.os == 'Windows'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows-build
-          path: |
-            electron/dist/*.exe
+          path: new-api-*-windows.zip
 
   release:
     needs: build
