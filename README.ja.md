@@ -139,7 +139,7 @@ New API は、アプリケーション、Agent、チーム向けのセルフホ�
 | 埋め込み / リランク | `POST /v1/embeddings`、`POST /v1/rerank` |
 | タスクプラグイン | `POST /v1/tasks/{pluginKey}`、`GET /v1/tasks/{taskId}`、各プラグインが宣言するルート |
 
-[RelayKit](./relaykit/README.md) は、上記 4 種類のテキストプロトコル間でリクエスト、レスポンス、ストリームを変換します。利用できる機能はチャネル、上流モデル、変換経路に依存し、固有のツールやフィールドを完全には変換できない場合があります。WebSocket も対応する上流とチャネル設定が必要です。
+[RelayKit](./server-node/src/relaykit/) は、上記 4 種類のテキストプロトコル間でリクエスト、レスポンス、ストリームを変換します。利用できる機能はチャネル、上流モデル、変換経路に依存し、固有のツールやフィールドを完全には変換できない場合があります。WebSocket も対応する上流とチャネル設定が必要です。
 
 この README は現在のソースコードを説明しています。デプロイするバージョンのリリースノートも確認してください。
 
@@ -235,17 +235,30 @@ docker compose logs -f new-api
 
 ## 開発と拡張
 
-バックエンドは Go と Gin、管理画面は React 19、TypeScript、Rsbuild、TanStack、Tailwind CSS 4 を使用します。フロントエンドの依存関係とスクリプトには Bun を使います。Go 言語の基準バージョンは [go.mod](./go.mod)、コンテナのビルドツールチェーンは [Dockerfile](./Dockerfile) を参照してください。
+バックエンドは Node.js 22+（ビルドと配布は Node 24）で動作する TypeScript サービスで、NestJS、Express、Prisma を使用します。管理画面は React 19、TypeScript、Rsbuild、TanStack、Tailwind CSS 4 を使用します。フロントエンドの依存関係とスクリプトには Bun、バックエンドには npm を使います。Node のツールチェーンは [server-node/package.json](./server-node/package.json)、コンテナのビルドは [Dockerfile](./Dockerfile) を参照してください。
 
-バックエンドは `web/dist` を埋め込むため、先にフロントエンドをビルドします。
+バックエンドは `web/dist` を配信するため、先にフロントエンドをビルドします。
 
 ```bash
 # リポジトリのルート
 cd web
 bun install --frozen-lockfile
 bun run build
-cd ..
-go run .
+
+cd ../server-node
+npm ci
+npm run prisma:generate
+npm run build
+FRONTEND_PATH=../web/dist npm start
+```
+
+バックエンドのチェックとテストは `server-node/` で実行します。
+
+```bash
+npm run lint        # tsc --noEmit
+npm test            # 単体テスト（*.spec.ts）
+npm run test:e2e    # E2E テスト（*.e2e-spec.ts）
+npm run build       # dist/ へコンパイル
 ```
 
 別のターミナルでフロントエンド開発サーバーを起動します。
@@ -259,15 +272,15 @@ bun run dev -- --port 5173
 
 | 場所 | 役割 |
 | --- | --- |
-| `router/`、`middleware/`、`controller/` | HTTP ルート、アクセス検証、API ハンドラー |
-| `relay/` | 上流アダプターとリクエストのルーティング |
-| `service/`、`model/` | ビジネスロジックと永続化 |
-| [relaykit/](./relaykit/README.md) | プロトコル DTO と変換を提供する、独立してビルド可能な Go モジュール |
-| [plugins/tasks/](./plugins/tasks/) | JavaScript タスクプラグイン。作成方法とホストの境界は [Task Plugin API v1](./docs/plugin-api/v1.md) を参照 |
+| `server-node/src/{controller,middleware,http}` | HTTP ルート、アクセス検証、API ハンドラー |
+| `server-node/src/relay/` | 上流トランスポートとリクエストのルーティング |
+| `server-node/src/{service,model}/` | ビジネスロジックと Prisma による永続化 |
+| [server-node/src/relaykit/](./server-node/src/relaykit/) | プロトコル DTO、変換、トランスポートのプリミティブ |
+| [server-node/assets/plugins/tasks/](./server-node/assets/plugins/tasks/) | JavaScript タスクプラグイン。作成方法とホストの境界は [Task Plugin API v1](./docs/plugin-api/v1.md) を参照 |
 | `web/` | Web 管理画面。[フロントエンドの規約](./web/AGENTS.md)を参照 |
 | [electron/](./electron/README.md) | デスクトップアプリのラッパーとパッケージング |
 
-貢献前に [AGENTS.md](./AGENTS.md) を確認してください。変更に応じて、Go モジュールは `make test`、フロントエンドは `web/` で `bun check -b`、`bun run lint`、`bun run test`、`bun run build` を実行します。RelayKit を変更した場合は、`relaykit/` で `GOWORK=off go build ./...` も実行してください。
+貢献前に [AGENTS.md](./AGENTS.md) を確認してください。変更に応じて、バックエンドは `make test`（`server-node/` の Prisma 生成、型チェック、単体テスト、E2E テスト、ビルド）、フロントエンドは `web/` で `bun check -b`、`bun run lint`、`bun run test`、`bun run build` を実行します。
 
 <a id="documentation"></a>
 

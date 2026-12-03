@@ -28,7 +28,7 @@ Chinese template: `.github/PULL_REQUEST_TEMPLATE.md`
 (Briefly describe what changed and why it works. Do not paste unfiltered AI-generated text. If that is hard to summarize, consider splitting the scope or aligning with maintainers in an Issue first.)
 
 ## Proof of Work
-(Record how this was verified: the actual commands or steps and the observed results. Stating only that `go build` or tests passed is not valid proof. For UI changes, include a screenshot or recording. For bug fixes, describe the reproduction and the result after the fix.)
+(Record how this was verified: the actual commands or steps and the observed results. Stating only that a build or tests passed is not valid proof. For UI changes, include a screenshot or recording. For bug fixes, describe the reproduction and the result after the fix.)
 
 ## Checklist
 - [ ] **Human review:** Whether or not the description was AI-generated, I have reviewed and condensed the full text, retained only the points needed for review, and take responsibility for its accuracy and completeness. I have not pasted unfiltered AI-generated text in the PR body or in later comments.
@@ -38,5 +38,5 @@ Chinese template: `.github/PULL_REQUEST_TEMPLATE.md`
 - [ ] **Scope:** This PR is not a Coding Plan, reverse-engineered channel, third-party API wrapper, or a change to the Codex channel type.
 - [ ] **Not pass-through:** This PR is not about forwarding behavior after enabling pass-through; pass-through sends content as-is and does not go through new-api processing logic.
 - [ ] **Focused change:** This PR is a single focused change and does not include unrelated code.
-- [ ] **Local verification:** I verified the changed path and recorded the commands and observed results. Stating only that `go build` or tests passed is not valid proof.
+- [ ] **Local verification:** I verified the changed path and recorded the commands and observed results. Stating only that a build or tests passed is not valid proof.
 - [ ] **Security:** This change does not include secrets and follows the project's coding guidelines.

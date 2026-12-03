@@ -48,7 +48,7 @@ Type facts (write the applicable ones in Evidence):
 
 - New features need a linked issue. If none exists, file one first with `.agents/github/ISSUE.md`.
 - Large or directional changes need maintainer agreement on that issue before the PR.
-- Evidence is commands or steps actually run and the observed results. Stating only that `go build` or tests passed is not proof.
+- Evidence is commands or steps actually run and the observed results. Stating only that a build or tests passed is not proof.
 - One focused change. No secrets.
 
 ## Writing

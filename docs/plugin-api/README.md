@@ -17,7 +17,7 @@ host-owned names through `meta.protocols`. Submit and dynamic routes name a
 `native` decoder and presenter; query routes name only a presenter. Protocol
 bindings are registered once by the host registry, and protocol decoders receive
 the host-parsed `body` union plus the pinned model. Shared protocol hooks are
-synchronous transformations; Go owns connections and wire framing.
+synchronous transformations; the host owns connections and wire framing.
 
 The host selects a channel, invokes the request-building hook, validates the
 returned URL against the channel host, performs HTTP, and gives the decoded

@@ -1,16 +1,31 @@
 # File path: /etc/systemd/system/new-api.service
-# sudo systemctl daemon-reload
-# sudo systemctl start new-api
-# sudo systemctl enable new-api
-# sudo systemctl status new-api
+#
+# Node backend (server-node/dist/main.js). The Go binary no longer exists.
+# Adjust User, WorkingDirectory, ExecStart and the log path before use, then:
+#   sudo systemctl daemon-reload
+#   sudo systemctl start new-api
+#   sudo systemctl enable new-api
+#   sudo systemctl status new-api
+#
+# Environment variable names are the ones read in server-node/src/config/env.ts:
+#   PORT           listen port (env wins over the legacy --port flag; default 3000)
+#   HOST           bind address (default: all interfaces)
+#   FRONTEND_PATH  directory of the built web assets (default: web/dist)
+#   LOG_DIR        log directory (env wins over the legacy --log-dir flag; default ./logs)
 [Unit]
 Description=One API Service
 After=network.target
 
 [Service]
-User=ubuntu  # 注意修改用户名
-WorkingDirectory=/path/to/new-api  # 注意修改路径
-ExecStart=/path/to/new-api/new-api --port 3000 --log-dir /path/to/new-api/logs  # 注意修改路径和端口号
+User=ubuntu
+# Repository root; plugin assets resolve via server-node/assets from here.
+WorkingDirectory=/path/to/new-api
+Environment=PORT=3000
+Environment=HOST=0.0.0.0
+Environment=FRONTEND_PATH=/path/to/new-api/web/dist
+Environment=LOG_DIR=/path/to/new-api/logs
+# Node 22+ is required (the project is built and shipped against Node 24).
+ExecStart=/usr/bin/node /path/to/new-api/server-node/dist/main.js
 Restart=always
 RestartSec=5
 

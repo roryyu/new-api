@@ -39,7 +39,7 @@ export interface ServerEnv {
      * disk, and `FRONTEND_PATH` relocates it for a deployment without the tree.
      */
     frontendPath: string;
-    /** `--log-dir`, default `./logs`. */
+    /** `LOG_DIR`, else `--log-dir`, default `./logs`. */
     logDir: string;
   };
   database: {
@@ -203,7 +203,7 @@ export interface ServerEnv {
   defaultLanguage: string;
 }
 
-/** `--port` and `--log-dir` are Go CLI flags; `PORT` wins when both are present. */
+/** `--port` and `--log-dir` are Go CLI flags; `PORT`/`LOG_DIR` win when both are present. */
 function cliFlag(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
   if (index >= 0) return process.argv[index + 1];
@@ -384,7 +384,7 @@ export function loadEnv(): ServerEnv {
       trustedProxies: envString('TRUSTED_PROXIES', ''),
       frontendBaseUrl: envString('FRONTEND_BASE_URL', ''),
       frontendPath: envString('FRONTEND_PATH', 'web/dist'),
-      logDir: cliFlag('log-dir') ?? './logs',
+      logDir: envString('LOG_DIR', cliFlag('log-dir') ?? './logs'),
     },
     database: {
       sqlDsn: envString('SQL_DSN', ''),

@@ -139,7 +139,7 @@ Utilisez-la pour partager des accès autorisés au sein d'une équipe, changer d
 | Embeddings / rerank | `POST /v1/embeddings`, `POST /v1/rerank` |
 | Extensions de tâches | `POST /v1/tasks/{pluginKey}`, `GET /v1/tasks/{taskId}`, ainsi que les routes déclarées par chaque extension |
 
-[RelayKit](./relaykit/README.md) convertit les requêtes, réponses et flux entre les quatre protocoles textuels. Les capacités disponibles dépendent du canal, du modèle amont et du chemin de conversion ; certains outils et champs propres à un protocole ne sont pas entièrement transposables. WebSocket nécessite également un fournisseur et une configuration de canal compatibles.
+[RelayKit](./server-node/src/relaykit/) convertit les requêtes, réponses et flux entre les quatre protocoles textuels. Les capacités disponibles dépendent du canal, du modèle amont et du chemin de conversion ; certains outils et champs propres à un protocole ne sont pas entièrement transposables. WebSocket nécessite également un fournisseur et une configuration de canal compatibles.
 
 Ce README décrit le code source actuel. Consultez les notes de la version que vous déployez.
 
@@ -235,17 +235,30 @@ Choisissez une version précise d'image dans les [versions publiées](https://gi
 
 ## Développement et extensions
 
-Le backend utilise Go et Gin ; la console utilise React 19, TypeScript, Rsbuild, TanStack et Tailwind CSS 4. Utilisez Bun pour le frontend. Consultez [go.mod](./go.mod) pour la version de référence du langage Go et [Dockerfile](./Dockerfile) pour la chaîne de compilation du conteneur.
+Le backend est un service TypeScript sous Node.js 22+ (compilé et livré avec Node 24), basé sur NestJS, Express et Prisma ; la console utilise React 19, TypeScript, Rsbuild, TanStack et Tailwind CSS 4. Utilisez Bun pour le frontend et npm pour le backend. Consultez [server-node/package.json](./server-node/package.json) pour la chaîne d'outils Node et [Dockerfile](./Dockerfile) pour la compilation du conteneur.
 
-Compilez le frontend avant de démarrer le backend, qui intègre `web/dist` :
+Compilez le frontend avant de démarrer le backend, qui sert `web/dist` :
 
 ```bash
 # Racine du dépôt
 cd web
 bun install --frozen-lockfile
 bun run build
-cd ..
-go run .
+
+cd ../server-node
+npm ci
+npm run prisma:generate
+npm run build
+FRONTEND_PATH=../web/dist npm start
+```
+
+Les vérifications et tests du backend s'exécutent depuis `server-node/` :
+
+```bash
+npm run lint        # tsc --noEmit
+npm test            # suites unitaires (*.spec.ts)
+npm run test:e2e    # suites de bout en bout (*.e2e-spec.ts)
+npm run build       # compilation vers dist/
 ```
 
 Dans un second terminal, démarrez le serveur de développement frontend :
@@ -259,15 +272,15 @@ Ouvrez [http://localhost:5173](http://localhost:5173) ; les requêtes API sont r
 
 | Emplacement | Responsabilité |
 | --- | --- |
-| `router/`, `middleware/`, `controller/` | Routes HTTP, contrôles d'accès et gestionnaires API |
-| `relay/` | Adaptateurs amont et routage des requêtes |
-| `service/`, `model/` | Logique métier et persistance |
-| [relaykit/](./relaykit/README.md) | Module Go autonome pour les DTO et conversions de protocoles |
-| [plugins/tasks/](./plugins/tasks/) | Extensions de tâches JavaScript ; contrat et limites de l'hôte dans [Task Plugin API v1](./docs/plugin-api/v1.md) |
+| `server-node/src/{controller,middleware,http}` | Routes HTTP, contrôles d'accès et gestionnaires API |
+| `server-node/src/relay/` | Transports amont et routage des requêtes |
+| `server-node/src/{service,model}/` | Logique métier et persistance via Prisma |
+| [server-node/src/relaykit/](./server-node/src/relaykit/) | DTO, conversions et primitives de transport |
+| [server-node/assets/plugins/tasks/](./server-node/assets/plugins/tasks/) | Extensions de tâches JavaScript ; contrat et limites de l'hôte dans [Task Plugin API v1](./docs/plugin-api/v1.md) |
 | `web/` | Console web ; voir les [conventions frontend](./web/AGENTS.md) |
 | [electron/](./electron/README.md) | Application de bureau et packaging |
 
-Lisez [AGENTS.md](./AGENTS.md) avant de contribuer. Exécutez les vérifications adaptées : `make test` pour les modules Go ; `bun check -b`, `bun run lint`, `bun run test` et `bun run build` dans `web/` pour le frontend. Une modification de RelayKit nécessite aussi `GOWORK=off go build ./...` depuis `relaykit/`.
+Lisez [AGENTS.md](./AGENTS.md) avant de contribuer. Exécutez les vérifications adaptées : `make test` (génération Prisma, vérification de types, tests unitaires, tests de bout en bout et compilation de `server-node/`) pour le backend ; `bun check -b`, `bun run lint`, `bun run test` et `bun run build` dans `web/` pour le frontend.
 
 <a id="documentation"></a>
 

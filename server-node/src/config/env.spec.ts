@@ -96,6 +96,9 @@ describe('loadEnv defaults', () => {
     expect(withEnv({}, ['--port=9001']).server.port).toBe(9001);
     expect(withEnv({ PORT: '8080' }, ['--port', '9000']).server.port).toBe(8080);
     expect(withEnv({}, ['--log-dir=/var/log/new-api']).server.logDir).toBe('/var/log/new-api');
+    expect(withEnv({ LOG_DIR: '/srv/logs' }, ['--log-dir', '/var/log/new-api']).server.logDir).toBe(
+      '/srv/logs',
+    );
   });
 
   it('keeps the spellings that only mean true when they say true', () => {

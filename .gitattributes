@@ -1,9 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 
-# Go files
-*.go text eol=lf
-
 # Config files
 *.json text eol=lf
 *.yaml text eol=lf
@@ -35,7 +32,7 @@
 # GitHub Linguist - Language Detection
 # ============================================
 # Keep frontend TypeScript logic visible while excluding the TSX view layer,
-# whose markup-heavy files otherwise outweigh the primary Go service by bytes.
+# whose markup-heavy files otherwise outweigh the primary TypeScript service by bytes.
 web/**/*.tsx -linguist-detectable
 electron/** linguist-vendored
 

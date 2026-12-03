@@ -154,7 +154,7 @@ New API 是面向应用、Agent 和团队的自托管 AI 网关。将不同厂�
 | 向量 / 重排 | `POST /v1/embeddings`、`POST /v1/rerank` |
 | 任务插件 | `POST /v1/tasks/{pluginKey}`、`GET /v1/tasks/{taskId}`，以及各插件声明的协议路由 |
 
-[RelayKit](./relaykit/README.md) 提供上述四种文本协议之间的请求、响应和流式转换。实际可用能力取决于渠道、上游模型和转换路径；协议特有的工具与字段可能无法完整映射。WebSocket 同样需要上游与渠道配置支持。
+[RelayKit](./server-node/src/relaykit/) 提供上述四种文本协议之间的请求、响应和流式转换。实际可用能力取决于渠道、上游模型和转换路径；协议特有的工具与字段可能无法完整映射。WebSocket 同样需要上游与渠道配置支持。
 
 本 README 描述当前源码的能力，部署时请同时查看所选版本的发布说明。
 
@@ -250,17 +250,30 @@ docker compose logs -f new-api
 
 ## 开发与扩展
 
-后端使用 Go 和 Gin；控制台使用 React 19、TypeScript、Rsbuild、TanStack 与 Tailwind CSS 4。前端依赖和脚本使用 Bun；Go 语言基线见 [go.mod](./go.mod)，容器构建工具链见 [Dockerfile](./Dockerfile)。
+后端是基于 Node.js 22+（构建与发布使用 Node 24）的 TypeScript 服务，采用 NestJS、Express 与 Prisma；控制台使用 React 19、TypeScript、Rsbuild、TanStack 与 Tailwind CSS 4。前端依赖和脚本使用 Bun，后端使用 npm；Node 工具链见 [server-node/package.json](./server-node/package.json)，容器构建见 [Dockerfile](./Dockerfile)。
 
-后端会嵌入 `web/dist`，首次启动前先构建前端：
+后端会读取 `web/dist`，首次启动前先构建前端：
 
 ```bash
 # 仓库根目录
 cd web
 bun install --frozen-lockfile
 bun run build
-cd ..
-go run .
+
+cd ../server-node
+npm ci
+npm run prisma:generate
+npm run build
+FRONTEND_PATH=../web/dist npm start
+```
+
+后端的检查与测试在 `server-node/` 下执行：
+
+```bash
+npm run lint        # tsc --noEmit
+npm test            # 单元测试（*.spec.ts）
+npm run test:e2e    # 端到端测试（*.e2e-spec.ts）
+npm run build       # 编译到 dist/
 ```
 
 在另一个终端启动前端开发服务器：
@@ -274,15 +287,15 @@ bun run dev -- --port 5173
 
 | 目录 | 职责 |
 | --- | --- |
-| `router/`、`middleware/`、`controller/` | HTTP 路由、访问校验与 API 处理 |
-| `relay/` | 上游适配与请求调度 |
-| `service/`、`model/` | 业务逻辑与持久化 |
-| [relaykit/](./relaykit/README.md) | 可独立构建的协议 DTO 与转换 Go 模块 |
-| [plugins/tasks/](./plugins/tasks/) | JavaScript 任务插件；编写方式与宿主边界见 [Task Plugin API v1](./docs/plugin-api/v1.md) |
+| `server-node/src/{controller,middleware,http}` | HTTP 路由、访问校验与 API 处理 |
+| `server-node/src/relay/` | 上游传输与请求调度 |
+| `server-node/src/{service,model}/` | 业务逻辑与基于 Prisma 的持久化 |
+| [server-node/src/relaykit/](./server-node/src/relaykit/) | 协议 DTO、转换与传输原语 |
+| [server-node/assets/plugins/tasks/](./server-node/assets/plugins/tasks/) | JavaScript 任务插件；编写方式与宿主边界见 [Task Plugin API v1](./docs/plugin-api/v1.md) |
 | `web/` | Web 控制台，参阅[前端开发约定](./web/AGENTS.md) |
 | [electron/](./electron/README.md) | 桌面封装与打包 |
 
-贡献前请阅读 [AGENTS.md](./AGENTS.md)。按改动范围执行检查：Go 模块使用 `make test`；前端在 `web/` 下运行 `bun check -b`、`bun run lint`、`bun run test` 和 `bun run build`。修改 RelayKit 后还必须在 `relaykit/` 下执行 `GOWORK=off go build ./...`。
+贡献前请阅读 [AGENTS.md](./AGENTS.md)。按改动范围执行检查：后端使用 `make test`（对 `server-node/` 执行 Prisma 生成、类型检查、单元测试、端到端测试与构建）；前端在 `web/` 下运行 `bun check -b`、`bun run lint`、`bun run test` 和 `bun run build`。
 
 <a id="documentation"></a>
 
