@@ -278,7 +278,6 @@ Ouvrez [http://localhost:5173](http://localhost:5173) ; les requêtes API sont r
 | [server-node/src/relaykit/](./server-node/src/relaykit/) | DTO, conversions et primitives de transport |
 | [server-node/assets/plugins/tasks/](./server-node/assets/plugins/tasks/) | Extensions de tâches JavaScript ; contrat et limites de l'hôte dans [Task Plugin API v1](./docs/plugin-api/v1.md) |
 | `web/` | Console web ; voir les [conventions frontend](./web/AGENTS.md) |
-| [electron/](./electron/README.md) | Application de bureau et packaging |
 
 Lisez [AGENTS.md](./AGENTS.md) avant de contribuer. Exécutez les vérifications adaptées : `make test` (génération Prisma, vérification de types, tests unitaires, tests de bout en bout et compilation de `server-node/`) pour le backend ; `bun check -b`, `bun run lint`, `bun run test` et `bun run build` dans `web/` pour le frontend.
 

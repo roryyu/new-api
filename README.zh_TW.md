@@ -277,7 +277,6 @@ bun run dev -- --port 5173
 | [server-node/src/relaykit/](./server-node/src/relaykit/) | 協定 DTO、轉換與傳輸原語 |
 | [server-node/assets/plugins/tasks/](./server-node/assets/plugins/tasks/) | JavaScript 任務外掛；編寫方式與宿主邊界見 [Task Plugin API v1](./docs/plugin-api/v1.md) |
 | `web/` | Web 控制台，參閱[前端開發約定](./web/AGENTS.md) |
-| [electron/](./electron/README.md) | 桌面封裝與打包 |
 
 貢獻前請閱讀 [AGENTS.md](./AGENTS.md)。依改動範圍執行檢查：後端使用 `make test`（對 `server-node/` 執行 Prisma 生成、型別檢查、單元測試、端對端測試與建置）；前端在 `web/` 下執行 `bun check -b`、`bun run lint`、`bun run test` 和 `bun run build`。
 

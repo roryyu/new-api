@@ -13,7 +13,7 @@ This is an AI API gateway/proxy. It aggregates 40+ upstream AI providers (OpenAI
 - **Databases**: SQLite, MySQL, PostgreSQL for the primary database (all three must be supported); a separately configured log database also supports ClickHouse. Prisma schemas are generated per dialect under `server-node/prisma/`
 - **Cache**: Redis + in-memory cache
 - **Auth**: Browser sessions, API tokens and personal access tokens, JWT, WebAuthn/Passkeys, TOTP, OAuth/OIDC; authorization in `server-node/src/service/authorization.ts`
-- **Extensions**: JavaScript task plugins executed by a worker-based runtime; Electron desktop wrapper
+- **Extensions**: JavaScript task plugins executed by a worker-based runtime
 - **Frontend package manager**: Bun (preferred over npm/yarn/pnpm)
 
 ## Architecture
@@ -23,7 +23,7 @@ This is an AI API gateway/proxy. It aggregates 40+ upstream AI providers (OpenAI
 - Billing expressions live in `src/billingexpr/`; the design document remains `pkg/billingexpr/expr.md`.
 - JavaScript task plugins live in `server-node/assets/plugins/tasks/`, run through `src/plugin-runtime/` (worker-based host runtime), and integrate with host task polling and settlement.
 - Prisma schemas and the multi-dialect generator live in `server-node/prisma/` and `server-node/scripts/prisma-multi-dialect.mjs`; generated clients are emitted to `server-node/generated/`.
-- `web/` is the React frontend (see `web/AGENTS.md`); `electron/` is the desktop wrapper.
+- `web/` is the React frontend (see `web/AGENTS.md`); the gateway and console are the only supported deployment surfaces — there is no desktop application.
 
 ## Internationalization (i18n)
 

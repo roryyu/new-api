@@ -22,8 +22,6 @@ tiktoken_cache
 .claude
 .cursor
 
-electron/node_modules
-electron/dist
 /data/
 .test
 skills-lock.json

@@ -297,7 +297,6 @@ Open [http://localhost:5173](http://localhost:5173); the development server prox
 | [server-node/src/relaykit/](./server-node/src/relaykit/) | Protocol DTOs, conversions, and transport primitives |
 | [server-node/assets/plugins/tasks/](./server-node/assets/plugins/tasks/) | JavaScript task plugins; see [Task Plugin API v1](./docs/plugin-api/v1.md) for authoring and host boundaries |
 | `web/` | Web console; see [frontend conventions](./web/AGENTS.md) |
-| [electron/](./electron/README.md) | Desktop wrapper and packaging |
 
 Read [AGENTS.md](./AGENTS.md) before contributing. Run checks appropriate to your change: `make test` (Prisma generate, typecheck, unit, e2e, and build for `server-node/`) for the backend, and `bun check -b`, `bun run lint`, `bun run test`, and `bun run build` in `web/` for frontend changes.
 

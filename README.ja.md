@@ -278,7 +278,6 @@ bun run dev -- --port 5173
 | [server-node/src/relaykit/](./server-node/src/relaykit/) | プロトコル DTO、変換、トランスポートのプリミティブ |
 | [server-node/assets/plugins/tasks/](./server-node/assets/plugins/tasks/) | JavaScript タスクプラグイン。作成方法とホストの境界は [Task Plugin API v1](./docs/plugin-api/v1.md) を参照 |
 | `web/` | Web 管理画面。[フロントエンドの規約](./web/AGENTS.md)を参照 |
-| [electron/](./electron/README.md) | デスクトップアプリのラッパーとパッケージング |
 
 貢献前に [AGENTS.md](./AGENTS.md) を確認してください。変更に応じて、バックエンドは `make test`（`server-node/` の Prisma 生成、型チェック、単体テスト、E2E テスト、ビルド）、フロントエンドは `web/` で `bun check -b`、`bun run lint`、`bun run test`、`bun run build` を実行します。
 
