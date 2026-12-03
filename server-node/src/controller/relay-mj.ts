@@ -45,9 +45,8 @@ export class RelayMjImageController {
 }
 
 /**
- * Token-authenticated MJ relay routes (`router/relay-router.go` mjRoute /
- * modeRoute). Go's `:mode` prefix is never read by the handlers, so both
- * route groups dispatch identically.
+ * Token-authenticated MJ relay routes. The `:mode` prefix is never read by the
+ * handlers, so both route groups dispatch identically.
  */
 @Controller()
 @UseGuards(RelayAuthGuard)

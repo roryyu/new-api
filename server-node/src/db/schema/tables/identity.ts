@@ -1,21 +1,18 @@
 /**
- * The identity and session tables of `model/user.go`, `model/user_session.go`,
- * `model/auth_flow.go`, `model/external_identity_claim.go`, `model/passkey.go`,
- * `model/twofa.go`, `model/password_crypto.go`, `model/user_access_token.go`,
- * `model/user_oauth_binding.go`, `model/custom_oauth_provider.go`,
- * `model/redemption.go`, `model/checkin.go`, `model/option.go` and
- * `model/setup.go`.
+ * The identity and session tables: users, sessions, auth flows, external
+ * identities, passkeys, two-factor state, password crypto, access tokens,
+ * OAuth bindings, custom providers, redemptions, check-ins, options and setup.
  *
  * Width choices follow the gateway's own guarantees rather than the loosest
- * reading of a tag: `model/main.go`'s `ensureUserQuotaColumns` refuses to start
+ * reading of a tag: `ensureUserQuotaColumns` refuses to start
  * when `quota`, `used_quota`, `aff_quota` or `aff_history` is a 32-bit column,
- * so those stay 64-bit here even though `model/user.go` tags them `type:int`.
+ * so those stay 64-bit here even though the tag says `type:int`.
  */
 
 import type { Table } from '../columns';
 import { bigId, deletedAt, id, int32, int64, optional, required, string, text, varchar } from '../columns';
 
-/** `model/user.go`'s `User`; GORM names the table `users`. */
+/** `User`; the ORM names the table `users`. */
 export const userTable: Table = {
   model: 'User',
   table: 'users',
@@ -71,7 +68,7 @@ export const userTable: Table = {
   ],
 };
 
-/** `model/user_session.go`: one row per browser session, keyed by the cookie id. */
+/** One row per browser session, keyed by the cookie id. */
 export const userSessionTable: Table = {
   model: 'UserSession',
   table: 'user_sessions',
@@ -101,7 +98,7 @@ export const userSessionTable: Table = {
   ],
 };
 
-/** `model/auth_flow.go`: a single-use, hashed, expiring hand-off. */
+/** A single-use, hashed, expiring hand-off. */
 export const authFlowTable: Table = {
   model: 'AuthFlow',
   table: 'auth_flows',
@@ -127,7 +124,7 @@ export const authFlowTable: Table = {
   ],
 };
 
-/** `model/external_identity_claim.go`: a provider subject a user may claim. */
+/** A provider subject a user may claim. */
 export const externalIdentityClaimTable: Table = {
   model: 'ExternalIdentityClaim',
   table: 'external_identity_claims',
@@ -145,7 +142,7 @@ export const externalIdentityClaimTable: Table = {
   ],
 };
 
-/** `model/passkey.go`: at most one passkey per user. */
+/** At most one passkey per user. */
 export const passkeyCredentialTable: Table = {
   model: 'PasskeyCredential',
   table: 'passkey_credentials',
@@ -177,7 +174,7 @@ export const passkeyCredentialTable: Table = {
   ],
 };
 
-/** `model/twofa.go`'s `TwoFA`: the TOTP secret and its lockout state. */
+/** `TwoFA`: the TOTP secret and its lockout state. */
 export const twoFATable: Table = {
   model: 'TwoFA',
   table: 'two_fas',
@@ -199,7 +196,7 @@ export const twoFATable: Table = {
   ],
 };
 
-/** `model/twofa.go`'s `TwoFABackupCode`: hashed, single-use recovery codes. */
+/** `TwoFABackupCode`: hashed, single-use recovery codes. */
 export const twoFABackupCodeTable: Table = {
   model: 'TwoFABackupCode',
   table: 'two_fa_backup_codes',
@@ -218,7 +215,7 @@ export const twoFABackupCodeTable: Table = {
   ],
 };
 
-/** `model/password_crypto.go`: the login RSA pair for one key slot. */
+/** The login RSA pair for one key slot. */
 export const loginEncryptionKeyTable: Table = {
   model: 'LoginEncryptionKey',
   table: 'login_encryption_keys',
@@ -230,7 +227,7 @@ export const loginEncryptionKeyTable: Table = {
   indexes: [{ name: 'uni_login_encryption_keys_slot', columns: ['slot'], unique: true }],
 };
 
-/** `model/user_access_token.go`: hashed console access tokens. */
+/** Hashed console access tokens. */
 export const userAccessTokenTable: Table = {
   model: 'UserAccessToken',
   table: 'user_access_tokens',
@@ -253,7 +250,7 @@ export const userAccessTokenTable: Table = {
   ],
 };
 
-/** `model/custom_oauth_provider.go`: an administrator-defined OAuth/OIDC app. */
+/** An administrator-defined OAuth/OIDC app. */
 export const customOAuthProviderTable: Table = {
   model: 'CustomOAuthProvider',
   table: 'custom_oauth_providers',
@@ -283,7 +280,7 @@ export const customOAuthProviderTable: Table = {
   indexes: [{ name: 'uni_custom_oauth_providers_slug', columns: ['slug'], unique: true }],
 };
 
-/** `model/user_oauth_binding.go`: one binding per user per provider. */
+/** One binding per user per provider. */
 export const userOAuthBindingTable: Table = {
   model: 'UserOAuthBinding',
   table: 'user_oauth_bindings',
@@ -300,7 +297,7 @@ export const userOAuthBindingTable: Table = {
   ],
 };
 
-/** `model/redemption.go`: a prepaid credit code. */
+/** A prepaid credit code. */
 export const redemptionTable: Table = {
   model: 'Redemption',
   table: 'redemptions',
@@ -324,7 +321,7 @@ export const redemptionTable: Table = {
   ],
 };
 
-/** `model/checkin.go`: one award per user per calendar day. */
+/** One award per user per calendar day. */
 export const checkinTable: Table = {
   model: 'Checkin',
   table: 'checkins',
@@ -338,19 +335,19 @@ export const checkinTable: Table = {
   indexes: [{ name: 'idx_user_checkin_date', columns: ['user_id', 'checkin_date'], unique: true }],
 };
 
-/** `model/option.go`: a settings row keyed by its own name. */
+/** A settings row keyed by its own name. */
 export const optionTable: Table = {
   model: 'Option',
   table: 'options',
   columns: [
     // MySQL 5.7 fits at most 767 bytes of a utf8mb4 column in an index, which is
-    // why GORM's untagged string primary key here is varchar(191) and not wider.
+    // why the ORM's untagged string primary key here is varchar(191) and not wider.
     required('key', { kind: 'varchar', length: 191 }, { primaryKey: true }),
     text('value'),
   ],
 };
 
-/** `model/setup.go`: the single row that says the site was initialised. */
+/** The single row that says the site was initialised. */
 export const setupTable: Table = {
   model: 'Setup',
   table: 'setups',
@@ -361,7 +358,7 @@ export const setupTable: Table = {
   ],
 };
 
-/** All identity tables, in the order `model/main.go` migrates them where it matters. */
+/** All identity tables, in the order migrates them where it matters. */
 export const identityTables: Table[] = [
   userTable,
   userSessionTable,

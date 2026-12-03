@@ -1,6 +1,5 @@
 /**
  * The browser-login password encryption state, ported from
- * `common/password_crypto.go`.
  *
  * When `PASSWORD_LOGIN_ENCRYPTION_ENABLED` is on, the client encrypts the password
  * before it leaves the browser, so the plaintext never crosses the wire, never
@@ -70,7 +69,7 @@ const PKCS8_PEM = /^[\t ]*\r?\n?-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIV
  * `common.LoadPasswordEncryptionPrivateKey`: a persisted key is validated before it
  * replaces the one request handlers read, so a corrupt row cannot take a working
  * gateway down. The label must be exactly `PRIVATE KEY` and only whitespace may
- * follow it, which is what Go's `pem.Decode` plus its `rest` check require.
+ * follow it, which is what the original implementation's `pem.Decode` plus its `rest` check require.
  */
 export function loadPasswordEncryptionPrivateKey(privateKeyPem: string): void {
   if (!PKCS8_PEM.test(privateKeyPem)) {
@@ -91,7 +90,7 @@ export function loadPasswordEncryptionPrivateKey(privateKeyPem: string): void {
   }
   assertKeyPairUsable(privateKey);
   // A private KeyObject exports only PKCS#1/PKCS#8, so the public half comes from
-  // its `publicKey`, which is what `x509.MarshalPKIXPublicKey` hands Go back.
+  // its `publicKey`, which is what `x509.MarshalPKIXPublicKey` hands the original implementation back.
   const publicKey = createPublicKey(privateKey);
   const publicDer = publicKey.export({ type: 'spki', format: 'der' }) as Buffer;
   state.privateKey = privateKey;
@@ -120,7 +119,7 @@ export function decryptPassword(ciphertextBase64: string, keyId: string): string
   if (ciphertextBase64.startsWith('v2.')) return decryptV2(privateKey, keySize, keyId, ciphertextBase64);
   const ciphertext = decodeStdBase64(ciphertextBase64, false);
   if (ciphertext === null || ciphertext.length !== keySize) throw new PasswordEncryptionError();
-  // v1 carries the password itself, so the label is absent, as in Go's nil.
+  // v1 carries the password itself, so the label is absent, as in the original implementation's nil.
   const plaintext = oaepDecrypt(privateKey, ciphertext);
   if (plaintext === null || plaintext.length === 0) throw new PasswordEncryptionError();
   return plaintext.toString('utf8');
@@ -188,7 +187,7 @@ function decodeStdBase64(value: string, strict: boolean): Buffer | null {
 }
 
 /**
- * The equivalent of Go's `privateKey.Validate()`: a key that cannot complete a
+ * The equivalent of the original implementation's `privateKey.Validate`: a key that cannot complete a
  * signature round trip must not be published under a key id, because clients would
  * encrypt toward a key whose private half is broken.
  */

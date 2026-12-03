@@ -270,7 +270,7 @@ export async function ensureLegacyAccessTokenRetireAt(
   executor: Prisma.TransactionClient,
   now: number,
 ): Promise<void> {
-  // `model/user_access_token.go:307` creates the row with
+  // creates the row with
   // `clause.OnConflict{DoNothing: true}`, which on every start after the first
   // means "keep the stored deadline". A unique violation is the dialect-neutral
   // form of that outcome, so a duplicate insert is swallowed and the read below

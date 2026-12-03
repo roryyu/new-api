@@ -1,10 +1,10 @@
 /**
- * The OpenAI-compatible dashboard billing views of `router/dashboard.go` and
- * `controller/billing.go`: `GET /dashboard/billing/{subscription,usage}` and
+ * The OpenAI-compatible dashboard billing views:
+ * `GET /dashboard/billing/{subscription,usage}` and
  * `GET /v1/dashboard/billing/{subscription,usage}`, each behind the relay
  * `TokenAuth` (`RelayAccessService.authenticate`) and the `CORS()` chain.
  *
- * Go's per-route `GlobalAPIRateLimit` is not ported yet — the documented
+ * The original per-route `GlobalAPIRateLimit` is not ported yet — the documented
  * divergence shared with the other relay routers.
  */
 
@@ -19,7 +19,7 @@ import { getQuotaDisplayType, QuotaDisplayType } from '../setting/operation-sett
 import { paymentSettingOld } from '../setting/operation-setting/payment-setting-old';
 import { RelayAccessService, type RelayAccess } from '../service/relay-access';
 
-/** `controller/channel-billing.go` `OpenAISubscriptionResponse`. */
+/** `OpenAISubscriptionResponse`. */
 interface OpenAISubscriptionResponse {
   object: 'billing_subscription';
   has_payment_method: boolean;
@@ -29,7 +29,7 @@ interface OpenAISubscriptionResponse {
   access_until: number;
 }
 
-/** `controller/channel-billing.go` `OpenAIUsageResponse`. */
+/** `OpenAIUsageResponse`. */
 interface OpenAIUsageResponse {
   object: 'list';
   total_usage: number;
@@ -119,7 +119,7 @@ export class DashboardBillingController {
     res.status(200).json(usage);
   }
 
-  /** `operation_setting` display conversion of `controller/billing.go`. */
+  /** `operation_setting` display conversion of. */
   private quotaToDisplayAmount(quota: number): number {
     let amount = quota;
     switch (getQuotaDisplayType()) {

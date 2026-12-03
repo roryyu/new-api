@@ -267,16 +267,16 @@ function recordIp(setting: string): boolean {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Usage-log reads — the query half of `model/log.go`.                         */
+/* Usage-log reads — the query half of. */
 /* -------------------------------------------------------------------------- */
 
 /** `common.MaxRecentItems` — the row cap of the token-key log readout. */
 const MAX_RECENT_ITEMS = 1000;
 
-/** `model/log.go:81` `LogTypeConsume` — the only type the statistics count. */
+/** `LogTypeConsume` — the only type the statistics count. */
 export const LOG_TYPE_CONSUME = 2;
 
-/** `model/log.go:59` `Log` — the columns a log row exposes to the console. */
+/** `Log` — the columns a log row exposes to the console. */
 const LOG_COLUMNS = [
   'id', 'user_id', 'created_at', 'type', 'content', 'username', 'token_name',
   'model_name', 'quota', 'prompt_tokens', 'completion_tokens', 'use_time',
@@ -287,7 +287,7 @@ const LOG_COLUMNS = [
 /** Rows fetched per round trip while an export streams. */
 const LOG_STREAM_BATCH = 500;
 
-/** `model/log.go:296` `LogFilter`. `username` and `channel` are administrator filters. */
+/** `LogFilter`. `username` and `channel` are administrator filters. */
 export interface LogFilter {
   type: number;
   startTimestamp: number;
@@ -302,7 +302,7 @@ export interface LogFilter {
 }
 
 /**
- * `model/log.go:59` `Log` as JSON. The key order is the Go struct's field order
+ * `Log` as JSON. The key order is the original implementation struct's field order
  * because the export writes one marshalled row per line and that text is the
  * contract with whoever reads the file.
  */
@@ -330,23 +330,23 @@ export interface LogView {
   other: string;
 }
 
-/** `model/log.go:682` `Stat`. */
+/** `Stat`. */
 export interface LogStat {
   quota: number;
   rpm: number;
   tpm: number;
 }
 
-/** The audience a log row is projected for — `model/log_other.go:28`. */
+/** The audience a log row is projected for —. */
 export type LogOtherVisibility = 'user' | 'admin' | 'root';
 
-/** `model/log_other.go:13-15` and `:21` — the privileged and legacy keys. */
+/** And `:21` — the privileged and legacy keys. */
 const LOG_OTHER_ADMIN_INFO = 'admin_info';
 const LOG_OTHER_ROOT_INFO = 'root_info';
 const LOG_OTHER_AUDIT_INFO = 'audit_info';
 const LEGACY_SENSITIVE_LOG_OTHER_KEYS = ['channel_id', 'channel_name', 'channel_type', 'reject_reason'];
 
-/** A failure whose text the console translates, carrying Go's `*common.Message`. */
+/** A failure whose text the console translates, carrying the original implementation's `*common.Message`. */
 export class LogQueryError extends Error {
   constructor(readonly detail: Message) {
     super(messageText(detail));
@@ -355,12 +355,12 @@ export class LogQueryError extends Error {
 }
 
 /**
- * `model/log_other.go:232` `formatLogOtherJSON` — the role projection of a
+ * `formatLogOtherJSON` — the role projection of a
  * usage log's `other` column.
  *
- * An untouched document is returned as the stored text, exactly as Go does, so a
+ * An untouched document is returned as the stored text, exactly as the original implementation does, so a
  * root view never rewrites bytes it did not change. When keys are stripped the
- * document is re-encoded: unlike Go, which keeps every untouched value as a
+ * document is re-encoded: unlike the original implementation, which keeps every untouched value as a
  * `json.RawMessage`, this port round-trips it through the JSON parser, so an
  * integer beyond 2^53 inside `other` loses precision on a stripped row only.
  */
@@ -391,7 +391,7 @@ export function formatLogOtherJson(value: string, visibility: LogOtherVisibility
   }
 }
 
-/** `model/log_other.go:204` `normalizeLegacyRejectReason`. */
+/** `normalizeLegacyRejectReason`. */
 function normalizeLegacyRejectReason(values: Record<string, unknown>): boolean {
   if (!('reject_reason' in values)) return false;
   const stored = values[LOG_OTHER_ADMIN_INFO];
@@ -428,11 +428,11 @@ interface LogOrder {
   cursor: 'id' | 'created_at_id' | 'created_at_request_id';
 }
 
-/** `model/log.go` — the usage-log queries for the list, statistics and export. */
+/** The usage-log queries for the list, statistics and export. */
 @Injectable()
 export class LogQueryService implements OnModuleDestroy {
   private readonly env: ServerEnv;
-  /** `service/log_export.go:29` `logExportLocks` — the in-process export gate. */
+  /** `logExportLocks` — the in-process export gate. */
   private readonly runningExports = new Set<number>();
   private readonly redisOwner = `n${Math.floor(Math.random() * 1e16).toString(36)}`;
   private redis: Redis | null = null;
@@ -449,25 +449,25 @@ export class LogQueryService implements OnModuleDestroy {
     this.redis = null;
   }
 
-  /** `model/log.go:547` `GetAllLogs` — every user's logs, newest first. */
+  /** `GetAllLogs` — every user's logs, newest first. */
   async listAll(filter: LogFilter, startIdx: number, num: number): Promise<{ items: LogView[]; total: number }> {
     const fragments = this.filterFragments(filter);
     const total = await this.count(fragments);
     const rows = await this.select(fragments, this.listOrder(false), num, startIdx);
     const items = rows.map((row) => this.toView(row));
-    // `model/log.go:581` `assignDisplayLogIds`: ClickHouse rows carry no
+    // `assignDisplayLogIds`: ClickHouse rows carry no
     // meaningful id, so the page position becomes the displayed one.
     if (this.engine === 'clickhouse') items.forEach((item, index) => { item.id = startIdx + index + 1; });
     await this.attachChannelNames(items);
     return { items, total };
   }
 
-  /** `model/log.go:601` `GetUserLogs` — one user's own logs, newest first. */
+  /** `GetUserLogs` — one user's own logs, newest first. */
   async listUser(userId: number, filter: LogFilter, startIdx: number, num: number): Promise<{ items: LogView[]; total: number }> {
     const fragments = this.userFragments(userId, filter);
     let total: number;
     try {
-      // Go writes `Limit(logSearchCountLimit)` before `Count`, which a single-row
+      // The original implementation writes `Limit(logSearchCountLimit)` before `Count`, which a single-row
       // aggregate ignores in all four engines, so the bound is the plain count.
       total = await this.count(fragments);
     } catch (error) {
@@ -486,7 +486,7 @@ export class LogQueryService implements OnModuleDestroy {
     return { items, total };
   }
 
-  /** `model/log.go:139` `GetLogByTokenId` — the newest logs a token produced. */
+  /** `GetLogByTokenId` — the newest logs a token produced. */
   async listByTokenId(tokenId: number): Promise<LogView[]> {
     const fragments: SqlFragment[] = [{ sql: 'token_id = ?', args: [BigInt(tokenId)] }];
     const rows = await this.select(fragments, this.listOrder(true), MAX_RECENT_ITEMS, 0);
@@ -495,7 +495,7 @@ export class LogQueryService implements OnModuleDestroy {
     return items;
   }
 
-  /** `model/log.go:701` `SumUsedQuota` — quota over the range, rpm/tpm over the last minute. */
+  /** `SumUsedQuota` — quota over the range, rpm/tpm over the last minute. */
   async stat(input: {
     logType: number;
     startTimestamp: number;
@@ -520,7 +520,7 @@ export class LogQueryService implements OnModuleDestroy {
       ...(input.endTimestamp === 0 ? [] : [{ sql: 'created_at <= ?', args: [BigInt(input.endTimestamp)] }]),
       { sql: 'type = ?', args: [BigInt(LOG_TYPE_CONSUME)] },
     ];
-    // `model/log.go:739` — rpm and tpm are a fixed 60-second window, never the
+    // rpm and tpm are a fixed 60-second window, never the
     // caller's range, so the dashboard rate readouts stay comparable.
     const rateFragments = [
       ...shared,
@@ -561,7 +561,7 @@ export class LogQueryService implements OnModuleDestroy {
   }
 
   /**
-   * `model/log.go:622` `StreamAllLogs` — every log an administrator's role may
+   * `StreamAllLogs` — every log an administrator's role may
    * see, newest first, in batches so an export never holds the result.
    * `onRow` returning `false` stops the walk, which is how a disconnected
    * client ends the stream.
@@ -584,7 +584,7 @@ export class LogQueryService implements OnModuleDestroy {
     });
   }
 
-  /** `model/log.go:652` `StreamUserLogs` — one user's logs, shaped like the user list. */
+  /** `StreamUserLogs` — one user's logs, shaped like the user list. */
   async streamUser(userId: number, filter: LogFilter, onRow: (log: LogView) => Promise<boolean> | boolean): Promise<void> {
     let count = 0;
     await this.walk(this.userFragments(userId, filter), this.listOrder(true), async (row) => {
@@ -596,7 +596,7 @@ export class LogQueryService implements OnModuleDestroy {
   }
 
   /**
-   * `service/log_export.go:33` `AcquireLogExportLock` — one export per user at a
+   * `AcquireLogExportLock` — one export per user at a
    * time. With Redis the reservation spans nodes and lapses within a minute if
    * this process dies; without it the gate is this process's own set.
    */
@@ -649,12 +649,12 @@ export class LogQueryService implements OnModuleDestroy {
     return this.database.logSource.engine;
   }
 
-  /** The owner's own rows plus the shared filter — `model/log.go:602`. */
+  /** The owner's own rows plus the shared filter —. */
   private userFragments(userId: number, filter: LogFilter): SqlFragment[] {
     return [{ sql: 'user_id = ?', args: [BigInt(userId)] }, ...this.filterFragments(filter)];
   }
 
-  /** `model/log.go:493` `LogFilter.apply`, without the table prefix a single-table query does not need. */
+  /** `LogFilter.apply`, without the table prefix a single-table query does not need. */
   private filterFragments(filter: LogFilter): SqlFragment[] {
     const like = this.textConditions(filter.modelName, filter.username);
     return [
@@ -672,7 +672,7 @@ export class LogQueryService implements OnModuleDestroy {
   }
 
   /**
-   * `model/log.go:17` `applyExplicitLogTextFilter` — a plain value matches
+   * `applyExplicitLogTextFilter` — a plain value matches
    * exactly, a value with `%` becomes an escaped `LIKE` pattern.
    */
   private textConditions(modelName: string, username: string): { model: SqlFragment[]; username: SqlFragment[] } {
@@ -688,7 +688,7 @@ export class LogQueryService implements OnModuleDestroy {
     return [{ sql: `${this.column(column)} LIKE ? ESCAPE '!'`, args: [sanitizeLikePattern(value)] }];
   }
 
-  /** `model/log.go:553` — the paged order; ClickHouse has no usable id column. */
+  /** The paged order; ClickHouse has no usable id column. */
   private listOrder(self: boolean): LogOrder {
     if (this.engine === 'clickhouse') {
       return { sql: 'created_at DESC, request_id DESC', cursor: 'created_at_request_id' };
@@ -826,14 +826,14 @@ export class LogQueryService implements OnModuleDestroy {
       ip: String(row['ip'] ?? ''),
       other: String(row['other'] ?? ''),
     };
-    // `omitempty` on both request ids in `model/log.go:75`.
+    // `omitempty` on both request ids in.
     if (requestId !== '') view.request_id = requestId;
     if (upstreamRequestId !== '') view.upstream_request_id = upstreamRequestId;
     return view;
   }
 
   /**
-   * `model/log.go:570` — the display names of the channels a page used. The
+   * The display names of the channels a page used. The
    * gateway's memory-cache branch is not ported because this build has no
    * channel cache; reading the rows is the same answer with one extra query.
    */
@@ -853,7 +853,7 @@ export class LogQueryService implements OnModuleDestroy {
   }
 }
 
-/** `service/log_export.go:12` — the renew and release scripts of the lock. */
+/** The renew and release scripts of the lock. */
 const LOG_EXPORT_RENEW_SCRIPT = `
 if redis.call('GET', KEYS[1]) == ARGV[1] then
   return redis.call('PEXPIRE', KEYS[1], ARGV[2])
@@ -865,21 +865,21 @@ if redis.call('GET', KEYS[1]) == ARGV[1] then
 end
 return 0`;
 
-/** `model/token.go:124` `sanitizeLikePattern` — `!` escapes, so MySQL string rules stay out of it. */
+/** `sanitizeLikePattern` — `!` escapes, so MySQL string rules stay out of it. */
 export function sanitizeLikePattern(input: string): string {
   const escaped = input.replaceAll('!', '!!').replaceAll('_', '!_');
   validateLikePattern(escaped);
   return escaped;
 }
 
-/** `model/log.go:45` `sanitizeClickHouseLikePattern` — ClickHouse escapes with a backslash. */
+/** `sanitizeClickHouseLikePattern` — ClickHouse escapes with a backslash. */
 export function sanitizeClickHouseLikePattern(input: string): string {
   const escaped = input.replaceAll('\\', '\\\\').replaceAll('_', '\\_');
   validateLikePattern(escaped);
   return escaped;
 }
 
-/** `model/token.go:138` `validateLikePattern`. */
+/** `validateLikePattern`. */
 function validateLikePattern(input: string): void {
   if (input.includes('%%')) {
     throw new LogQueryError(newMessage('The search pattern cannot contain consecutive % wildcards'));

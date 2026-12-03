@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `controller/user.go`'s self-profile response builders: the object the
+ * Self-profile response builders: the object the
  * console stores after a login or a session refresh.
  *
  * The field names and the exact set of fields are the browser's contract — the
@@ -59,8 +59,8 @@ export function calculateUserPermissions(userRole: number): Record<string, unkno
  *
  * `role` is the role that authorized the request (`c.GetInt("role")` in GetSelf),
  * so the response matches the decision made for this request; login and refresh
- * pass nothing and keep the row role, as Go does.
- * `adminPermissions` is Go's `authz.Capabilities(userID, role)` — the Casbin matrix
+ * pass nothing and keep the row role, as the original implementation does.
+ * `adminPermissions` is the original implementation's `authz.Capabilities(userID, role)` — the Casbin matrix
  * the console reads to decide which administrator regions to draw.
  */
 export function buildSelfUserData(
@@ -101,9 +101,9 @@ export function buildSelfUserData(
 }
 
 /**
- * `user.GetSetting().SidebarModules` (`model/user.go:165`): the setting column is
+ * `user.GetSetting.SidebarModules`: the setting column is
  * a JSON object and this reads one string out of it. A broken column logs and
- * yields the empty value in Go, and does the same here — the console then draws
+ * yields the empty value, and does the same here — the console then draws
  * its default sidebar instead of failing the request.
  */
 function sidebarModulesOf(setting: string): string {
@@ -114,7 +114,7 @@ function sidebarModulesOf(setting: string): string {
   } catch {
     return '';
   }
-  // Go unmarshals into a zero-valued struct, so anything that is not an object
+  // The original implementation unmarshals into a zero-valued struct, so anything that is not an object
   // leaves the setting untouched rather than failing the response.
   if (parsed === null || typeof parsed !== 'object') return '';
   const value = (parsed as { sidebar_modules?: unknown }).sidebar_modules;

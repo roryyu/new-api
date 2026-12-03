@@ -1,6 +1,6 @@
 /**
- * `net/http.DetectContentType` — the WHATWG MIME-sniffing table from Go's
- * standard library (`src/net/http/sniff.go`), ported byte for byte.
+ * `net/http.DetectContentType` — the WHATWG MIME-sniffing table from the original implementation's
+ * standard library, ported byte for byte.
  *
  * Two gateway paths need the exact acceptance set rather than a close
  * approximation: `smartDetectMimeType` only falls back to sniffing when the
@@ -115,7 +115,7 @@ function textSig(): SniffSig {
   };
 }
 
-/** `sniffSignatures`, in Go's order because the first match wins. */
+/** `sniffSignatures`, in the original implementation's order because the first match wins. */
 const SNIFF_SIGNATURES: SniffSig[] = [
   htmlSig('<!DOCTYPE HTML'),
   htmlSig('<HTML'),

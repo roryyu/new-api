@@ -1,9 +1,9 @@
 /**
- * The Claude DTO behaviour transcribed line-by-line from `relaykit/dto/claude.go`.
+ * The Claude DTO behaviour transcribed line-by-line from.
  *
  * `getTokenCountMeta` is the contract under test: the combined text it builds is
  * what tokenkit counts, so its exact order and the `\n` join are billing-critical
- * (Go lines 288-419). The other cases cover the string-or-block-list unions that
+ * (lines 288-419). The other cases cover the string-or-block-list unions that
  * the readers exist for, the usage predicates, and the stream-event shapes an
  * adaptor reads.
  */
@@ -25,7 +25,7 @@ import {
   processTools,
 } from './claude';
 
-/** A string-content turn, the branch Go takes at lines 330-336. */
+/** A string-content turn, the branch the original implementation takes at lines 330-336. */
 function build(role: string, content: string): ClaudeMessage {
   const message = new ClaudeMessage();
   message.role = role;
@@ -34,7 +34,7 @@ function build(role: string, content: string): ClaudeMessage {
 }
 
 describe('content text extraction', () => {
-  // Go lines 64-99 (ClaudeMediaMessage) and 144-176 (ClaudeMessage) are the same
+  // The original implementation lines 64-99 (ClaudeMediaMessage) and 144-176 (ClaudeMessage) are the same
   // switch: a string is itself, a list concatenates only items whose type is
   // "text" and whose "text" member is a string, anything else yields "".
   it.each([
@@ -84,13 +84,13 @@ describe('content text extraction', () => {
   });
 
   it('reports nil content as not a string', () => {
-    // Go lines 65-67 / 146-148: a nil interface fails the string assertion.
+    // The original implementation lines 65-67 / 146-148: a nil interface fails the string assertion.
     expect(new ClaudeMessage().isStringContent()).toBe(false);
     expect(new ClaudeMediaMessage().isStringContent()).toBe(false);
   });
 
   it('setText and getText round-trip through the optional pointer', () => {
-    // Go lines 53-62: Text is *string, so an unset block has no text at all.
+    // The original implementation lines 53-62: Text is *string, so an unset block has no text at all.
     const block = new ClaudeMediaMessage();
     expect(block.getText()).toBe('');
     block.setText('');
@@ -99,7 +99,7 @@ describe('content text extraction', () => {
   });
 
   it('parseContent and parseMediaContent yield no blocks for a non-list', () => {
-    // Go lines 110-113 / 186-188 wrap Any2Type, which discards its error here.
+    // The original implementation lines 110-113 / 186-188 wrap Any2Type, which discards its error here.
     const message = new ClaudeMessage();
     message.content = 'not a list';
     expect(message.parseContent()).toEqual([]);
@@ -112,7 +112,7 @@ describe('content text extraction', () => {
 });
 
 describe('ToFileSource', () => {
-  // Go lines 115-127: no source means no file; url wins over data; an empty both
+  // The original implementation lines 115-127: no source means no file; url wins over data; an empty both
   // means no file. NewFileSourceFromData then decides URL versus base64 by the
   // http(s) prefix.
   it('returns nothing without a source', () => {
@@ -146,7 +146,7 @@ describe('ToFileSource', () => {
   });
 
   it('coerces a non-string data member with Interface2String', () => {
-    // Go line 121 passes Source.Data (any) through Interface2String, so a JSON
+    // The original implementation line 121 passes Source.Data (any) through Interface2String, so a JSON
     // number becomes its text rather than being dropped.
     const block = decodeClaudeMediaMessage({ type: 'document', source: { type: 'base64', data: 42 } });
     expect(block.toFileSource()?.getRawData()).toBe('42');
@@ -155,7 +155,7 @@ describe('ToFileSource', () => {
 
 describe('ClaudeRequest system union', () => {
   it('reads a string system and ignores a block-list system', () => {
-    // Go lines 588-598: GetStringSystem only answers for the string branch.
+    // The original implementation lines 588-598: GetStringSystem only answers for the string branch.
     const request = new ClaudeRequest();
     expect(request.isStringSystem()).toBe(false);
     expect(request.getStringSystem()).toBe('');
@@ -179,7 +179,7 @@ describe('ClaudeRequest system union', () => {
 
 describe('getTokenCountMeta', () => {
   it('starts from the tokenizer type and the max_tokens multiplier', () => {
-    // Go lines 289-296: absent MaxTokens (*uint) contributes zero.
+    // The original implementation lines 289-296: absent MaxTokens (*uint) contributes zero.
     const request = new ClaudeRequest();
     expect(request.getTokenCountMeta()).toEqual({
       tokenType: TokenType.Tokenizer,
@@ -195,7 +195,7 @@ describe('getTokenCountMeta', () => {
   });
 
   it('puts a string system first and skips an empty one', () => {
-    // Go lines 302-307: the empty string is not appended, so no leading newline.
+    // The original implementation lines 302-307: the empty string is not appended, so no leading newline.
     const withSystem = new ClaudeRequest();
     withSystem.system = 'voice';
     withSystem.messages = [];
@@ -206,7 +206,7 @@ describe('getTokenCountMeta', () => {
   });
 
   it('flattens a block-list system: text in order, images as file metadata', () => {
-    // Go lines 309-322: every text block is appended, even an empty one.
+    // The original implementation lines 309-322: every text block is appended, even an empty one.
     const request = decodeClaudeRequest({
       system: [
         { type: 'text', text: 'part one' },
@@ -224,7 +224,7 @@ describe('getTokenCountMeta', () => {
   });
 
   it('always appends the message role, then the content only when non-empty', () => {
-    // Go lines 327-336: role first; an empty string content is skipped; the loop
+    // The original implementation lines 327-336: role first; an empty string content is skipped; the loop
     // continues so a string-content message never reaches the block branch.
     const request = new ClaudeRequest();
     request.messages = [
@@ -238,7 +238,7 @@ describe('getTokenCountMeta', () => {
   });
 
   it('counts blocks per type, including tool_use name and JSON-encoded input', () => {
-    // Go lines 338-380.
+    // The original implementation lines 338-380.
     const request = decodeClaudeRequest({
       messages: [
         {
@@ -256,7 +256,7 @@ describe('getTokenCountMeta', () => {
   });
 
   it('takes a string tool_result content as text instead of encoding it', () => {
-    // Go lines 359-364: JSON-encoding would escape newlines and quotes.
+    // The original implementation lines 359-364: JSON-encoding would escape newlines and quotes.
     const request = decodeClaudeRequest({
       messages: [
         {
@@ -269,7 +269,7 @@ describe('getTokenCountMeta', () => {
   });
 
   it('walks a block tool_result: images and documents become files, text stays text', () => {
-    // Go lines 365-378: a part with a source is a file, image parts are typed
+    // The original implementation lines 365-378: a part with a source is a file, image parts are typed
     // Image and everything else File; a part with neither becomes JSON text.
     const request = decodeClaudeRequest({
       messages: [
@@ -298,7 +298,7 @@ describe('getTokenCountMeta', () => {
   });
 
   it('appends an empty text block verbatim, keeping the join visible', () => {
-    // Go line 342 has no emptiness guard on the block branch, unlike the string
+    // The original implementation line 342 has no emptiness guard on the block branch, unlike the string
     // branch at line 332.
     const request = decodeClaudeRequest({
       messages: [{ role: 'user', content: [{ type: 'text' }] }],
@@ -307,7 +307,7 @@ describe('getTokenCountMeta', () => {
   });
 
   it('counts normal tools: name, description and schema text', () => {
-    // Go lines 384-401.
+    // The original implementation lines 384-401.
     const request = decodeClaudeRequest({
       tools: [
         { name: 'get_weather', description: 'Fetch weather', input_schema: { type: 'object' } },
@@ -320,7 +320,7 @@ describe('getTokenCountMeta', () => {
   });
 
   it('counts web_search tools by name and user location only', () => {
-    // Go lines 402-413: the prefix check is on the raw type value.
+    // The original implementation lines 402-413: the prefix check is on the raw type value.
     const request = decodeClaudeRequest({
       tools: [
         {
@@ -341,13 +341,13 @@ describe('getTokenCountMeta', () => {
   });
 
   it('treats an absent tools field as no tools at all', () => {
-    // Go line 384 guards on Tools != nil before calling GetTools.
+    // The original implementation line 384 guards on Tools!= nil before calling GetTools.
     const request = decodeClaudeRequest({ messages: [{ role: 'user', content: 'x' }] });
     expect(request.tools).toBeUndefined();
     expect(request.getTokenCountMeta()?.toolsCount).toBe(0);
   });
 
-  it('builds the whole request in Go order: system, messages, tools', () => {
+  it('builds the whole request order: system, messages, tools', () => {
     const request = decodeClaudeRequest({
       model: 'claude-sonnet-4-5',
       max_tokens: 64,
@@ -368,14 +368,14 @@ describe('getTokenCountMeta', () => {
 
 describe('stream and model plumbing', () => {
   it('isStream answers from the flag alone', () => {
-    // Go lines 421-426: a nil *bool is false, an explicit false is false.
+    // The original implementation lines 421-426: a nil *bool is false, an explicit false is false.
     expect(new ClaudeRequest().isStream()).toBe(false);
     expect(decodeClaudeRequest({ stream: true }).isStream()).toBe(true);
     expect(decodeClaudeRequest({ stream: false }).isStream()).toBe(false);
   });
 
   it('setModelName ignores an empty name', () => {
-    // Go lines 428-432.
+    // The original implementation lines 428-432.
     const request = new ClaudeRequest();
     request.model = 'claude-opus-4-1';
     request.setModelName('');
@@ -385,7 +385,7 @@ describe('stream and model plumbing', () => {
   });
 
   it('addTool initialises, appends, and re-initialises a non-list', () => {
-    // Go lines 435-459.
+    // The original implementation lines 435-459.
     const empty = new ClaudeRequest();
     empty.addTool({ name: 'a' });
     expect(empty.tools).toEqual([{ name: 'a' }]);
@@ -402,7 +402,7 @@ describe('stream and model plumbing', () => {
   });
 
   it('getTools returns nothing for an absent or non-list value', () => {
-    // Go lines 462-480.
+    // The original implementation lines 462-480.
     expect(new ClaudeRequest().getTools()).toBeUndefined();
     const object = new ClaudeRequest();
     object.tools = { name: 'a' };
@@ -413,7 +413,7 @@ describe('stream and model plumbing', () => {
   });
 
   it('getEfforts reads only a string effort member', () => {
-    // Go lines 482-489: an unparsable output_config yields "".
+    // The original implementation lines 482-489: an unparsable output_config yields "".
     expect(new ClaudeRequest().getEfforts()).toBe('');
     expect(decodeClaudeRequest({ output_config: { effort: 'high' } }).getEfforts()).toBe('high');
     expect(decodeClaudeRequest({ output_config: { effort: 3 } }).getEfforts()).toBe('');
@@ -421,7 +421,7 @@ describe('stream and model plumbing', () => {
   });
 
   it('processTools splits maps and drops items that are not objects', () => {
-    // Go lines 492-525: unknown kinds are skipped.
+    // The original implementation lines 492-525: unknown kinds are skipped.
     const [normal, web] = processTools([
       { name: 'bash', input_schema: { type: 'object' } },
       { type: 'web_search_20250305', name: 'web_search' },
@@ -434,7 +434,7 @@ describe('stream and model plumbing', () => {
   });
 
   it('processTools treats a non-string type as no prefix match', () => {
-    // Go line 508 ignores the failed assertion, leaving toolType empty.
+    // The original implementation line 508 ignores the failed assertion, leaving toolType empty.
     const [normal, web] = processTools([{ type: 5, name: 'numeric_type' }]);
     expect(normal.map((tool) => tool.name)).toEqual(['numeric_type']);
     expect(web).toEqual([]);
@@ -447,14 +447,14 @@ describe('stream and model plumbing', () => {
 
 describe('Thinking', () => {
   it('getBudgetTokens defaults to zero', () => {
-    // Go lines 581-586.
+    // The original implementation lines 581-586.
     expect(new Thinking().getBudgetTokens()).toBe(0);
     expect(decodeThinking({ budget_tokens: 4000, type: 'enabled' }).getBudgetTokens()).toBe(4000);
     expect(decodeThinking({ budget_tokens: 0 }).getBudgetTokens()).toBe(0);
   });
 
   it('keeps unmodelled members in extra, as MarshalJSON writes them back', () => {
-    // Go lines 547-565: the four known keys are removed, the rest stay.
+    // The original implementation lines 547-565: the four known keys are removed, the rest stay.
     const thinking = decodeThinking({
       type: 'adaptive',
       budget_tokens: 100,
@@ -469,14 +469,14 @@ describe('Thinking', () => {
   });
 
   it('leaves extra absent when nothing is left over', () => {
-    // Go line 561 only assigns when the remainder is non-empty.
+    // The original implementation line 561 only assigns when the remainder is non-empty.
     expect(decodeThinking({ type: 'enabled' }).extra).toBeUndefined();
     expect(decodeThinking({}).extra).toBeUndefined();
   });
 });
 
 describe('ClaudeUsage predicates', () => {
-  // Go lines 698-720. Every accessor is nil-guarded, so an absent sub-object
+  // The original implementation lines 698-720. Every accessor is nil-guarded, so an absent sub-object
   // reads as zero rather than throwing.
   it('reads the cache-creation sub-object, falling back to zero', () => {
     expect(new ClaudeUsage().getCacheCreation5mTokens()).toBe(0);
@@ -491,7 +491,7 @@ describe('ClaudeUsage predicates', () => {
   });
 
   it('prefers the flat cache_creation_input_tokens over the sub-object sum', () => {
-    // Go lines 716-719: the flat field wins when strictly greater than zero.
+    // The original implementation lines 716-719: the flat field wins when strictly greater than zero.
     const usage = new ClaudeUsage();
     usage.cacheCreationInputTokens = 5000;
     usage.cacheCreation = { ephemeral5mInputTokens: 300, ephemeral1hInputTokens: 700 };
@@ -543,7 +543,7 @@ describe('ClaudeUsage predicates', () => {
 
 describe('ClaudeResponse accessors', () => {
   it('getIndex is zero until setIndex runs', () => {
-    // Go lines 632-642.
+    // The original implementation lines 632-642.
     expect(new ClaudeResponse().getIndex()).toBe(0);
     const response = new ClaudeResponse();
     response.setIndex(0);
@@ -554,7 +554,7 @@ describe('ClaudeResponse accessors', () => {
   });
 
   it('getClaudeError answers nothing for an absent error', () => {
-    // Go lines 646-648.
+    // The original implementation lines 646-648.
     expect(new ClaudeResponse().getClaudeError()).toBeUndefined();
     expect(decodeClaudeResponse({ error: null }).getClaudeError()).toBeUndefined();
   });
@@ -572,7 +572,7 @@ describe('ClaudeResponse accessors', () => {
     },
     {
       name: 'a map with a non-string member ignores that member',
-      // Go lines 658-663 use a string assertion that a number fails.
+      // The original implementation lines 658-663 use a string assertion that a number fails.
       error: { type: 5, message: 'text' },
       expected: { message: 'text' },
     },
@@ -598,7 +598,7 @@ describe('ClaudeResponse accessors', () => {
   });
 
   it('unwraps a ClaudeErrorBody instance', () => {
-    // Go lines 651-654 accept both the value and the pointer form.
+    // The original implementation lines 651-654 accept both the value and the pointer form.
     const response = new ClaudeResponse();
     response.error = new ClaudeErrorBody('invalid_request_error', 'bad prompt');
     expect(response.getClaudeError()).toEqual({
@@ -666,7 +666,7 @@ describe('decode entry points', () => {
   });
 
   it('preserves cache_control on a block so a converter can re-emit it', () => {
-    // Go line 31: CacheControl is json.RawMessage, kept verbatim.
+    // The original implementation line 31: CacheControl is json.RawMessage, kept verbatim.
     const block = decodeClaudeMediaMessage({
       type: 'text',
       text: 'cached',
@@ -684,8 +684,8 @@ describe('decode entry points', () => {
     expect(block.getText()).toBe('');
   });
 
-  it('keeps an explicit zero where Go preserves it', () => {
-    // Absent and zero differ: *uint given 0 stays non-nil (Go line 237).
+  it('keeps an explicit zero where the original implementation preserves it', () => {
+    // Absent and zero differ: *uint given 0 stays non-nil (line 237).
     const request = decodeClaudeRequest({ max_tokens: 0, temperature: 0, stream: false });
     expect(request.maxTokens).toBe(0);
     expect(request.temperature).toBe(0);
@@ -693,12 +693,12 @@ describe('decode entry points', () => {
     expect(request.getTokenCountMeta()?.maxTokens).toBe(0);
   });
 
-  it('leaves a negative max_tokens absent, which Go rejects for *uint', () => {
+  it('leaves a negative max_tokens absent, which the original implementation rejects for *uint', () => {
     expect(decodeClaudeRequest({ max_tokens: -1 }).maxTokens).toBeUndefined();
   });
 
   it('keeps the tools field exactly as received', () => {
-    // Go lines 264-281: raw client JSON must not be decoded, so property order
+    // The original implementation lines 264-281: raw client JSON must not be decoded, so property order
     // survives into the strict-mode upstream request.
     const request = decodeClaudeRequest({
       tools: [{ name: 'z', input_schema: { zop: 1, aap: 2 } }],
@@ -725,7 +725,7 @@ describe('decode entry points', () => {
   });
 
   it('gives a non-object message the zero-value fields instead of throwing', () => {
-    // Go's Any2Type would report an error here; callers ignore it and get the
+    // The original implementation's Any2Type would report an error here; callers ignore it and get the
     // zero value, so decoding stays total.
     expect(decodeClaudeRequest({ messages: ['oops'] }).messages[0].role).toBe('');
     expect(decodeClaudeRequest({}).model).toBe('');

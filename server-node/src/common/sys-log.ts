@@ -1,5 +1,4 @@
 /**
- * Port of `common/sys_log.go`.
  *
  * The `[SYS] 2026-11-23 - 15:04:05 | text ` line is what operators tail and
  * paste into issues, so it is reproduced rather than replaced by a structured

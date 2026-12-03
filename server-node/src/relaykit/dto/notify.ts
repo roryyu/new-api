@@ -1,5 +1,5 @@
 /**
- * `relaykit/dto/notify.go` — a notification the gateway sends out.
+ * A notification the gateway sends out.
  *
  * `content` is a template with `{{value}}` placeholders filled from `values` in
  * order, which is why the pair travels together instead of a finished sentence.
@@ -34,8 +34,8 @@ export function newNotify(
 }
 
 /**
- * The text a recipient actually sees. Go replaces one occurrence of the
- * placeholder per value, in order (`service/user_notify.go:129-131`), so a
+ * The text a recipient actually sees. The original implementation replaces one occurrence of the
+ * placeholder per value, in order, so a
  * template with more placeholders than values keeps the rest as written, and a
  * value renders through `%v`, which prints a nil interface as `<nil>`.
  */

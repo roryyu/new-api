@@ -1,8 +1,7 @@
 /**
- * Port of `controller/option.go`, `controller/payment_compliance.go`,
- * `controller/pricing.go:ResetModelRatio`, `controller/model_pricing_config.go`
+ * `ResetModelRatio`,
  * and the Waffo Pancake admin configuration routes of
- * `controller/topup_waffo_pancake.go`. The request-plugin endpoints are a
+ *The request-plugin endpoints are a
  * separate subsystem, not part of this controller.
  */
 
@@ -97,7 +96,7 @@ function stringFields(body: unknown, fields: string[]): Record<string, string> |
   return values;
 }
 
-/** Go's typed decode failures carry no translatable key. */
+/** The original implementation's typed decode failures carry no translatable key. */
 const DECODE_FAILURE = 'json: cannot unmarshal into Go value of the expected type';
 
 /** `[]model.ModelPricingChange`, as `UpdateModelPricingConfig` decodes it. */
@@ -133,7 +132,7 @@ function parsePricingRequest(body: unknown): { name: string; pricing: PricingVal
   const modelName = parsed['model_name'];
   if (modelName !== undefined && modelName !== null && typeof modelName !== 'string') throw new Error(DECODE_FAILURE);
   const pricing = parsed['pricing'];
-  // An absent or null draft stays nil, exactly as Go's decoder leaves it, so the
+  // An absent or null draft stays nil, exactly as the original implementation's decoder leaves it, so the
   // model layer refuses it rather than pricing an empty configuration.
   if (pricing === undefined || pricing === null) return { name: typeof modelName === 'string' ? modelName : '', pricing: null };
   if (typeof pricing !== 'object' || Array.isArray(pricing)) throw new Error(DECODE_FAILURE);
@@ -317,7 +316,7 @@ export class OptionController {
   }
 
   // -------------------------------------------------------------------------
-  // Model pricing (`controller/model_pricing_config.go`)
+  // Model pricing
   // -------------------------------------------------------------------------
 
   /** GET /api/option/model_pricing — `controller.GetModelPricingConfig`. */
@@ -403,7 +402,7 @@ export class OptionController {
   }
 
   // -------------------------------------------------------------------------
-  // Waffo Pancake configuration (`controller/topup_waffo_pancake.go`). These
+  // Waffo Pancake configuration. These
   // endpoints answer `{"message": ..., "data": ...}`, not the console envelope.
   // -------------------------------------------------------------------------
 
@@ -456,7 +455,7 @@ export class OptionController {
       });
     } catch (error) {
       // `waffoPancakeOrphanResult` answers non-null only when the store half
-      // succeeded and the product half failed, which is Go's `result.OrphanStore`.
+      // succeeded and the product half failed, which is the original implementation's `result.OrphanStore`.
       const orphan = waffoPancakeOrphanResult(error);
       logError(
         null,

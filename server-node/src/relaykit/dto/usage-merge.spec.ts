@@ -1,7 +1,7 @@
 /**
- * `relaykit/dto/usage_merge_test.go` — stream-snapshot merging against Go.
+ * Stream-snapshot merging against the original implementation.
  *
- * The JSON decode cases come from the same Go file and are transcribed through
+ * The JSON decode cases come from the same the original implementation file and are transcribed through
  * `usageFromJson`/`marshalUsage`, the port's stand-in for `kitutil.Unmarshal`
  * into a `dto.Usage` and its `MarshalJSON`: only the declared keys are read, so
  * an undeclared member such as OpenAI's undocumented
@@ -50,7 +50,7 @@ function geminiMetadata(partial: Partial<GeminiUsageMetadata>): GeminiUsageMetad
 }
 
 /**
- * The port's stand-in for `kitutil.Unmarshal` into a Go type: parse the text,
+ * The port's stand-in for `kitutil.Unmarshal` into the original type: parse the text,
  * then decode it into the struct.
  */
 function unmarshalUsage(text: string): Usage {
@@ -422,9 +422,9 @@ describe('usage decode of cache_creation_input_tokens', () => {
 });
 
 describe('merge fixture sanity', () => {
-  it('starts every merge from Go zero values', () => {
+  it('starts every merge from the original implementation zero values', () => {
     // Guards the fixtures above: an omitted detail list must not become [] on a
-    // decode that Go would leave at its nil slice, nor lose the value-type structs.
+    // decode that the original implementation would leave at its nil slice, nor lose the value-type structs.
     const blank = unmarshalUsage('{}');
     expect(blank).toEqual(emptyUsage());
     expect(blank.promptTokensDetails).toEqual(emptyInputTokenDetails());

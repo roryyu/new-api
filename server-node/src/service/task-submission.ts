@@ -61,10 +61,10 @@ export interface TaskSubmissionOptions {
   files?: TaskUploadFile[];
   fileContents?: Record<string, Buffer>;
   originTaskIds?: string[];
-  /** Go remix sets ContextKeyOriginTaskID; js plugins read ctx.originTaskId for the remix URL. */
+  /** The original implementation remix sets ContextKeyOriginTaskID; js plugins read ctx.originTaskId for the remix URL. */
   originTaskId?: string;
   /**
-   * Go unclaimed video traffic (POST /v1/videos, /v1/video/generations, remix):
+   * The original implementation unclaimed video traffic (POST /v1/videos, /v1/video/generations, remix):
    * no plugin is pinned up front; the platform is resolved from the selected
    * channel type via taskPluginKeys, mirroring RelayTaskSubmit.
    */
@@ -202,7 +202,7 @@ export class TaskSubmissionService {
         const channel = selection.channel;
         let plugin = fallback ? this.pluginFromChannelType(channel) : this.pluginForChannel(channel, options);
         if (plugin !== null) nativeRoute = options.onPluginSelected?.(plugin) ?? nativeRoute;
-        // Go GetTaskPlatform: pinned/claimed traffic records the plugin key;
+        // GetTaskPlatform: pinned/claimed traffic records the plugin key;
         // fallback traffic records the channel type string, except type 61
         // which carries its plugin key in channel settings.
         const platform = fallback
@@ -743,7 +743,7 @@ export class TaskSubmissionService {
 
   private channelTypes(options: TaskSubmissionOptions): number[] {
     if (options.resolvePluginFromChannel === true) {
-      // Go Distribute applies no channel-type filter for unclaimed task traffic;
+      // Distribute applies no channel-type filter for unclaimed task traffic;
       // every channel serving the model is a candidate and RelayTaskSubmit maps
       // the type afterwards. The union approximates the mapped + plugin types.
       const pluginTypes = [...this.runtime.managementSnapshot().factory.values()].flatMap((plugin) => [...plugin.meta.channelTypes]);
@@ -754,7 +754,7 @@ export class TaskSubmissionService {
     return [TASK_PLUGIN_CHANNEL_TYPE, ...builtinTaskChannelTypes(options.platform)];
   }
 
-  /** Go TaskPlatformUnavailableError: resolve the plugin from the channel type, or explain why none serves it. */
+  /** TaskPlatformUnavailableError: resolve the plugin from the channel type, or explain why none serves it. */
   private pluginFromChannelType(channel: TaskPluginChannel): LoadedPlugin {
     const platform = channel.type === TASK_PLUGIN_CHANNEL_TYPE
       ? stringValue(jsonObject(decodeJson(channel.setting ?? null))['task_plugin_key'])
@@ -775,7 +775,7 @@ function originTaskError(status: number, code: string, message: string): TaskSub
   return new TaskSubmissionError(status, { message, type: 'invalid_request_error', param: '', code }, true);
 }
 
-/** Go renders every RelayTask submission failure with the dto.TaskError envelope. */
+/** The original implementation renders every RelayTask submission failure with the dto.TaskError envelope. */
 function taskEnvelope(error: unknown): unknown {
   if (error instanceof RelayError && !(error instanceof TaskSubmissionError)) {
     return new TaskSubmissionError(error.status, error.error, error.skipRetry, error.upstream, error.retryable, error);

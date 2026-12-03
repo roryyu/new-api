@@ -1,5 +1,4 @@
 /**
- * Port of `common/quota_math.go`.
  *
  * Quota conversions are centralized here so every billing path shares one
  * saturation policy. Single-request charges stay bounded to int32; top-ups and
@@ -49,12 +48,12 @@ export function setQuotaClampListener(listener: QuotaClampListener): void {
   clampListener = listener;
 }
 
-/** Go's int(float64) truncates toward zero. */
+/** The original implementation's int(float64) truncates toward zero. */
 function truncateToInt(value: number): number {
   return value < 0 ? Math.ceil(value) : Math.floor(value);
 }
 
-/** Go's math.Round: half away from zero. JS Math.round is half toward +Infinity. */
+/** The original implementation's math.Round: half away from zero. JS Math.round is half toward +Infinity. */
 export function roundHalfAwayFromZero(value: number): number {
   if (!Number.isFinite(value)) return value;
   return value < 0 ? -Math.floor(-value + 0.5) : Math.floor(value + 0.5);
@@ -62,7 +61,7 @@ export function roundHalfAwayFromZero(value: number): number {
 
 /**
  * shopspring's `d.Round(0)`, which rounds the decimal before it becomes a
- * float64. Unlike Go's `math.Round` it never shifts `2**53-1` up to `2**53`
+ * float64. Unlike the original implementation's `math.Round` it never shifts `2**53-1` up to `2**53`
  * through the added half, because a float64 at or above `2**52` is already an
  * integer and rounding is the identity.
  */
@@ -127,7 +126,7 @@ export function quotaRoundStrict(value: number): number {
 }
 
 /**
- * Go's counterpart takes a `decimal.Decimal` and calls `d.Round(0)` (half away
+ * The original implementation's counterpart takes a `decimal.Decimal` and calls `d.Round(0)` (half away
  * from zero) before converting to float64, so this entry point must round the
  * same way regardless of how the host represents decimals.
  */

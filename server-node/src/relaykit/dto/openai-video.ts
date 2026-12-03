@@ -1,9 +1,9 @@
 /**
- * `relaykit/dto/openai_video.go` — the video generation status payload.
+ * The video generation status payload.
  *
  * The status strings are the provider contract, not decoration: a task poller
  * compares them to decide whether to keep polling, and `progress` is what the
- * console shows. Go stores it as an `int` filled from a string a provider may
+ * console shows. The original implementation stores it as an `int` filled from a string a provider may
  * suffix with `%`, which is why `setProgressStr` trims and then goes through the
  * same unparsable-is-zero rule as `kitutil.String2Int`.
  */
@@ -59,7 +59,7 @@ export class OpenAIVideo {
     this.progress = string2Int(progress.endsWith('%') ? progress.slice(0, -1) : progress);
   }
 
-  /** `SetMetadata`: the map is created on first use, as Go does. */
+  /** `SetMetadata`: the map is created on first use, as the original implementation does. */
   setMetadata(key: string, value: unknown): void {
     (this.metadata ??= {})[key] = value;
   }

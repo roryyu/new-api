@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * The `/api/user` group of `router/api-router.go:86-172`, expressed as Nest
+ * The `/api/user` group, expressed as Nest
  * route middleware.
  *
- * Go declares two sub-groups on one path: `selfRoute` with
+ * The original implementation declares two sub-groups on one path: `selfRoute` with
  * `DisableCache(), UserAuth()` and `adminRoute` with `AdminAuth()` (whose audit
- * fallback `middleware/audit.go:101` only installs for `minRole >= RoleAdminUser`).
+ * fallback only installs for `minRole >= RoleAdminUser`).
  * `configure()` is the single place where those chains are visible per route.
  *
  * Routes owned by other modules are deliberately absent here: `access_tokens`
@@ -97,7 +97,7 @@ export class UserModule implements NestModule {
       { path: 'api/user/topup', method: RequestMethod.POST },
       { path: 'api/user/topup/self', method: RequestMethod.GET },
       { path: 'api/user/setting', method: RequestMethod.PUT },
-      // Wallet top-up order routes, `router/api-router.go:100-135`.
+      // Wallet top-up order routes,.
       { path: 'api/user/topup/info', method: RequestMethod.GET },
       { path: 'api/user/pay', method: RequestMethod.POST },
       { path: 'api/user/amount', method: RequestMethod.POST },
@@ -126,7 +126,7 @@ export class UserModule implements NestModule {
     );
 
     // Gateway callbacks carry no session and verify signatures instead, so they
-    // get only Go's `anonymousRequestBodyLimit`: the raw bytes the signature
+    // get only the original implementation's `anonymousRequestBodyLimit`: the raw bytes the signature
     // checks read stay on `req.rawBody`.
     const limit = loadEnv().relay.anonymousRequestBodyLimitKb;
     const anonymousBody = createAnonymousRequestBodyParser(limit > 0 ? `${limit}kb` : Number.POSITIVE_INFINITY);

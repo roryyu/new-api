@@ -174,9 +174,9 @@ export class RelayModule implements OnModuleInit, NestModule {
   ) {}
 
   /**
-   * Go `relay-router.go` 挂 `middleware.SystemPerformanceCheck()` 的五个组
+   * The original implementation 挂 `middleware.SystemPerformanceCheck` 的五个组
    * （`/pg`、`/v1`、`/mj`、`/:mode/mj`、`/v1beta`）：按控制器类对齐，让
-   * `v1/models`（Go 无检查）与插件原生任务路由保持不带检查。
+   * `v1/models`（the original implementation 无检查）与插件原生任务路由保持不带检查。
    */
   configure(consumer: MiddlewareConsumer): void {
     consumer.apply(createSystemPerformanceCheck(this.systemMonitor)).forRoutes(

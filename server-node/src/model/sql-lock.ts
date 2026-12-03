@@ -1,13 +1,13 @@
 /**
- * Port of `model/locking.go:20` `lockForUpdate`.
+ * `lockForUpdate`.
  *
- * GORM attaches a `FOR UPDATE` clause to the next SELECT and skips it entirely
+ * The ORM attaches a `FOR UPDATE` clause to the next SELECT and skips it entirely
  * on SQLite, where the syntax does not exist and the `_txlock=immediate`
  * transaction the gateway opens already holds the write lock. Prisma's client
  * API has no locking option, so the lock is taken with a raw statement — and a
  * caller that needs the row's values reads it through its delegate after the
  * lock is held, inside the same transaction. That ordering is what `lockForUpdate`
- * meant in Go: the lock precedes the read, not the other way round.
+ * meant: the lock precedes the read, not the other way round.
  *
  * The fragment placeholders are written the way SQLite and MySQL want them and
  * rewritten for PostgreSQL on the way out, because those three engines are all

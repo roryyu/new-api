@@ -183,9 +183,9 @@ export class RelayAccessService {
   }
 
   /**
-   * `controller/playground.go` + the `/pg` branch of `middleware/distributor.go`:
-   * the playground relays under a zero-valued temp token bound to the user's
-   * group, and the token ledger is never touched (Go's `IsPlayground` skips
+   * The `/pg` branch: the playground relays under a zero-valued temp token
+   * bound to the user's group, and the token ledger is never touched
+   * (`IsPlayground` skips
    * `reserveToken` and the settle/refund token adjustments).
    */
   async playgroundAccess(userId: number, requestedGroup: string, clientIp: string, lang: string): Promise<RelayAccess> {

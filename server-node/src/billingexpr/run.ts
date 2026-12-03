@@ -1,5 +1,4 @@
 /**
- * Port of `pkg/billingexpr/run.go`.
  */
 
 import { compileFromCacheByHash, type CompiledEntry, type RequestRuleTraceDefinition } from './compile';
@@ -104,7 +103,7 @@ function runProgram(
   const runtime = buildRuntime(entry.requestRules, trace, params, request, headers, parsedBody, imageCount);
   const result = evaluate(entry.ast, runtime);
   // `expr.AsFloat64()` converts an integer result, so only a non-number fails
-  // the `out.(float64)` assertion in Go's runProgram.
+  // the `out.(float64)` assertion in the original implementation's runProgram.
   if (typeof result.v !== 'number') {
     throw new ExprRunError(`expr result is ${typeName(result.v)}, want float64`);
   }
@@ -267,7 +266,7 @@ interface ZonedParts {
 }
 
 /**
- * `time.LoadLocation` failure falls back to UTC in the Go gateway, and an empty
+ * `time.LoadLocation` failure falls back to UTC in the original implementation gateway, and an empty
  * timezone argument means UTC as well.
  */
 function zonedParts(timezone: string): ZonedParts {
@@ -299,7 +298,7 @@ function readParts(now: Date, timeZone: string): ZonedParts {
   const year = Number(parts.year);
   const month = Number(parts.month);
   const day = Number(parts.day);
-  // Go's time.Weekday counts Sunday as 0, the same as Date.UTC's day index.
+  // The original implementation's time.Weekday counts Sunday as 0, the same as Date.UTC's day index.
   const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
   return {
     hour: Number(parts.hour),

@@ -1,7 +1,7 @@
 /**
  * `common.LogStartupSuccess` — the coloured banner operators see, including the
  * HTTP addresses to open. It is a human-facing block rather than a log line, but
- * Go still writes it through `gin.DefaultWriter` under `LogWriterMu`, so it lands
+ * The original implementation still writes it through `gin.DefaultWriter` under `LogWriterMu`, so it lands
  * in the current log file as well as the console; the same writer is used here.
  */
 
@@ -50,7 +50,7 @@ export function logStartupSuccess(startTime: number, sessionCookieSecure: boolea
   write(sprintf('  %s%s %s%s  %s\n', GREEN, SYSTEM_NAME, VERSION, RESET, logText('ready in %d ms', durationMs)));
   write('\n');
 
-  // `common/sys_log.go:85`: `net.ParseIP` leaves a hostname nil, and a nil IP is
+  // `net.ParseIP` leaves a hostname nil, and a nil IP is
   // neither unspecified nor loopback, so `HOST=localhost` prints its own address
   // labelled `Network:` rather than falling back to the interface list.
   if (host !== '' && !isUnspecified(host)) {

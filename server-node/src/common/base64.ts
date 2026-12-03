@@ -1,14 +1,14 @@
 /**
- * `encoding/base64.StdEncoding` — the accept set Go's decoder implements.
+ * `encoding/base64.StdEncoding` — the accept set the original implementation's decoder implements.
  *
  * The gateway decodes client-supplied image, audio and file payloads with it, so
- * the two behaviours that leak into responses are kept: a payload Go rejects must
+ * the two behaviours that leak into responses are kept: a payload the original implementation rejects must
  * fail here rather than decode to different bytes, and the failure text is
  * `illegal base64 data at input byte N` because callers wrap it into a relay error
  * an operator reads.
  *
  * Node's `Buffer.from(value, 'base64')` ignores everything invalid, so validation
- * happens first. Like Go, carriage returns and newlines are skipped inside the
+ * happens first. Like the original implementation, carriage returns and newlines are skipped inside the
  * encoded text (a MIME-part wrapped payload still decodes) but no other whitespace
  * is tolerated; like the non-`Strict()` decoder, unused bits in the final group
  * are ignored rather than reported.
@@ -17,7 +17,7 @@
 const ALPHABET = new Set('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/');
 
 /**
- * The byte offset Go would report for an invalid string, or -1 when the text is
+ * The byte offset the original implementation would report for an invalid string, or -1 when the text is
  * a well-formed padded base64 payload.
  */
 function firstIllegalByte(text: string): number {
@@ -52,7 +52,7 @@ export function encodeStdBase64(data: Buffer): string {
   return data.toString('base64');
 }
 
-/** `base64.StdEncoding.DecodeString`, throwing Go's `CorruptInputError` text. */
+/** `base64.StdEncoding.DecodeString`, throwing the original implementation's `CorruptInputError` text. */
 export function decodeStdBase64(value: string): Buffer {
   const illegalAt = firstIllegalByte(value);
   if (illegalAt >= 0) throw new Error(`illegal base64 data at input byte ${illegalAt}`);

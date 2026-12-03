@@ -1,5 +1,5 @@
 /**
- * `common/json.go` — the host's single door to the JSON engine. Option values
+ * The host's single door to the JSON engine. Option values
  * and stored payloads are compared as text, so the escaping, the map key order
  * and the errors are asserted as written output.
  */
@@ -10,7 +10,7 @@ describe('marshal', () => {
   it('escapes the runes encoding/json escapes', () => {
     expect(marshal({ q: '<a>&' })).toBe('{"q":"\\u003ca\\u003e\\u0026"}');
     expect(marshal('<plain>')).toBe('"\\u003cplain\\u003e"');
-    // U+2028 and U+2029 are legal raw inside a Go JSON string, so they stay raw.
+    // U+2028 and U+2029 are legal raw inside a JSON string, so they stay raw.
     expect(marshal({ q: '\u2028\u2029' })).toBe('{"q":"\u2028\u2029"}');
   });
 
@@ -20,7 +20,7 @@ describe('marshal', () => {
     expect(marshal(value, true)).toBe('{"a":{"x":[3,{"m":2,"n":1}],"y":2},"b":1}');
   });
 
-  it('fails where Go json.Marshal fails', () => {
+  it('fails where json.Marshal fails', () => {
     expect(() => marshal(() => 1)).toThrow(TypeError);
     expect(() => marshal(undefined)).toThrow(TypeError);
     const cyclic: Record<string, unknown> = {};

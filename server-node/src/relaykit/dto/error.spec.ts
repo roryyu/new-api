@@ -1,6 +1,6 @@
 /**
- * `GeneralErrorResponse.ToMessage` and `TryToOpenAIError` against Go's priority
- * chain (`relaykit/dto/error.go:41-93`).
+ * `GeneralErrorResponse.ToMessage` and `TryToOpenAIError` against the original implementation's priority
+ * chain.
  *
  * The chain is what a client sees when a provider answers with a body no
  * adaptor expected, so each link needs a case that shows it wins over the links
@@ -20,7 +20,7 @@ describe('generalErrorMessage', () => {
   });
 
   it('skips an error object whose message is not a string', () => {
-    // Go cannot unmarshal that into types.OpenAIError, so the chain continues.
+    // The original implementation cannot unmarshal that into types.OpenAIError, so the chain continues.
     expect(generalErrorMessage({ error: { message: 7 }, msg: 'seven' })).toBe('seven');
   });
 
@@ -36,12 +36,12 @@ describe('generalErrorMessage', () => {
     expect(generalErrorMessage({ error: ['a', 'b'] })).toBe('["a","b"]');
   });
 
-  it('ignores an absent error, which Go has no bytes for', () => {
+  it('ignores an absent error, which the original implementation has no bytes for', () => {
     expect(generalErrorMessage({ message: 'only a message' })).toBe('only a message');
     expect(generalErrorMessage({ error: undefined, message: 'undefined is absent' })).toBe('undefined is absent');
   });
 
-  it('walks the field chain in Go order', () => {
+  it('walks the field chain order', () => {
     expect(generalErrorMessage({ msg: 'from msg' })).toBe('from msg');
     expect(generalErrorMessage({ err: 'from err' })).toBe('from err');
     expect(generalErrorMessage({ error_msg: 'from error_msg' })).toBe('from error_msg');
@@ -58,7 +58,7 @@ describe('generalErrorMessage', () => {
   });
 
   it('reads a field of the wrong type as absent', () => {
-    // Go would fail the whole decode here; the port keeps answering with text.
+    // The original implementation would fail the whole decode here; the port keeps answering with text.
     expect(generalErrorMessage({ message: 7, msg: 'seven' })).toBe('seven');
     expect(generalErrorMessage({ header: 'not an object', detail: 'still here' })).toBe('still here');
   });
@@ -93,7 +93,7 @@ describe('parseOpenAiError', () => {
     expect(parseOpenAiError({ message: 'ok', param: {} })).toBeNull();
   });
 
-  it('defaults the absent fields the way Go leaves them', () => {
+  it('defaults the absent fields the way the original implementation leaves them', () => {
     expect(parseOpenAiError({ message: 'only a message' })).toEqual({ message: 'only a message', type: '', param: '', code: null });
     expect(parseOpenAiError({ message: 'explicit null code', code: null })).toEqual({
       message: 'explicit null code',

@@ -1,5 +1,5 @@
 /**
- * The setup wizard of `controller/setup.go`: `GET /api/setup` reports the
+ * The setup wizard of: `GET /api/setup` reports the
  * initialization state and `POST /api/setup` performs the exactly-once
  * initialization.
  */
@@ -13,13 +13,13 @@ import { DatabaseService } from '../db/database';
 import { hashAccountPassword, validateNewAccountPassword } from '../common/account-password';
 import { operationSetting } from '../setting/operation-setting/operation-setting';
 
-/** `common.Version` — replaced at build time in Go, the environment here. */
+/** `common.Version` — replaced at build time, the environment here. */
 const VERSION = process.env['VERSION'] ?? 'v0.0.0';
-/** `model.Setup` quota for the created root user (`controller/setup.go:97`). */
+/** `model.Setup` quota for the created root user. */
 const ROOT_USER_QUOTA = 100000000n;
 
 /**
- * Go's `constant.Setup`, determined by `model.CheckSetup`: a setup record
+ * The original implementation's `constant.Setup`, determined by `model.CheckSetup`: a setup record
  * makes the system initialized; without one, a root user is recorded as
  * initialized; otherwise the wizard runs. Evaluated once, then held.
  */
@@ -37,14 +37,14 @@ export async function resolveSetupFlag(database: DatabaseService): Promise<boole
     setupComplete = false;
     return false;
   }
-  // The gateway found itself uninitialized with a root user present: Go
+  // The gateway found itself uninitialized with a root user present: the original implementation
   // creates the setup record and reports initialized.
   try {
     await database.main.setup.create({
       data: { version: VERSION, initialized_at: BigInt(Math.floor(Date.now() / 1000)) },
     });
   } catch {
-    // Go logs the failure and still flips the flag.
+    // The original implementation logs the failure and still flips the flag.
   }
   setupComplete = true;
   return true;
@@ -64,7 +64,7 @@ function databaseTypeName(engine: string): string {
   }
 }
 
-/** `Setup` (`controller/setup.go:13`). */
+/** `Setup`. */
 interface SetupState {
   status: boolean;
   root_init: boolean;
@@ -154,7 +154,7 @@ export class SetupController {
             status: USER_STATUS_ENABLED,
             quota: ROOT_USER_QUOTA,
             created_at: BigInt(Math.floor(Date.now() / 1000)),
-            // The remaining columns Go's zero values fill: empty strings, no
+            // The remaining columns the original implementation's zero values fill: empty strings, no
             // access token, the `group`/quota-counter defaults of the schema.
             email: '',
             github_id: '',
@@ -227,7 +227,7 @@ export class SetupController {
   }
 }
 
-/** `controller/setup.go:boolToString`. */
+/** `boolToString`. */
 function boolToString(b: boolean): string {
   return b ? 'true' : 'false';
 }

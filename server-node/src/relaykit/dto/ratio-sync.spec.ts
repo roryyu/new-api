@@ -1,19 +1,19 @@
 /**
- * `relaykit/dto/ratio_sync.go` — the JSON the upstream-ratio console exchanges.
+ * The JSON the upstream-ratio console exchanges.
  *
  * The tag differences are what an operator sees, so each case pins a rule that
  * changes the wire:
  *
- * - `UpstreamDTO.id` is an `int` with `omitempty` (go:4), so a channel-derived
+ * - `UpstreamDTO.id` is an `int` with `omitempty`, so a channel-derived
  *   entry and a hand-typed one differ only when an id really exists; a preset
  *   entry with no id sends no `id` key rather than `"id": 0`.
- * - `TestResult.error` has `omitempty` (go:20): `controller/ratio_sync.go:586-593`
+ * - `TestResult.error` has `omitempty`:
  *   writes it only on the failure branch.
- * - `DifferenceItem`'s three fields carry no `omitempty` (go:27-31), so a model
+ * - `DifferenceItem`'s three fields carry no `omitempty`, so a model
  *   the gateway has no local price for still reports `"current": null`, which is
  *   how the console tells "unset locally" apart from "set to zero".
  * - `UpstreamRequest.channel_ids`/`upstreams` are slices without `omitempty`
- *   (go:11-12), so an absent list marshals as `null` instead of vanishing.
+ *, so an absent list marshals as `null` instead of vanishing.
  */
 
 import {
@@ -30,7 +30,7 @@ import {
 } from './ratio-sync';
 
 describe('an upstream entry the console posts', () => {
-  // controller/ratio_sync.go:251-256 builds these from a channel row; :1144-1160
+  // builds these from a channel row;:1144-1160
   // appends the two presets, whose entries have no channel id.
   it.each([
     {
@@ -95,7 +95,7 @@ describe('an upstream connectivity test result', () => {
 });
 
 describe('a price difference between the gateway and its upstreams', () => {
-  // controller/ratio_sync.go:791-795: Current is the local value, which may be nil
+  // Current is the local value, which may be nil
   // when the gateway has no price for the model at all.
   it('keeps current as null for a model the gateway has not priced', () => {
     const item: DifferenceItem = {

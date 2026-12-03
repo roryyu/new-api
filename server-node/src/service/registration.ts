@@ -1,15 +1,15 @@
 /**
- * Port of the anonymous account-entry endpoints:
+ * The anonymous account-entry endpoints:
  *
- * - `controller/misc.go:219` `SendEmailVerification`
- * - `controller/misc.go:254` `SendPasswordResetEmail`
- * - `controller/misc.go:296` `ResetPassword`
- * - `controller/user.go:217` `Register` with `model/user.go:675` `Insert` and
- *   `model/user.go:701` `finishInsert`
+ * - `SendEmailVerification`
+ * - `SendPasswordResetEmail`
+ * - `ResetPassword`
+ * - `Register` with `Insert` and
+ * `finishInsert`
  *
- * The emailed codes live in `service/verification-code.ts` (`common/verification.go`).
+ * The emailed codes live in `service/verification-code.ts`.
  * Two controls sit here rather than in the handlers: a reset token is retired the
- * moment it redeems (`controller/misc.go:324` `common.DeleteKey`), and both email
+ * moment it redeems ( `common.DeleteKey`), and both email
  * endpoints answer `success: true` whether or not the address is registered, so
  * neither turns into an account enumeration oracle.
  */
@@ -73,7 +73,7 @@ import {
   verifyCodeWithKey,
 } from './verification-code';
 
-/** `model/user.go:1149` `ErrEmailNotFound` / `:1159` `ErrEmailAmbiguous`. */
+/** `ErrEmailNotFound` / `:1159` `ErrEmailAmbiguous`. */
 export class EmailNotFoundError extends Error {
   constructor() {
     super('email not found');
@@ -88,7 +88,7 @@ export class EmailAmbiguousError extends Error {
   }
 }
 
-/** `common/constants.go:69-76` read through the options table. */
+/** Read through the options table. */
 function boolOption(snapshot: OptionsSnapshot, key: string, fallback: boolean): boolean {
   const raw = snapshot.values.get(key);
   if (raw === undefined) return fallback;
@@ -130,7 +130,7 @@ const ENTRY_OPTION_KEYS = [
 
 const DEFAULT_SERVER_ADDRESS = 'http://localhost:3000';
 
-/** The JSON body `controller/user.go:217` `Register` binds into `model.User`. */
+/** The JSON body `Register` binds into `model.User`. */
 export interface RegisterInput {
   username: string;
   password: string;
@@ -161,7 +161,7 @@ export class RegistrationService {
   }
 
   /**
-   * `controller/misc.go:219` — a registration code for an address that must not
+   * A registration code for an address that must not
    * belong to anybody yet. The mail follows the request language because the
    * address may have no account, and so no stored preference.
    */
@@ -183,7 +183,7 @@ export class RegistrationService {
   }
 
   /**
-   * `controller/misc.go:254` — always answers success. A delivery failure is
+   * Always answers success. A delivery failure is
    * logged, not returned, so a caller cannot probe which addresses are registered.
    */
   async sendPasswordResetEmail(email: string, lang: string): Promise<void> {
@@ -219,7 +219,7 @@ export class RegistrationService {
   }
 
   /**
-   * `controller/misc.go:296` `ResetPassword` — the token must still be valid, the
+   * `ResetPassword` — the token must still be valid, the
    * new password is generated server-side, and the code is retired before the
    * response so the link cannot be replayed.
    */
@@ -244,7 +244,7 @@ export class RegistrationService {
     return password;
   }
 
-  /** `controller/user.go:217` `Register`. */
+  /** `Register`. */
   async register(input: RegisterInput, lang: string): Promise<void> {
     const snapshot = await this.options();
     if (!boolOption(snapshot, 'RegisterEnabled', true)) {
@@ -333,8 +333,8 @@ export class RegistrationService {
   }
 
   /**
-   * `model/user.go:701` `finishInsert` — role-based sidebar defaults, the sign-up
-   * bonus log, then the invitation bonuses, which Go gates on the administrator's
+   * `finishInsert` — role-based sidebar defaults, the sign-up
+   * bonus log, then the invitation bonuses, which the original implementation gates on the administrator's
    * payment-compliance confirmation.
    */
   private async finishInsert(
@@ -379,7 +379,7 @@ export class RegistrationService {
         inviterId,
         newMessage('Bonus for inviting a user {{quota}}', { quota: formatQuota(quotaForInviter) }),
       );
-      // `model/user.go:572` `inviteUser` — the inviter's counters, in one statement.
+      // `inviteUser` — the inviter's counters, in one statement.
       await this.database.main.user.updateMany({
         where: { id: inviterId },
         data: {
@@ -391,7 +391,7 @@ export class RegistrationService {
     }
   }
 
-  /** `model/user.go:1144` `IsEmailAlreadyTaken` — includes soft-deleted accounts. */
+  /** `IsEmailAlreadyTaken` — includes soft-deleted accounts. */
   private async isEmailAlreadyTaken(email: string): Promise<boolean> {
     if (email === '') return false;
     const rows = await this.database.main.$queryRaw<{ count: bigint | number }[]>`
@@ -400,7 +400,7 @@ export class RegistrationService {
     return Number(rows[0]?.count ?? 0) > 0;
   }
 
-  /** `model/user.go:1149` `GetUniqueUserByEmail` — live users, ambiguous is an error. */
+  /** `GetUniqueUserByEmail` — live users, ambiguous is an error. */
   private async getUniqueUserByEmail(email: string): Promise<{ id: number; setting: string }> {
     if (email === '') throw new EmailNotFoundError();
     // LOWER(email) behaves the same on SQLite, MySQL, and PostgreSQL.
@@ -413,7 +413,7 @@ export class RegistrationService {
   }
 
   /**
-   * `model/user.go:1188` `ResetUserPasswordByEmail` — the auth version advances in
+   * `ResetUserPasswordByEmail` — the auth version advances in
    * the same transaction as the password write, then every browser session dies.
    */
   private async resetUserPasswordByEmail(email: string, password: string): Promise<void> {
@@ -428,7 +428,7 @@ export class RegistrationService {
     await revokeAllUserSessions(this.database.main, this.engine, user.id, 'password_reset');
   }
 
-  /** `model/user.go` `IncreaseUserQuota` under the wallet ceiling. */
+  /** `IncreaseUserQuota` under the wallet ceiling. */
   private async increaseWalletQuota(userId: number, quota: number): Promise<void> {
     await this.database.main.user.updateMany({
       where: { id: userId, deleted_at: null, quota: { lte: BigInt(MAX_WALLET_QUOTA - quota) } },
@@ -444,7 +444,7 @@ export class RegistrationService {
           user_id: BigInt(userId),
           username: user?.username ?? '',
           created_at: BigInt(Math.floor(Date.now() / 1000)),
-          // Go's RecordLog passes LogTypeSystem, which is 4, not the top-up type.
+          // The original implementation's RecordLog passes LogTypeSystem, which is 4, not the top-up type.
           type: BigInt(4),
           content: messageText(message),
           is_stream: false,
@@ -459,7 +459,7 @@ export class RegistrationService {
   }
 }
 
-/** `common/constants.go` clamps a configured quota to the representable wallet. */
+/** Clamps a configured quota to the representable wallet. */
 function clampQuota(quota: number): number {
   return Math.min(Math.max(quota, -MAX_WALLET_QUOTA), MAX_WALLET_QUOTA);
 }
@@ -470,7 +470,7 @@ function redactEmail(email: string): string {
   return atIndex > 0 ? `${email.slice(0, 1)}***@${email.slice(atIndex + 1)}` : '***';
 }
 
-/** `model/user.go:1149` runs on a bare address; only shape is checked here. */
+/** Runs on a bare address; only shape is checked here. */
 function isEmailShapeValid(email: string): boolean {
   return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email) && email.length <= 50;
 }

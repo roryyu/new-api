@@ -1,8 +1,8 @@
 /**
  * The process-wide session secret the gateway signs with, as `common` holds it.
  *
- * `common/constants.go:35-36` declares both `SessionSecret` and `CryptoSecret`
- * with a value generated at package initialization, and `common/init.go:53-66`
+ * declares both `SessionSecret` and `CryptoSecret`
+ * with a value generated at package initialization, and
  * overwrites them from the environment. Both halves matter: a deployment that
  * sets neither still gets one secret per process — not a new secret per reader —
  * while a deployment that sets `SESSION_SECRET` gets a JWT signing key that

@@ -100,7 +100,7 @@ const EMPTY_USER = {
 
 /**
  * A user row. `aff_code` carries a unique index, so every seeded user needs its
- * own value rather than the empty string the Go fixture uses for one user. It
+ * own value rather than the empty string the original fixture uses for one user. It
  * is exactly the column width (`varchar(32)`, what the gateway's
  * `GenerateRandomCharsKey(32)` produces): SQLite stores a longer string without
  * complaint and PostgreSQL rejects it, so only a right-sized code runs on both.
@@ -156,7 +156,7 @@ function describeUserSessions(label: string, getStore: () => Store): void {
       expect(await runner.userSession.count({ where: { user_id: 9001 } })).toBe(0);
     });
 
-    it('defaults the fields Go defaults', async () => {
+    it('defaults the fields the original defaults', async () => {
       const { runner } = getStore();
       const now = nowSeconds();
       const sid = randomUUID();
@@ -273,7 +273,7 @@ function describeUserSessions(label: string, getStore: () => Store): void {
         revoked_at: 0n,
       });
       // Another user's session id is not a session this caller can rotate, and
-      // Go reports that as a row that does not exist rather than as inactive.
+      // The gateway reports that as a row that does not exist rather than as inactive.
       await expect(rotateUserSessionRefresh(runner, 9006, sid, DIGEST_B, DIGEST_C, now, GRACE_MS)).rejects.toBeInstanceOf(
         UserSessionNotFoundError,
       );

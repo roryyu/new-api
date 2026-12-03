@@ -1,9 +1,8 @@
 /**
- * Port of `tokenkit/tokenizer.go`.
  *
  * GPT and o-series models are counted with real tiktoken BPE (`gpt-tokenizer`),
  * the rest fall back to the weighted estimator. The chunking loop is not an
- * optional performance tweak: it reproduces how Go bounds BPE cost, so a
+ * optional performance tweak: it reproduces how the original implementation bounds BPE cost, so a
  * pathological run counts identically on both gateways.
  */
 

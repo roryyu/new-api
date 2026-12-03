@@ -17,15 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `controller/redemption.go`, bound to the `/api/redemption` group of
- * `router/api-router.go:318` — admin-only, `AdminAuth` on every route and no
- * audit middleware: the audits are handler-side (`controller/audit.go:144`
- * `recordManageAudit`), which the Node manage-audit helper reproduces. The
+ * The redemption controller, bound to the `/api/redemption` group —
+ * admin-only, `AdminAuth` on every route and no audit middleware: the audits
+ * are handler-side (`recordManageAudit`), which the Node manage-audit helper
+ * reproduces. The
  * entries carry names, counts and formatted quota — never a redemption code.
  *
  * Route order matters here: `DELETE /invalid` is declared before `DELETE /:id`,
  * because Express matches `:id` against any segment. The redeem side of this
- * table lives at `POST /api/user/topup` in Go (`controller/user.go:1307`) and
+ * table lives at `POST /api/user/topup` and
  * calls `RedemptionService.redeem`.
  */
 
@@ -46,7 +46,7 @@ import {
 import { AuditLogService } from '../service/audit-log';
 import { isPaymentComplianceConfirmed } from '../setting/operation-setting/payment-setting';
 
-/** `strconv.Atoi`, including Go's error text for malformed input. */
+/** `strconv.Atoi`, including the original implementation's error text for malformed input. */
 function goAtoiParam(raw: string): number {
   if (/^[-+]?[0-9]+$/.test(raw)) {
     const value = Number(raw);
@@ -56,7 +56,7 @@ function goAtoiParam(raw: string): number {
   throw new Error(`strconv.Atoi: parsing "${raw}": invalid syntax`);
 }
 
-/** `strconv.Atoi` with Go's `id, _ :=` discard: a malformed id falls back to 0. */
+/** `strconv.Atoi` with the original implementation's `id, _:=` discard: a malformed id falls back to 0. */
 function goAtoiParamOrZero(raw: string): number {
   try {
     return goAtoiParam(raw);
@@ -67,8 +67,7 @@ function goAtoiParamOrZero(raw: string): number {
 
 /**
  * The `model.Redemption` JSON binding of `AddRedemption`/`UpdateRedemption`:
- * every field has a zero default, and `count` is the request-only field of
- * `model/redemption.go:22`.
+ * every field has a zero default, and `count` is a request-only field.
  */
 function parseRedemptionRequestBody(body: unknown): RedemptionRequestBody & { count: number } {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
@@ -93,7 +92,7 @@ function parseRedemptionRequestBody(body: unknown): RedemptionRequestBody & { co
   };
 }
 
-/** `controller/redemption.go:214` — `binding:"required,min=1,max=1000,dive,gt=0"`. */
+/** `binding:"required,min=1,max=1000,dive,gt=0"`. */
 function parseRedemptionBatchIds(body: unknown): number[] {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     throw new TypeError('invalid request body');
@@ -178,7 +177,7 @@ export class RedemptionController {
       res.status(200).json({ success: true, message: '', data: keys });
     } catch (error) {
       if (error instanceof RedemptionInsertError) {
-        // `controller/redemption.go:113` — respond with the keys created so far.
+        // respond with the keys created so far.
         apiErrorStatus(
           res,
           200,
@@ -224,7 +223,7 @@ export class RedemptionController {
     }
   }
 
-  /** `DeleteRedemption` — Go's success body has no `data` key. */
+  /** `DeleteRedemption` — the original implementation's success body has no `data` key. */
   @Delete(':id')
   async remove(@Param('id') rawId: string, @Res() res: Response): Promise<void> {
     try {

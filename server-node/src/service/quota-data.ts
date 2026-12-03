@@ -67,7 +67,7 @@ export class QuotaDataService implements OnModuleInit, OnModuleDestroy {
     this.destroyed = true;
     if (this.reloadTimer !== null) clearInterval(this.reloadTimer);
     if (this.flushTimer !== null) clearInterval(this.flushTimer);
-    // Go main.go saves the in-memory dashboard aggregates on shutdown so a
+    // The original saves the in-memory dashboard aggregates on shutdown so a
     // restart does not lose unsaved data (issue #5679).
     if (this.dataExportEnabled) await this.flush();
   }

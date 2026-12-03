@@ -3,7 +3,7 @@
  *
  * These strings are the compatibility surface for a log store that already has
  * rows in it: the partition key, the ordering and the column list are what make
- * history written by the Go gateway readable by this one, so they are asserted
+ * history written by the original implementation gateway readable by this one, so they are asserted
  * rather than eyeballed.
  */
 

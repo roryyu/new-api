@@ -1,12 +1,10 @@
 /**
- * Port of `controller/model_meta.go`, `controller/model_sync.go` and
- * `controller/missing_models.go`, together with the parts of the model layer
- * they drive (`model/model_meta.go`, `model/model_metadata_sync.go`,
- * `model/missing_models.go` and the metadata-mutation plumbing of
- * `model/vendor_management.go` / `model/model_pricing_config.go`).
+ * The model-meta controllers together with the parts of the model layer they
+ * drive: model metadata, metadata sync, missing models, and the
+ * metadata-mutation plumbing of vendor management and model pricing config.
  *
- * Every JSON body the Go handlers emit is reproduced field by field, including
- * the `omitempty` shapes of the Go structs, because the shipped web console and
+ * Every JSON body the original implementation handlers emit is reproduced field by field, including
+ * the `omitempty` shapes of the original implementation structs, because the shipped web console and
  * the record-version hashes are written against them.
  */
 
@@ -40,14 +38,14 @@ const NAME_RULE_CONTAINS = 3;
 const SYNC_TOPIC_MODELS_VALUE = SYNC_TOPIC_MODELS;
 const METADATA_LOCK_KEY = 'metadata_sync_lock';
 
-/** `model/model_pricing_config.go:modelPricingOptionKeys`. */
+/** `modelPricingOptionKeys`. */
 const MODEL_PRICING_OPTION_KEYS = [
   'AudioCompletionRatio', 'AudioRatio', 'CacheRatio', 'CompletionRatio',
   'CreateCacheRatio', 'ImageRatio', 'ModelPrice', 'ModelRatio',
   'billing_setting.billing_expr', 'billing_setting.billing_mode', 'billing_setting.plugin_billing_expr',
 ];
 
-/** `model/model_metadata_sync.go:MetadataSyncFields`. */
+/** `MetadataSyncFields`. */
 const METADATA_SYNC_FIELDS = ['description', 'icon', 'tags', 'vendor', 'endpoints', 'name_rule', 'status'];
 
 const MODEL_SQUARE_STATES = ['', 'visible', 'unavailable', 'hidden', 'partial'];
@@ -131,7 +129,7 @@ class MetadataSyncConflictError extends Error {
   }
 }
 
-// `model/model_meta.go` serialises metadata mutations through
+// serialises metadata mutations through
 // `metadataMutationMu`; a promise queue is the same exclusion here.
 let metadataQueue: Promise<unknown> = Promise.resolve();
 function withMetadataMutex<T>(action: () => Promise<T>): Promise<T> {
@@ -203,7 +201,7 @@ function parseBool(text: string): boolean {
 }
 
 /**
- * The JSON shape of Go's `model.Model` struct, transient fields included at
+ * The JSON shape of the original implementation's `model.Model` struct, transient fields included at
  * their zero values. The same builder serves the record-version hashes, where
  * the row has just left the database and every transient is zero.
  */
@@ -234,7 +232,7 @@ function modelRecordJson(m: ModelMetaRow): Record<string, unknown> {
 }
 
 /**
- * The JSON shape of Go's `model.Vendor` struct. `model_count` carries no
+ * The JSON shape of the original implementation's `model.Vendor` struct. `model_count` carries no
  * `omitempty`, so the zero is always written; `version` is omitted when empty.
  */
 function vendorValueJson(v: VendorValue): Record<string, unknown> {
@@ -523,7 +521,7 @@ async function getMissingModels(db: Db): Promise<string[]> {
     });
     models = abilities.map((ability) => ability.model);
   } catch {
-    // Go ignores the pluck error and answers an empty list.
+    // The original implementation ignores the pluck error and answers an empty list.
     return [];
   }
   if (models.length === 0) return [];
@@ -786,7 +784,7 @@ async function validateVendorMetadataRow(db: Db, vendor: VendorValue): Promise<v
 }
 
 // ---------------------------------------------------------------------------
-// Upstream metadata catalog (`controller/model_sync.go`)
+// Upstream metadata catalog
 // ---------------------------------------------------------------------------
 
 const etagCache = new Map<string, string>();
@@ -1014,7 +1012,7 @@ async function fetchMetadataCatalog(
   return { source, models, vendors };
 }
 
-/** Go marshals `map[string]T` with sorted keys. */
+/** The original implementation marshals `map[string]T` with sorted keys. */
 function sortedMapJson<T>(
   map: Map<string, T>,
   encode: (value: T) => Record<string, unknown>,
@@ -1188,7 +1186,7 @@ async function deleteModelMetadata(
         for (const entries of values.values()) {
           for (const name of names) delete entries[name];
         }
-        // Go first creates missing keys with its built-in pricing defaults and
+        // The original implementation first creates missing keys with its built-in pricing defaults and
         // then writes every key; the defaults are not ported here, so absent
         // keys are left absent rather than being blanked.
         for (const key of MODEL_PRICING_OPTION_KEYS) {
@@ -1213,7 +1211,7 @@ function buildInPlaceholders(count: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// Handlers (`controller/model_meta.go`)
+// Handlers
 // ---------------------------------------------------------------------------
 
 interface ModelMetaBody {
@@ -1742,7 +1740,7 @@ export class ModelMetaController {
         vendorCounts = {};
         for (const [vendorId, count] of counts) vendorCounts[String(vendorId)] = count;
       } catch {
-        vendorCounts = null; // Go ignores the error and writes the nil map as null.
+        vendorCounts = null; // The original implementation ignores the error and writes the nil map as null.
       }
       apiSuccess(res, {
         items: rows.map(modelRecordJson),
@@ -1757,7 +1755,7 @@ export class ModelMetaController {
   }
 }
 
-// Keep the unused-helper contract of `listModelsMeta` identical to Go: the
+// Keep the unused-helper contract of `listModelsMeta` identical to the original implementation: the
 // channel search is a separate model-layer function.
 async function searchModelsWithChannels(
   db: Db,

@@ -1,14 +1,14 @@
 /**
- * Port of `common/json.go` — the host's single door to the JSON engine.
+ * The host's single door to the JSON engine.
  *
- * Go's `common.Marshal` delegates to the codec the host installed, whose output
+ * The original implementation's `common.Marshal` delegates to the codec the host installed, whose output
  * is `encoding/json`-compatible: the HTML-significant runes come out escaped,
  * and the keys of a `map[string]…` are written in sorted order. That ordering
  * is what makes an option value reproducible, so `marshal` takes it as an
  * option rather than leaving it to insertion order.
  *
  * `common.Unmarshal` and `common.UnmarshalJsonStr` are one function here: V8
- * parses text and bytes the same way, and both Go forms surface a syntax error
+ * parses text and bytes the same way, and both the original implementation forms surface a syntax error
  * to the caller, which is what the ported codecs already do.
  */
 
@@ -24,13 +24,13 @@ const HTML_ESCAPES: Record<string, string> = {
 };
 
 /**
- * `common.Marshal`. `sortKeys` reproduces a Go map's ordering; a struct's field
+ * `common.Marshal`. `sortKeys` reproduces the original map's ordering; a struct's field
  * order is already the order the port declares, so those values pass `false`.
  */
 export function marshal(value: unknown, sortKeys = false): string {
   const text = JSON.stringify(sortKeys ? sortValueKeys(value) : value);
   if (text === undefined) {
-    // Go's `json.Marshal` answers `unsupported value` for a function or
+    // The original implementation's `json.Marshal` answers `unsupported value` for a function or
     // `undefined` instead of writing `null`; a caller storing text must stop.
     throw new TypeError('json: unsupported value');
   }

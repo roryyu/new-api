@@ -61,8 +61,8 @@ export function createCriticalRateLimit(
 
 /**
  * `middleware.GlobalAPIRateLimit`: the GA budget for the /api group
- * (router/api-router.go:23) and the dashboard billing routes
- * (router/dashboard.go:14). Go mounts the limiter inside the group, so an
+ * and the dashboard billing routes
+ *the original implementation mounts the limiter inside the group, so an
  * unmatched /api path falls to NoRoute and consumes the web budget instead;
  * this Express middleware cannot know whether Nest will match, so unmatched
  * /api paths consume GA here — the documented deviation.
@@ -97,11 +97,11 @@ export function createGlobalApiRateLimit(
 }
 
 /**
- * `middleware.EmailVerificationRateLimit`, mounted by Go on
- * `GET /api/verification` (router/api-router.go:46) and
- * `POST /api/oauth/email/bind/start|resend` (router/api-router.go:51-52).
+ * `middleware.EmailVerificationRateLimit`, mounted by the original implementation on
+ * `GET /api/verification` and
+ * `POST /api/oauth/email/bind/start|resend`.
  * This is the one limiter that answers a rejection with a body, because the
- * console shows the remaining wait. Go's memory branch omits the number; here
+ * console shows the remaining wait. The original implementation's memory branch omits the number; here
  * the full 30-second window is reported instead, the same conservative upper
  * bound `writeRateLimited` uses for every other mark.
  */
@@ -130,7 +130,7 @@ export function createEmailVerificationRateLimit(
   };
 }
 
-/** `router/dashboard.go` bills exactly these four paths through the GA budget. */
+/** Bills exactly these four paths through the GA budget. */
 function globalApiRateLimitPath(req: Request): boolean {
   if (req.path === '/api' || req.path.startsWith('/api/')) return true;
   return GLOBAL_API_BILLING_PATHS.has(req.path);

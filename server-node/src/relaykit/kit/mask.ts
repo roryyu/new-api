@@ -1,5 +1,5 @@
 /**
- * `kitutil.MaskSensitiveInfo` from `relaykit/relayconvert/kitutil/mask.go`.
+ * `kitutil.MaskSensitiveInfo` from.
  *
  * The gateway puts upstream error text, `net` dial errors, and provider
  * messages into client-facing replies and into logs. This is the one place that
@@ -7,9 +7,9 @@
  * addresses, and the upstream host itself are removed; every other host stays
  * readable, because an operator triages a failure by the URL that failed.
  *
- * The exact output is a contract: `mask_test.go` pins 22 sentences, including
+ * The exact output is a contract: pins 22 sentences, including
  * the ones that must NOT change (`items[0] and [1:2] stay`, `gpt-4.1`,
- * `support@example.org`), so the Go regexes, the trailing-punctuation trim and
+ * `support@example.org`), so the original implementation regexes, the trailing-punctuation trim and
  * the host-tail rules are reproduced rather than approximated.
  */
 
@@ -22,7 +22,7 @@ const URL_PATTERN = /(?:https?|wss?):\/\/[^\s"<>{}]+/g;
 /** `\b(?:\d{1,3}\.){3}\d{1,3}\b` — a dotted quad anywhere in the text. */
 const IPV4_PATTERN = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 
-/** The bracketed IPv6 form Go network errors use, with an optional zone. */
+/** The bracketed IPv6 form the original implementation network errors use, with an optional zone. */
 const BRACKETED_IPV6_PATTERN = /\[([0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*)(%[^\]\s]*)?\]/g;
 
 /** `'api_key:xxx'` / `"api_key:xxx"` / `api_key:xxx`. */

@@ -5,7 +5,7 @@ describe('relay retry policy', () => {
   it('loads the default budget and status ranges', () => {
     expect(parseRelayRetryPolicy([])).toEqual({
       times: 0,
-      // Mirrors Go: the default option string is re-parsed through the range
+      // Mirrors the original implementation: the default option string is re-parsed through the range
       // parser, which sorts and merges touching ranges (409-499 + 500-503).
       statusRanges: [
         { start: 100, end: 199 },

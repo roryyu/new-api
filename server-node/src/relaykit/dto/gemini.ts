@@ -1,9 +1,9 @@
 /**
- * `relaykit/dto/gemini.go` — the Gemini native protocol DTOs.
+ * The Gemini native protocol DTOs.
  *
  * Two things about this file drive everything else:
  *
- * - Go accepts both camelCase and snake_case for most fields, because the
+ * - the original implementation accepts both camelCase and snake_case for most fields, because the
  *   gateway fronts both the native Gemini JSON and bodies converted from other
  *   protocols. The snake branches below are not aliases that may be dropped: a
  *   client sending `max_output_tokens` must still get that value upstream.
@@ -11,7 +11,7 @@
  *   order and the `\n` join are an accounting invariant rather than formatting.
  *
  * Wire keys come from the field tables the orchestrator owns, so nothing here
- * serialises itself and no table is declared. Where Go keeps raw bytes in a
+ * serialises itself and no table is declared. Where the original implementation keeps raw bytes in a
  * `json.RawMessage`, this port keeps the parsed value (`unknown`), which is why
  * "is present" checks read as `!== undefined` or `!== null`.
  */
@@ -52,7 +52,7 @@ export interface FunctionCallingConfig {
   streamFunctionCallArguments?: boolean;
 }
 
-/** `dto.FunctionCallingConfigMode` — a free-form string in Go. */
+/** `dto.FunctionCallingConfigMode` — a free-form string. */
 export type FunctionCallingConfigMode = string;
 
 /** `dto.RetrievalConfig`. */
@@ -89,7 +89,7 @@ export interface FunctionCall {
   /** Optional in the Gemini protocol; identifies the matching function response. */
   id?: string;
   functionName: string;
-  /** `any` in Go: whatever JSON the model produced for args. */
+  /** `any`: whatever JSON the model produced for args. */
   arguments: any;
   partialArgs?: GeminiPartialArg[];
   willContinue?: boolean;
@@ -108,7 +108,7 @@ export interface GeminiPartialArg {
 /** `dto.GeminiFunctionResponse`. */
 export interface GeminiFunctionResponse {
   name: string;
-  /** `map[string]any` in Go. */
+  /** `map[string]any`. */
   response: Record<string, any>;
   willContinue?: unknown;
   scheduling?: unknown;
@@ -165,17 +165,17 @@ export interface GeminiChatSafetySettings {
 
 /** `dto.GeminiChatTool`. */
 export interface GeminiChatTool {
-  /** `any` in Go. */
+  /** `any`. */
   googleSearch?: any;
-  /** `any` in Go. */
+  /** `any`. */
   googleSearchRetrieval?: any;
   googleMaps?: unknown;
   enterpriseWebSearch?: unknown;
-  /** `any` in Go. */
+  /** `any`. */
   codeExecution?: any;
-  /** `any` in Go: one declaration or an array of them. */
+  /** `any`: one declaration or an array of them. */
   functionDeclarations?: any;
-  /** `any` in Go. */
+  /** `any`. */
   urlContext?: any;
   fileSearch?: unknown;
   computerUse?: unknown;
@@ -191,7 +191,7 @@ export interface GeminiChatGenerationConfig {
   candidateCount?: number;
   stopSequences?: string[];
   responseMimeType?: string;
-  /** `any` in Go. */
+  /** `any`. */
   responseSchema?: any;
   responseJsonSchema?: unknown;
   presencePenalty?: number;
@@ -270,7 +270,7 @@ export interface GeminiChatResponse {
   promptFeedback?: GeminiChatPromptFeedback;
   usageMetadata: GeminiUsageMetadata;
   /**
-   * `HasUsageMetadata` — Go excludes it from the protocol with `json:"-"` and
+   * `HasUsageMetadata` — the original implementation excludes it from the protocol with `json:"-"` and
    * records whether the provider sent `usageMetadata` at all, which is what
    * lets a zero-token answer stay distinguishable from a missing one.
    */
@@ -306,7 +306,7 @@ export interface GeminiImagePrediction {
   mimeType: string;
   bytesBase64Encoded: string;
   raiFilteredReason?: string;
-  /** `any` in Go. */
+  /** `any`. */
   safetyAttributes?: any;
 }
 
@@ -352,7 +352,7 @@ export interface ContentEmbedding {
 // ---------------------------------------------------------------------------
 
 /**
- * Whether a member counts as present. Go's custom unmarshalers test the kind
+ * Whether a member counts as present. The original implementation's custom unmarshalers test the kind
  * they decode into — non-nil for a pointer, non-empty for a string, length for a
  * slice or `json.RawMessage` — so callers pass the check that matches the field.
  */
@@ -360,7 +360,7 @@ function has(value: unknown): boolean {
   return value !== undefined && value !== null;
 }
 
-/** `GeminiChatRequest.UnmarshalJSON` (gemini.go:27-49). */
+/** `GeminiChatRequest.UnmarshalJSON`. */
 export function geminiChatRequestFrom(body: unknown): GeminiChatRequest {
   const source = asRecord(body);
   const request: GeminiChatRequest = {
@@ -373,8 +373,8 @@ export function geminiChatRequestFrom(body: unknown): GeminiChatRequest {
   }
   if (source.tools !== undefined) request.tools = source.tools;
   if (has(source.toolConfig)) request.toolConfig = toolConfigFrom(source.toolConfig);
-  // Prioritize snake_case if present. A JSON null is a nil pointer to Go, so it
-  // does not count and the camelCase sibling is used instead (gemini.go:41-43).
+  // Prioritize snake_case if present. A JSON null is a nil pointer to the original implementation, so it
+  // does not count and the camelCase sibling is used instead.
   const systemInstruction = objectOf(has(source.system_instruction) ? source.system_instruction : source.systemInstruction);
   if (systemInstruction !== null) request.systemInstructions = geminiChatContentFrom(systemInstruction);
   if (typeof source.cachedContent === 'string') request.cachedContent = source.cachedContent;
@@ -383,7 +383,7 @@ export function geminiChatRequestFrom(body: unknown): GeminiChatRequest {
   return request;
 }
 
-/** `ToolConfig` has no snake_case aliases in Go, so this is a plain read. */
+/** `ToolConfig` has no snake_case aliases, so this is a plain read. */
 function toolConfigFrom(body: unknown): ToolConfig {
   const source = asRecord(body);
   const config: ToolConfig = {};
@@ -426,7 +426,7 @@ function latLngFrom(body: unknown): LatLng {
   return result;
 }
 
-/** `GeminiThinkingConfig.UnmarshalJSON` (gemini.go:226-254). */
+/** `GeminiThinkingConfig.UnmarshalJSON`. */
 export function geminiThinkingConfigFrom(body: unknown): GeminiThinkingConfig {
   const source = asRecord(body);
   const config: GeminiThinkingConfig = {};
@@ -434,13 +434,13 @@ export function geminiThinkingConfigFrom(body: unknown): GeminiThinkingConfig {
   else if (typeof source.includeThoughts === 'boolean') config.includeThoughts = source.includeThoughts;
   if (hasNumber(source.thinking_budget)) config.thinkingBudget = source.thinking_budget;
   else if (hasNumber(source.thinkingBudget)) config.thinkingBudget = source.thinkingBudget;
-  // A snake empty string leaves the camel value alone, matching Go's != "" test.
+  // A snake empty string leaves the camel value alone, matching the original implementation's!= "" test.
   if (isNonEmptyString(source.thinking_level)) config.thinkingLevel = source.thinking_level;
   else if (typeof source.thinkingLevel === 'string') config.thinkingLevel = source.thinkingLevel;
   return config;
 }
 
-/** `GeminiInlineData.UnmarshalJSON` (gemini.go:273-294). */
+/** `GeminiInlineData.UnmarshalJSON`. */
 export function geminiInlineDataFrom(body: unknown): GeminiInlineData {
   const source = asRecord(body);
   // Prioritize snake_case if present, fall back to camelCase.
@@ -450,7 +450,7 @@ export function geminiInlineDataFrom(body: unknown): GeminiInlineData {
   return { mimeType, data: typeof source.data === 'string' ? source.data : '' };
 }
 
-/** `GeminiPart.UnmarshalJSON` (gemini.go:355-383). */
+/** `GeminiPart.UnmarshalJSON`. */
 export function geminiPartFrom(body: unknown): GeminiPart {
   const source = asRecord(body);
   const part: GeminiPart = {};
@@ -465,7 +465,7 @@ export function geminiPartFrom(body: unknown): GeminiPart {
   for (const key of ['mediaResolution', 'mediaProcessing', 'videoMetadata'] as const) {
     if (source[key] !== undefined) part[key] = source[key];
   }
-  // media_processing is a snake alias only checked for presence (gemini.go:377).
+  // media_processing is a snake alias only checked for presence.
   if (source.media_processing !== undefined) part.mediaProcessing = source.media_processing;
   if (has(source.fileData)) part.fileData = fileDataFrom(source.fileData);
   if (has(source.executableCode)) part.executableCode = executableCodeFrom(source.executableCode);
@@ -477,7 +477,7 @@ function functionCallFrom(body: unknown): FunctionCall {
   const source = asRecord(body);
   const call: FunctionCall = {
     functionName: typeof source.name === 'string' ? source.name : '',
-    // `any` in Go: absent becomes undefined, an explicit null stays null.
+    // `any`: absent becomes undefined, an explicit null stays null.
     arguments: source.args,
   };
   if (typeof source.id === 'string') call.id = source.id;
@@ -548,7 +548,7 @@ function geminiSafetySettingsFrom(body: unknown): GeminiChatSafetySettings {
   };
 }
 
-/** `GeminiChatGenerationConfig.UnmarshalJSON` (gemini.go:433-520). */
+/** `GeminiChatGenerationConfig.UnmarshalJSON`. */
 export function geminiGenerationConfigFrom(body: unknown): GeminiChatGenerationConfig {
   const source = asRecord(body);
   const config: GeminiChatGenerationConfig = {};
@@ -669,7 +669,7 @@ function geminiPromptTokensDetailsFrom(body: unknown): GeminiPromptTokensDetails
 }
 
 /**
- * `zeroedGeminiUsageMetadata` — Go leaves a nil slice as nil after unmarshalling
+ * `zeroedGeminiUsageMetadata` — the original implementation leaves a nil slice as nil after unmarshalling
  * and ranges over it happily; the arrays are materialised so callers can iterate
  * without a nil check.
  */
@@ -690,7 +690,7 @@ function geminiUsageMetadataFrom(body: unknown): GeminiUsageMetadata {
 }
 
 /**
- * `GeminiChatResponse.UnmarshalJSON` (gemini.go:568-586): record whether
+ * `GeminiChatResponse.UnmarshalJSON`: record whether
  * `usageMetadata` was sent while keeping the field itself always populated.
  */
 export function geminiChatResponseFrom(body: unknown): GeminiChatResponse {
@@ -719,9 +719,9 @@ export function geminiEmbeddingRequestFrom(body: unknown): GeminiEmbeddingReques
 }
 
 /**
- * `GeminiBatchEmbeddingRequest`: Go declares `requests` as `[]*GeminiEmbeddingRequest`,
+ * `GeminiBatchEmbeddingRequest`: the original implementation declares `requests` as `[]*GeminiEmbeddingRequest`,
  * so each item is a pointer and a JSON null stays null until `getTokenCountMeta`
- * dereferences it. That would panic in Go; here it throws instead.
+ * dereferences it. That would panic; here it throws instead.
  */
 export function geminiBatchEmbeddingRequestFrom(body: unknown): GeminiBatchEmbeddingRequest {
   const source = asRecord(body);
@@ -738,8 +738,8 @@ export function geminiBatchEmbeddingRequestFrom(body: unknown): GeminiBatchEmbed
 // ---------------------------------------------------------------------------
 
 /**
- * `GeminiChatRequest.GetTokenCountMeta` (gemini.go:74-162). The combined text
- * decides the billed prompt count, so the collection order below is Go's:
+ * `GeminiChatRequest.GetTokenCountMeta`. The combined text
+ * decides the billed prompt count, so the collection order below is the original implementation's:
  * system instruction, then per content and per part the text, the function call
  * name and arguments, the function response name and sorted values, then the
  * media, and finally the raw tools.
@@ -807,10 +807,10 @@ export function geminiChatRequestGetTokenCountMeta(request: GeminiChatRequest): 
 }
 
 /**
- * `GeminiChatRequest.IsStream` (gemini.go:164-177). Go ignores the receiver and
+ * `GeminiChatRequest.IsStream`. The original implementation ignores the receiver and
  * reads only the request URL, so the first parameter is optional and unused
  * rather than an HTTP type, and the second is the URL string instead of a
- * `*http.Request`. A missing url matches Go's `c == nil` early return.
+ * `*http.Request`. A missing url matches the original implementation's `c == nil` early return.
  */
 export function geminiChatRequestIsStream(_request?: GeminiChatRequest, url?: string): boolean {
   if (url === undefined) return false;
@@ -825,7 +825,7 @@ export function geminiChatRequestIsStream(_request?: GeminiChatRequest, url?: st
 
 /** `GeminiChatRequest.SetModelName`: Gemini has no model field, so nothing happens. */
 export function geminiChatRequestSetModelName(_request: GeminiChatRequest, _modelName: string): void {
-  // Intentionally empty, as in Go.
+  // Intentionally empty, as.
 }
 
 /** `GeminiChatTool` reading from the raw `tools` member, both shapes accepted. */
@@ -858,7 +858,7 @@ function geminiChatToolFrom(body: unknown): GeminiChatTool {
 }
 
 /**
- * `GeminiChatRequest.SetTools`: Go writes `[]` when the list is empty so the
+ * `GeminiChatRequest.SetTools`: the original implementation writes `[]` when the list is empty so the
  * field survives marshalling, and otherwise the serialised tools.
  */
 export function geminiChatRequestSetTools(request: GeminiChatRequest, tools: GeminiChatTool[]): void {
@@ -876,7 +876,7 @@ export function geminiInlineDataToFileSource(data: GeminiInlineData | undefined 
   return newFileSourceFromData(data.data, data.mimeType);
 }
 
-/** `GeminiChatResponse.GetUsageMetadata` (gemini.go:588-596). */
+/** `GeminiChatResponse.GetUsageMetadata`. */
 export function geminiChatResponseGetUsageMetadata(
   response: GeminiChatResponse | null | undefined,
 ): GeminiUsageMetadata | null {
@@ -888,7 +888,7 @@ export function geminiChatResponseGetUsageMetadata(
 }
 
 /**
- * `dto.HasGeminiUsageMetadataTokens` (`billing_usage.go:425-452`): any non-zero
+ * `dto.HasGeminiUsageMetadataTokens`: any non-zero
  * scalar count or any detail line with a non-zero count makes the usage real.
  */
 export function hasGeminiUsageMetadataTokens(metadata: GeminiUsageMetadata | null | undefined): boolean {
@@ -955,7 +955,7 @@ export function geminiBatchEmbeddingRequestSetModelName(request: GeminiBatchEmbe
   for (const item of request.requests ?? []) geminiEmbeddingRequestSetModelName(item, modelName);
 }
 
-/** `GeminiEmbeddingUsageMetadata.GeminiUsageMetadata` (gemini.go:723-732). */
+/** `GeminiEmbeddingUsageMetadata.GeminiUsageMetadata`. */
 export function geminiEmbeddingUsageToGeminiUsageMetadata(
   metadata: GeminiEmbeddingUsageMetadata | null | undefined,
 ): GeminiUsageMetadata | null {
@@ -977,7 +977,7 @@ export function geminiEmbeddingUsageToGeminiUsageMetadata(
 // Reading helpers
 // ---------------------------------------------------------------------------
 
-/** Go decodes a non-object body into the zero struct rather than failing. */
+/** The original implementation decodes a non-object body into the zero struct rather than failing. */
 function asRecord(value: unknown): Record<string, unknown> {
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
   return {};
@@ -990,7 +990,7 @@ function objectOf(value: unknown): Record<string, unknown> | null {
 }
 
 /**
- * `json.Number` handling: Go parses every JSON number into a float64-backed
+ * `json.Number` handling: the original implementation parses every JSON number into a float64-backed
  * value, so an integer field read from a body is just a number here.
  */
 function intField(value: unknown): number {
@@ -1009,7 +1009,7 @@ function isArrayNotEmpty(value: unknown): value is unknown[] {
   return Array.isArray(value) && value.length > 0;
 }
 
-/** Absent or not-an-array becomes the empty slice; Go's nil slice iterates fine. */
+/** Absent or not-an-array becomes the empty slice; the original implementation's nil slice iterates fine. */
 function mapArray<T>(value: unknown, fn: (item: unknown) => T): T[] {
   if (!Array.isArray(value)) return [];
   return value.map((item) => fn(item));

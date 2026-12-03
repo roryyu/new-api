@@ -1,5 +1,5 @@
 /**
- * `setting/operation_setting/operation_setting.go` — the two site switches and
+ * The two site switches and
  * the upstream error phrases that disable a channel.
  *
  * These are package variables the option layer writes directly rather than a
@@ -8,7 +8,7 @@
  * exported `let` would not allow across modules.
  */
 
-/** The package vars of `operation_setting.go:5-16`. */
+/** The package vars of. */
 export const operationSetting = {
   /** `DemoSiteEnabled`. */
   demoSiteEnabled: false,
@@ -33,7 +33,7 @@ export function automaticDisableKeywordsToString(): string {
 
 /**
  * `AutomaticDisableKeywordsFromString` — the console's text back into the list.
- * Go rebuilds the slice from nothing, so a body whose every line is blank
+ * The original implementation rebuilds the slice from nothing, so a body whose every line is blank
  * leaves the gateway with no keyword to match, and each entry is trimmed and
  * lower-cased before it is kept.
  */

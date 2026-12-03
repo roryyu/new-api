@@ -6,8 +6,8 @@
  * TypeScript one:
  *
  * - Spending a flow is atomic. Two concurrent submits of the same step must
- *   produce exactly one winner on every engine, which is why Go claims with a
- *   write before it reads (`model/auth_flow.go:250`).
+ *   produce exactly one winner on every engine, which is why the original
+ *   claims with a write before it reads.
  * - A replay is refused by the unique index rather than by a read that happened
  *   first, so a provider assertion seen twice costs one authentication — and a
  *   ceremony that fails afterwards leaves no claim behind that would block a
@@ -119,7 +119,7 @@ function describeAuthFlow(label: string, getRunner: () => AuthFlowRunner): void 
       expect(row?.token_hash).not.toContain(token);
       expect(row?.session_id).toBe('sess-7');
       expect(row?.consumed_at).toBeNull();
-      // Go writes the empty string for absent metadata, so a row created here and
+      // The gateway writes the empty string for absent metadata, so a row created here and
       // a row created by the gateway stay comparable to each other.
       expect(row?.provider).toBe('');
       expect(row?.intent).toBe('');

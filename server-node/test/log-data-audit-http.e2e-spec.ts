@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 
 /**
  * The usage-log, quota-data and audit read routes against a real gateway and a
- * real SQLite database: `controller/log.go`, `controller/usedata.go` and
- * `controller/access_token.go:345` `GetAuditLogs`.
+ * real SQLite database: the log, quota-data and audit controllers, including
+ * `GetAuditLogs`.
  *
  * These routes are pure reads whose whole contract is which rows a caller may
  * see and how they are bucketed, so they run through the real Nest routing, the
@@ -68,7 +68,7 @@ const SECRET = 'e2e-log-data-audit';
 const PASSWORD = 'Correct horse battery staple';
 const LOGIN_CONTEXT = { ip: '203.0.113.12', userAgent: 'Log-Data-Audit-E2E' };
 const HOUR_SECONDS = 3600;
-/** `model/log.go:89` `LogTypeError` — the only non-consume type the stat query keeps out. */
+/** `LogTypeError` — the only non-consume type the stat query keeps out. */
 const LOG_TYPE_ERROR = 5;
 
 interface Fixture {
@@ -331,7 +331,7 @@ function currentHourBucket(): number {
 }
 
 describe('usage log reads', () => {
-  // `router/api-router.go:332-372` puts AdminAuth/UserAuth on each of these
+  // AdminAuth/UserAuth guard each of these
   // routes, so an anonymous request must never reach a listing handler.
   it('refuses an anonymous caller on every protected log and data route', async () => {
     for (const urlPath of [
@@ -413,7 +413,7 @@ describe('usage log reads', () => {
 
     const adminStat = await request('GET', `/api/log/stat?model_name=${model}&start_timestamp=${createdAt}&end_timestamp=${createdAt}`, { access: `Bearer ${admin.access}` });
     expect(adminStat.status).toBe(200);
-    // `model/log.go:730` always restricts the sum to consume rows, and an
+    // The stat query always restricts the sum to consume rows, and an
     // empty `username` leaves the administrator unrestricted across accounts.
     expect(adminStat.body.data).toEqual({ quota: 1290, rpm: 0, tpm: 0 });
 
@@ -564,7 +564,7 @@ describe('quota data reads', () => {
     // `GetQuotaDataGroupByUser` selects only username and created_at.
     expect(forSelf[0].model_name).toBe('');
 
-    // A missing end bound is read as 0, so Go's inclusive range matches nothing.
+    // A missing end bound is read as 0, so the original inclusive range matches nothing.
     const empty = await request('GET', `/api/data/?start_timestamp=${bucket}`, { access: `Bearer ${admin.access}` });
     expect(empty.body.data).toEqual([]);
 

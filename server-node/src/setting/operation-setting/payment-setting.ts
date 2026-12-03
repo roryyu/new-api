@@ -1,9 +1,9 @@
 /**
- * `setting/operation_setting/payment_setting.go` — the top-up amounts, the
+ * The top-up amounts, the
  * compliance acknowledgement, and the Epay signature configuration.
  *
- * Two ports of Go's map types matter here. `amount_discount` is a
- * `map[int]float64` in Go, and JSON objects carry string keys, so this port
+ * Two ports of the original implementation's map types matter here. `amount_discount` is a
+ * `map[int]float64`, and JSON objects carry string keys, so this port
  * keeps it string-keyed and converts at the lookup; the values stay numbers
  * either way. `compliance_confirmed_at` is an `int64` timestamp that no wallet
  * arithmetic touches, so a JS number is exact for any real date.

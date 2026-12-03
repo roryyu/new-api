@@ -63,7 +63,7 @@ describe('relay model modifiers', () => {
     }
   });
 
-  it('combines thinking and effort modifiers in Go order', () => {
+  it('combines thinking and effort modifiers order', () => {
     expect(convert('deepseek-v4-pro@thinking:1024@thinking:on', {}, 'claude').request).toEqual({
       model: 'deepseek-v4-pro',
       thinking: { type: 'enabled' },

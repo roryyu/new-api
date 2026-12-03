@@ -1,11 +1,11 @@
 /**
- * `relaykit/dto/playground.go` — the body a `/pg/chat/completions` request may
+ * The body a `/pg/chat/completions` request may
  * carry to pick which group the playground chat runs against.
  *
- * Both fields are optional strings (`go:4-6`), and absent means "no override":
+ * Both fields are optional strings, and absent means "no override":
  * the distributor only touches the session's using-group when `group` came as a
  * non-empty string, and refuses the request outright when that group is not one
- * the user may use (`middleware/distributor.go:90-96`). So this predicate IS
+ * the user may use. So this predicate IS
  * that gate, kept next to the DTO it reads.
  */
 
@@ -17,14 +17,14 @@ export interface PlayGroundRequest {
 
 /**
  * Whether the requested group replaces the session's using-group, per
- * `middleware/distributor.go:90`: an absent or empty `group` keeps it.
+ * an absent or empty `group` keeps it.
  */
 export function takesPlaygroundGroup(request: PlayGroundRequest): boolean {
   return (request.group ?? '') !== '';
 }
 
 /**
- * The group the relay will actually use, per `middleware/distributor.go:91-95`:
+ * The group the relay will actually use, per:
  * the requested group when it is allowed for the session, otherwise the session
  * group, because a denied override leaves the context untouched.
  */

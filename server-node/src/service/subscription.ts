@@ -1,19 +1,19 @@
 /**
- * The subscription slice of the Go gateway, ported from:
+ * The subscription slice of the gateway, covering:
  *
- * - `model/subscription.go` — plan / order / user-subscription data access and
+ * - plan / order / user-subscription data access and
  *   the idempotent order-completion transaction
- * - `service/subscription_reset_task.go` — the master-node quota reset loop
- * - `controller/topup.go` (`GetEpayClient`, `epayCallbackPartnerMatches`) and
- *   `service/epay.go` (`GetCallbackAddress`) — epay client resolution
- * - `controller/topup_creem.go` (`genCreemLink`), the Stripe checkout session
- *   call in `controller/subscription_payment_stripe.go`, and the go-epay
+ * - the master-node quota reset loop
+ * - epay client resolution (`GetEpayClient`, `epayCallbackPartnerMatches`,
+ *   `GetCallbackAddress`)
+ * - `genCreemLink`, the Stripe checkout session
+ *   call, and the go-epay
  *   sign/verify algorithms reimplemented with `node:crypto`
  *
  * It deliberately does NOT import `src/service/payment/*`: the payment module
  * is ported in parallel, and the subscription flows must own their signature
  * verification locally. Verification helpers are exported so other modules can
- * reuse the exact algorithms without taking a dependency on the Go tree.
+ * reuse the exact algorithms without taking a dependency on the original implementation tree.
  */
 
 import {
@@ -45,7 +45,7 @@ import {
 } from '../setting/operation-setting/payment-setting';
 import { containsPayMethod } from '../setting/operation-setting/payment-setting-old';
 
-// ---- Status / provider constants (`common/constants.go`, `model/topup.go`) ----
+// --- Status / provider constants  ----
 
 const TOPUP_STATUS_PENDING = 'pending';
 const TOPUP_STATUS_SUCCESS = 'success';
@@ -64,17 +64,17 @@ const PAYMENT_PROVIDER_STRIPE = 'stripe';
 const PAYMENT_PROVIDER_CREEM = 'creem';
 const PAYMENT_PROVIDER_WAFFO_PANCAKE = 'waffo_pancake';
 
-// `common.MaxWalletQuota` (`common/quota_math.go:16`).
+// `common.MaxWalletQuota`.
 const MAX_WALLET_QUOTA = 2 ** 53 - 1;
 
-// `model/subscription.go` duration units.
+// duration units.
 export const SUBSCRIPTION_DURATION_YEAR = 'year';
 export const SUBSCRIPTION_DURATION_MONTH = 'month';
 export const SUBSCRIPTION_DURATION_DAY = 'day';
 export const SUBSCRIPTION_DURATION_HOUR = 'hour';
 export const SUBSCRIPTION_DURATION_CUSTOM = 'custom';
 
-// `model/subscription.go` reset periods.
+// reset periods.
 export const SUBSCRIPTION_RESET_NEVER = 'never';
 export const SUBSCRIPTION_RESET_DAILY = 'daily';
 export const SUBSCRIPTION_RESET_WEEKLY = 'weekly';
@@ -86,7 +86,6 @@ export const LOG_TYPE_MANAGE = 3;
 
 const SUBSCRIPTION_PLAN_CACHE_TTL_MS = 300 * 1000;
 
-// `service/subscription_reset_task.go`.
 const SUBSCRIPTION_RESET_TICK_MS = 60 * 1000;
 const SUBSCRIPTION_RESET_BATCH_SIZE = 300;
 const SUBSCRIPTION_CLEANUP_INTERVAL_MS = 30 * 60 * 1000;
@@ -101,7 +100,7 @@ const STRIPE_WEBHOOK_TOLERANCE_SECONDS = 300;
 
 /**
  * An error raised by subscription flows. Plain `Error`s render as free text in
- * payment error bodies; instances carrying `fields` correspond to Go's
+ * payment error bodies; instances carrying `fields` correspond to the original implementation's
  * `*common.Message` values whose `Fields()` merge into the response.
  */
 export class SubscriptionError extends Error {
@@ -137,7 +136,7 @@ function bigNow(): bigint {
   return BigInt(nowSeconds());
 }
 
-/** Render a Go-style template `{{param}}` message the way `messageText` does. */
+/** Render a template `{{param}}` message the way `messageText` does. */
 function renderMessage(message: Message): string {
   if (!message.params || Object.keys(message.params).length === 0) return message.key;
   let text = message.key;
@@ -148,8 +147,8 @@ function renderMessage(message: Message): string {
 }
 
 /**
- * Convert Prisma row values into JSON-safe values matching Go's `encoding/json`
- * output: 64-bit integers become numbers (Go `int64` fields marshal as numbers),
+ * Convert Prisma row values into JSON-safe values matching the original implementation's `encoding/json`
+ * output: 64-bit integers become numbers (`int64` fields marshal as numbers),
  * decimals become numbers, and `DateTime` columns (unused here) become seconds.
  */
 export function jsonValue(value: unknown): unknown {
@@ -183,7 +182,7 @@ export function normalizeResetPeriod(period: string): string {
   }
 }
 
-/** `model.calcPlanEndTime` — Go `AddDate` month/year overflow matches JS `setMonth`/`setFullYear`. */
+/** `model.calcPlanEndTime` — `AddDate` month/year overflow matches JS `setMonth`/`setFullYear`. */
 export function calcPlanEndTime(startSeconds: number, plan: SubscriptionPlan): number {
   const start = new Date(startSeconds * 1000);
   const durationValue = plan.duration_value;
@@ -398,7 +397,7 @@ export function epayPurchase(
     params['timestamp'] = String(nowSeconds());
     const content = epayRsaSignContent(params);
     // `crypto.sign` with an RSA key and no padding option produces
-    // RSASSA-PKCS1-v1_5, i.e. Go's `rsa.SignPKCS1v15(..., crypto.SHA256)`
+    // RSASSA-PKCS1-v1_5, i.e. The original implementation's `rsa.SignPKCS1v15(crypto.SHA256)`
     // (SHA256withRSA) over the same content go-epay signs.
     params['sign'] = nodeSign('RSA-SHA256', Buffer.from(content, 'utf8'), parseRsaPrivateKey(config.merchantPrivateKey)).toString('base64');
     params['sign_type'] = 'RSA';
@@ -468,7 +467,7 @@ export class SubscriptionService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SubscriptionService.name);
   private readonly env: ServerEnv;
 
-  /** In-process plan cache mirroring Go's `cachex.HybridCache` memory tier. */
+  /** In-process plan cache mirroring the original implementation's `cachex.HybridCache` memory tier. */
   private readonly planCache = new Map<number, { plan: SubscriptionPlan; expiry: number }>();
   private readonly optionCache = new Map<string, { value: string; expiry: number }>();
   private optionSnapshotCache: { value: SubscriptionOptionSnapshot; expiry: number } | null = null;
@@ -476,7 +475,7 @@ export class SubscriptionService implements OnModuleInit, OnModuleDestroy {
   /** `controller.LockOrder` — per-tradeNo ref-counted mutex. */
   private readonly orderLocks = new Map<string, Promise<void>>();
 
-  // Reset task state (`service/subscription_reset_task.go`).
+  // Reset task state.
   private resetTimer: NodeJS.Timeout | null = null;
   private resetRunning = false;
   private cleanupLast = 0;
@@ -507,13 +506,13 @@ export class SubscriptionService implements OnModuleInit, OnModuleDestroy {
 
   // ---- Low-level helpers ----
 
-  /** Quote an identifier the way each dialect expects (`model/main.go` `refCol` logic). */
+  /** Quote an identifier the way each dialect expects ( `refCol` logic). */
   private quoteIdent(name: string): string {
     return this.database.mainSource.engine === 'postgres' ? `"${name}"` : `\`${name}\``;
   }
 
   /**
-   * A raw SELECT that acquires Go's `lockForUpdate` row lock. `?` placeholders
+   * A raw SELECT that acquires the original implementation's `lockForUpdate` row lock. `?` placeholders
    * are rewritten to `$n` on PostgreSQL, which is the only dialect that uses
    * them; `lockClause()` drops `FOR UPDATE` on SQLite.
    */
@@ -858,7 +857,7 @@ export class SubscriptionService implements OnModuleInit, OnModuleDestroy {
     if (maxPurchasePerUser < 0) throw subscriptionMessage('Purchase limit cannot be negative');
     const upgradeGroup = this.requireString(fields, 'upgrade_group', '').trim();
     const downgradeGroup = this.requireString(fields, 'downgrade_group', '').trim();
-    // The Go handler validates upgrade/downgrade groups against
+    // The original implementation handler validates upgrade/downgrade groups against
     // `ratio_setting.GetGroupRatioCopy()`; that setting is not ported yet, so
     // the existence check is skipped here.
     const totalAmount = Math.trunc(this.requireNumber(fields, 'total_amount', 0));
@@ -1488,7 +1487,7 @@ export class SubscriptionService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  // ---- Relay-side quota helpers (`model/subscription.go`) ----
+  // --- Relay-side quota helpers ----
 
   /** `model.maybeResetUserSubscriptionWithPlanTx`. */
   private async maybeResetUserSubscriptionWithPlanTx(
@@ -1668,7 +1667,7 @@ export class SubscriptionService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  // ---- Background reset task (`service/subscription_reset_task.go`) ----
+  // --- Background reset task ----
 
   /** `model.ExpireDueSubscriptions` — per-user transaction with group downgrade. */
   async expireDueSubscriptions(limit: number): Promise<number> {
@@ -1958,10 +1957,10 @@ export class SubscriptionService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * `service.CreateWaffoPancakeCheckoutSession` boundary. The Go call goes
+   * `service.CreateWaffoPancakeCheckoutSession` boundary. The original implementation call goes
    * through `github.com/waffo-com/waffo-pancake-sdk-go`, whose protocol is not
    * reproducible here; the caller treats this as a session failure, marks the
-   * order failed, and reports `Failed to start payment`, exactly as Go does on
+   * order failed, and reports `Failed to start payment`, exactly as the original implementation does on
    * a session error.
    */
   async createWaffoPancakeCheckoutSession(): Promise<{
@@ -2005,7 +2004,7 @@ export class SubscriptionService implements OnModuleInit, OnModuleDestroy {
 
   // ---- Epay callback parameter collection (`SubscriptionEpayNotify`) ----
 
-  /** POST → urlencoded body only; GET → URL query only (Go reads `PostForm` vs `URL.Query`). */
+  /** POST → urlencoded body only; GET → URL query only (reads `PostForm` vs `URL.Query`). */
   collectEpayParams(req: Request): Record<string, string> {
     const params: Record<string, string> = {};
     if (req.method === 'POST') {
@@ -2045,7 +2044,7 @@ function randomTradeSuffix(length: number): string {
   return out;
 }
 
-/** `common.NormalizeBillingPreference` (`common/str.go`). */
+/** `common.NormalizeBillingPreference`. */
 export function normalizeBillingPreference(preference: string): string {
   switch ((preference ?? '').trim()) {
     case 'subscription_first':

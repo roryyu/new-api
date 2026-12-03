@@ -1,5 +1,5 @@
 /**
- * `setting/operation_setting/checkin_setting.go` — the daily check-in bonus.
+ * The daily check-in bonus.
  *
  * The quota range is a plain quota amount, so it is read through these getters
  * rather than recomputed anywhere else.

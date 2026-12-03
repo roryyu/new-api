@@ -1,5 +1,5 @@
 /**
- * `logger/logger.go` — the gateway's own `[LEVEL]` log lines and their rotation.
+ * The gateway's own `[LEVEL]` log lines and their rotation.
  *
  * These lines are what an operator sees in a container log and pastes into an
  * issue, so the exact shape `[%s] %s | %s | %s \n` is kept: `INFO` goes to the
@@ -7,18 +7,18 @@
  * is the request id or `SYSTEM`, and the message has already passed through
  * `logText`, which is what `DEFAULT_LANGUAGE` translates.
  *
- * Rotation mirrors Go: after a million lines the current file is closed and a new
+ * Rotation mirrors the original implementation: after a million lines the current file is closed and a new
  * one named `oneapi-<timestamp>.log` is opened, and both console writers are
  * re-teed onto it rather than stacked, so a long-lived process does not grow one
  * file without bound.
  *
- * Two documented divergences from Go:
+ * Two documented divergences from the original implementation:
  *
- * - Go guards the writers with `common.LogWriterMu` and rotates from a goroutine.
+ * - the original implementation guards the writers with `common.LogWriterMu` and rotates from a background task.
  *   A Node process runs this module on one thread and every file call here is
  *   synchronous, so the locks have no interleaving to protect; the same flags are
  *   kept because the rotation is queued off the request path.
- * - Go's `log.Println`/`log.Fatal` (the standard library logger) prefix
+ * - the original implementation's `log.Println`/`log.Fatal` (the standard library logger) prefix
  *   `2006-01-02 15:04:05` and write to stderr. `stdLog` below is that shape.
  */
 
@@ -34,7 +34,7 @@ import { sprintf } from '../relaykit/kit/go-format';
 import { getQuotaDisplayType, QuotaDisplayType, getGeneralSetting } from '../setting/operation-setting/general-setting';
 import { paymentSettingOld } from '../setting/operation-setting/payment-setting-old';
 
-/** The level strings Go writes inside the square brackets. */
+/** The level strings the original implementation writes inside the square brackets. */
 const LEVEL_INFO = 'INFO';
 const LEVEL_WARN = 'WARN';
 const LEVEL_ERROR = 'ERR';
@@ -50,7 +50,7 @@ let currentLogPath = '';
 let currentLogFile: number | null = null;
 
 /**
- * What Go passes as a `context.Context`. The port keeps per-request values in
+ * What the original implementation passes as a `context.Context`. The port keeps per-request values in
  * `res.locals` (`src/http/global.middleware.ts`), so either that map or an object
  * carrying it is enough to find the request id.
  */
@@ -64,7 +64,7 @@ export function getCurrentLogPath(): string {
 /**
  * Sets the line counter `logHelper` owns.
  *
- * In Go an in-package test can write `logCount` directly; `maxLogCount` is a
+ * In the original implementation an in-package test can write `logCount` directly; `maxLogCount` is a
  * million lines, which no test suite should produce to reach the rotation, so the
  * counter needs one visible door here. Nothing outside a test should call it.
  */
@@ -74,7 +74,7 @@ export function setLogCountForTest(value: number): void {
 
 /** `logger.SetupLogger` — open a new log file and tee the writers onto it. */
 export function setupLogger(): void {
-  // Go runs `defer func() { setupLogWorking = false }()` for every call, even the
+  // The original implementation runs `defer func { setupLogWorking = false }` for every call, even the
   // one that returns because `LogDir` is empty, and separately unlocks `setupLogLock`.
   try {
     if (setupLogRunning) {
@@ -83,7 +83,7 @@ export function setupLogger(): void {
     }
     setupLogRunning = true;
     try {
-      // Go leaves the console writers untouched when --log-dir is empty.
+      // The original implementation leaves the console writers untouched when --log-dir is empty.
       if (logDir.value === '') return;
 
       const path = join(logDir.value, `oneapi-${formatLogFileStamp()}.log`);
@@ -92,7 +92,7 @@ export function setupLogger(): void {
         file = openSync(path, 'a', 0o644);
       } catch {
         stdLogFatal(logText('failed to open log file'));
-        // Only reached when a test has mocked `process.exit`; Go's `os.Exit`
+        // Only reached when a test has mocked `process.exit`; the original implementation's `os.Exit`
         // inside `log.Fatal` never returns.
         return;
       }
@@ -140,7 +140,7 @@ function logHelper(ctx: LogContext, level: string, msg: string): void {
   if (level === LEVEL_INFO) logWriter.write(line);
   else errorLogWriter.write(line);
 
-  logCount += 1; // Go counts without a lock because the total need not be exact.
+  logCount += 1; // The original implementation counts without a lock because the total need not be exact.
   if (logCount > MAX_LOG_COUNT && !setupLogWorking) {
     logCount = 0;
     setupLogWorking = true;
@@ -172,7 +172,7 @@ export function logQuota(quota: number): string {
 
 /**
  * `logger.FormatQuota` — the same value for a machine-facing string, with the
- * full-width dollar sign Go uses for USD and no translation of the text.
+ * full-width dollar sign the original implementation uses for USD and no translation of the text.
  */
 export function formatQuota(quota: number): string {
   const usd = quota / quotaPerUnit.value;
@@ -220,7 +220,7 @@ function teeTo(stream: NodeJS.WritableStream, file: number): GoWriter {
       try {
         writeSync(file, text);
       } catch {
-        // Go ignores the write error here too: a full disk cannot stop serving.
+        // The original implementation ignores the write error here too: a full disk cannot stop serving.
       }
     },
   };
@@ -230,11 +230,11 @@ function closeOldFile(file: number): void {
   try {
     closeSync(file);
   } catch {
-    // Go ignores this error as well (`_ = oldFile.Close()`).
+    // The original implementation ignores this error as well (`_ = oldFile.Close`).
   }
 }
 
-/** The standard library logger's `LstdFlags` line, which Go uses for two messages here. */
+/** The standard library logger's `LstdFlags` line, which the original implementation uses for two messages here. */
 function stdLogLine(text: string): string {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, '0');

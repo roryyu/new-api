@@ -6,7 +6,7 @@
  *
  * - A login writes a session row whose credential columns hold digests only, and
  *   the secret itself leaves the gateway once — in the `HttpOnly` refresh
- *   cookie. Serializing a bundle must not carry it, because Go tags that field
+ * cookie. Serializing a bundle must not carry it, because the original tags that field
  *   `json:"-"`.
  * - Rotation gives one caller one successor secret. Concurrent duplicates and
  *   in-window replay receive that same successor; replay after the former grace
@@ -73,7 +73,7 @@ function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-/** The columns `model/user.go` makes `NOT NULL` without a default. */
+/** The columns the original schema makes `NOT NULL` without a default. */
 const EMPTY_USER = {
   username: 'placeholder',
   password: 'x',
@@ -157,7 +157,7 @@ function describeAuthSession(label: string, getStore: () => Store): void {
       expect(JSON.stringify(row)).not.toContain(secret);
 
       // The bundle's own serialization is what a controller writes as a body, and
-      // Go tags the refresh token `json:"-"`.
+      // The original tags the refresh token `json:"-"`.
       expect(JSON.stringify(bundle)).not.toContain(secret);
 
       // The access JWT names the row it came from, at the account's version.
@@ -434,13 +434,13 @@ function describeAuthSession(label: string, getStore: () => Store): void {
         );
       }
       // A session id with no row is the account that was deleted, not a dead
-      // session: Go reports the missing record instead of a failed login.
+      // session: the original reports the missing record instead of a failed login.
       await expect(
         store.service.validateLoginSession({ ...identity, sessionId: randomUUID() }),
       ).rejects.toBeInstanceOf(UserSessionNotFoundError);
       // A session id bound to a personal access token is validated as an access
-      // token, exactly as `service/auth_session.go:155` does: with no such token
-      // row, Go reports the inactive session rather than a failed login.
+      // token, exactly as the original does: with no such token row, it reports
+      // the inactive session rather than a failed login.
       await expect(
         store.service.validateStepUpIdentity({ ...identity, sessionId: 'pat:12' }),
       ).rejects.toBeInstanceOf(UserSessionInactiveError);
@@ -510,7 +510,7 @@ function describeAuthSession(label: string, getStore: () => Store): void {
       expect(advancedAgain.version).toBe(thirdIdentity.sessionVersion + 1);
       // The same identity cannot advance it twice. The account check passes — its
       // version is still ahead of the one the stale token names — so the refusal
-      // comes from the session row, which no longer holds that version. Go
+      // comes from the session row, which no longer holds that version. The original
       // reports the same `ErrUserSessionInactive` here, and this port does too.
       await expect(
         store.service.advanceCurrentSessionToUserVersion(thirdIdentity, 'again'),

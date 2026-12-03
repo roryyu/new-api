@@ -1,5 +1,5 @@
 /**
- * Port of i18n/keys.go: the message keys of locales/*.json, for text the backend
+ * The message keys of locales/*.json, for text the backend
  * translates itself — errors returned to AI clients, emails and notifications.
  * Web console messages are not listed here; the web console translates them
  * (see common/message).

@@ -1,20 +1,20 @@
 /**
- * The Nest application of the gateway: `AppModule` plus the `main.go` engine
+ * The Nest application of the gateway: `AppModule` plus the original gateway engine
  * setup that applies to every request.
  *
  * Split from `main.ts` so a test can create the same application and drive it
  * through `supertest` without opening a socket or installing signal handlers.
- * What happens here is what `main.go` does between
+ * What happens here is what the original gateway does between
  * `gin.New()`/`server.Use(...)` and `server.Listen()`:
  *
  * - `middleware.ConfigureTrustedProxies` — the trust list that decides which
  *   client addresses the gateway believes.
  * - `globalMiddleware` — request id, version, i18n, compression and the access
- *   logger, in the order `main.go` registers them.
+ * logger, in the order the original gateway registers them.
  * - The route groups under `/api`, `/v1`, `/pg`, `/dash-api`, `/webhook` and `/`,
  *   which `AppModule` contributes through `NoRouteModule`.
  *
- * The Node port has no dependency on the Go binary: every route group the Go
+ * The Node port has no dependency on the original implementation binary: every route group the original implementation
  * gateway registers has a controller here, and a path it does not register is
  * answered by the same `NoRoute` chain — a JSON 404 under `/v1`, `/api` and
  * `/assets`, or the SPA document everywhere else.
@@ -40,7 +40,7 @@ import { CriticalRateLimitService } from './service/critical-rate-limit';
 import { TaskNativeRouteService } from './service/task-native-route';
 
 /**
- * The `main.go` engine setup. Gin registers its middleware before any route, so
+ * The the original gateway engine setup. Gin registers its middleware before any route, so
  * this runs before `listen`, which places it ahead of Nest's router.
  */
 export function configureEngine(app: INestApplication, env: ServerEnv): Application {
@@ -74,12 +74,12 @@ export function configureEngine(app: INestApplication, env: ServerEnv): Applicat
     next();
   });
   app.use(globalMiddleware);
-  // `router/relay-router.go:18` / `api-router.go:22` / `plugin-router.go:351` —
+  // / / —
   // body storages and file caches registered on a request are released when the
   // response closes. Static routes register nothing, so the hook is a no-op there.
   app.use(bodyStorageCleanup);
   app.use(createAccessTokenAuditMiddleware(app.get(AccessTokenService), app.get(AuditLogService)));
-  // Go mounts GlobalAPIRateLimit after AccessTokenAudit so the audit captures
+  // The original implementation mounts GlobalAPIRateLimit after AccessTokenAudit so the audit captures
   // 429s; the same order applies here.
   app.use(createGlobalApiRateLimit(app.get(CriticalRateLimitService)));
   app.use(raw({
@@ -105,7 +105,7 @@ export function configureEngine(app: INestApplication, env: ServerEnv): Applicat
 }
 
 /**
- * The application `main.go` builds, with its middleware and routes attached but
+ * The application the original gateway builds, with its middleware and routes attached but
  * not listening. `app.init()` is called so the router is mounted, which lets the
  * caller either attach a socket or hand the Express instance to a test client.
  */

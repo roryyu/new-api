@@ -1,8 +1,7 @@
 /**
- * Realtime token counting — the Node port of `service.CountTokenRealtime`
- * (`service/token_counter.go:150-197`) and the audio duration conversions of
- * `service.CountAudioTokenInput` / `CountAudioTokenOutput`
- * (`service/token_counter.go:248-272`) plus `parseAudio`.
+ * Realtime token counting — `CountTokenRealtime` and the audio duration
+ * conversions of `CountAudioTokenInput` / `CountAudioTokenOutput`, plus
+ * `parseAudio`.
  *
  * A Realtime session has no request body, so every event the gateway forwards is
  * also the meter: text deltas and buffers are counted with the tokenizer, audio
@@ -16,11 +15,11 @@ import type { RealtimeEvent } from '../relaykit/dto/realtime';
 
 /** The parts of `relaycommon.RelayInfo` the counter reads. */
 export interface RealtimeTokenState {
-  /** `RelayInfo.InputAudioFormat`, `pcm16` by default (`relay_info.go:488`). */
+  /** `RelayInfo.InputAudioFormat`, `pcm16` by default. */
   inputAudioFormat: string;
-  /** `RelayInfo.OutputAudioFormat`, `pcm16` by default (`relay_info.go:489`). */
+  /** `RelayInfo.OutputAudioFormat`, `pcm16` by default. */
   outputAudioFormat: string;
-  /** `RelayInfo.IsFirstRequest` (`relay_info.go:490`). */
+  /** `RelayInfo.IsFirstRequest`. */
   isFirstRequest: boolean;
   /** `RelayInfo.RealtimeTools`, taken from `session.update`. */
   realtimeTools: unknown[];
@@ -107,7 +106,7 @@ export function countAudioTokenOutput(
 /**
  * `service.parseAudio` (`audioDuration` below), measured from the base64 payload
  * length instead of decoding it: only the byte count is used. Returns null when
- * the payload is not base64, the case where Go returns an error.
+ * the payload is not base64, the case where the original implementation returns an error.
  */
 export function parseAudioDuration(audioBase64: string, audioFormat: string): number | null {
   const bytes = base64ByteLength(audioBase64);

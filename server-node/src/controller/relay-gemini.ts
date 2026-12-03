@@ -87,11 +87,11 @@ export class RelayGeminiController {
       next();
       return;
     }
-    // `router/relay-router.go:203-208`: Veo's `:predictLongRunning` is offered to
+    // Veo's `:predictLongRunning` is offered to
     // a plugin route that declares it, and without one it "stays with the relay" —
     // the plugin dispatcher calls `c.Next()`, so authentication and channel
     // selection still run. Delegating to the Gemini handler below keeps that order
-    // instead of answering a 501 that Go only uses for explicit stub routes.
+    // instead of answering a 501 that the original implementation only uses for explicit stub routes.
     if (await this.nativeRoutes.dispatch(req, res, () => undefined)) return;
     next();
   }

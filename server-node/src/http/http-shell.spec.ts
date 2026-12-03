@@ -51,7 +51,7 @@ describe('accessLine', () => {
     expect(line.split(' | ')[1]).toBe('web');
   });
 
-  it('prints a whole second the way Go does', () => {
+  it('prints a whole second the way the original implementation does', () => {
     const line = accessLine({
       now: FIXED,
       tag: 'web',
@@ -79,7 +79,7 @@ describe('loggedPath', () => {
   });
 
   it('logs the decoded path when the request carried no query', () => {
-    // Go logs `url.URL.Path`, which decodes every escape, `%2f` included.
+    // The original implementation logs `url.URL.Path`, which decodes every escape, `%2f` included.
     expect(loggedPath('/..%2f..%2fetc%2fpasswd')).toBe('/../../etc/passwd');
   });
 
@@ -108,7 +108,7 @@ describe('clientIpForLog', () => {
     ['010.1.1.1', ''],
     ['fe80::1%eth0', ''],
     [' 192.0.2.1', ''],
-  ])('renders %s as Go net.IP.String does', (input, expected) => {
+  ])('renders %s like a canonical IP string', (input, expected) => {
     expect(clientIpForLog(input)).toBe(expected);
   });
 
@@ -164,7 +164,7 @@ describe('resolveTrustedProxies', () => {
   });
 
   it('refuses the value combinations Gin refuses', () => {
-    // The texts are Go's: `common.ConfigureTrustedProxies` wraps the
+    // The texts are the original implementation's: `common.ConfigureTrustedProxies` wraps the
     // `net.ParseError` that `gin` `prepareTrustedCIDRs` returns per entry.
     expect(() => resolveTrustedProxies('none,1.2.3.4')).toThrow('TRUSTED_PROXIES=none must be used alone');
     expect(() => resolveTrustedProxies('bogus')).toThrow('invalid TRUSTED_PROXIES: IP address "bogus"');
@@ -225,7 +225,7 @@ describe('NoRoute fallback over HTTP', () => {
   });
 
   it('answers an unmatched API path with the relay 404, not a stub', async () => {
-    // `/api` is one of the prefixes Go answers with JSON rather than the SPA, and
+    // `/api` is one of the prefixes the original implementation answers with JSON rather than the SPA, and
     // an unmatched path under it is a bad URL, not a missing feature.
     const response = await get('/api/user/login');
     expect(response.status).toBe(404);

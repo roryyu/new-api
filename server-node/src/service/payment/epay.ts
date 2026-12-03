@@ -1,12 +1,12 @@
 /**
- * Port of `controller/topup.go` (the shared payment helpers plus the Epay
- * gateway) and `controller/payment_webhook_availability.go`'s Epay half.
+ * The shared payment helpers plus the Epay gateway, and the Epay half of the
+ * webhook availability checks.
  *
  * Everything the other payment providers reuse lives here, because that is
- * where Go keeps it: `getPayMoney`, `getMinTopUp`, `validateCreditedQuota`,
+ * where the original implementation keeps it: `getPayMoney`, `getMinTopUp`, `validateCreditedQuota`,
  * `paymentError`, the per-trade_no process lock and the top-up audit log.
  *
- * The provider option values (PayAddress, StripeApiSecret, …) are Go package
+ * The provider option values (PayAddress, StripeApiSecret, …) are the original implementation package
  * vars the option layer writes. The Node control plane stores option rows
  * verbatim, so the payment code reads the rows it needs at call time and falls
  * back to the defaults of `payment-setting-old.ts` when a row is absent.
@@ -29,11 +29,11 @@ import { paymentSettingOld } from '../../setting/operation-setting/payment-setti
 import type { Response } from 'express';
 
 /**
- * `model/topup.go` payment method / provider constants and `common.TopUpStatus*`
- * values. They are declared in `src/model/topup.ts`, the port of the Go model,
+ * Payment method / provider constants and `common.TopUpStatus*`
+ * Values. They are declared in `src/model/topup.ts`, the original model,
  * and re-exported here because this file is the hub the other providers import
- * the payment vocabulary from, exactly as `controller/topup.go` is where Go
- * declares them for every provider.
+ * the payment vocabulary from it, exactly as the original declares them for every
+ * provider.
  */
 import {
   PAYMENT_METHOD_CREEM,
@@ -113,7 +113,7 @@ export {
   type TopUpStore,
 };
 
-/** `model/log.go:85` `LogTypeTopup`. */
+/** `LogTypeTopup`. */
 export const LOG_TYPE_TOPUP = 1;
 
 /**
@@ -122,7 +122,7 @@ export const LOG_TYPE_TOPUP = 1;
  */
 export type TopUpLogWriter = Pick<PrismaClient, 'log'>;
 
-/** `model/topup.go`'s quota errors: they carry message keys for the console. */
+/** Quota errors: they carry message keys for the console. */
 export function invalidTopUpQuotaMessage(): Message {
   return newMessage('Invalid top-up quota');
 }
@@ -133,7 +133,7 @@ export function walletQuotaLimitExceededMessage(): Message {
   return newMessage('Wallet quota limit exceeded');
 }
 
-/** The option values the payment paths read, keyed exactly as Go names them. */
+/** The option values the payment paths read, keyed exactly as the original implementation names them. */
 export interface PaymentOptions {
   /** `system_setting.ServerAddress`. */
   serverAddress: string;
@@ -188,7 +188,7 @@ function optionInt(values: Map<string, string>, key: string, fallback: number): 
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-/** Read the payment option rows; absent rows fall back to Go's defaults. */
+/** Read the payment option rows; absent rows fall back to the original implementation's defaults. */
 export async function loadPaymentOptions(executor: Prisma.TransactionClient | PrismaClient): Promise<PaymentOptions> {
   const rows = await executor.option.findMany({
     where: { key: { in: [...PAYMENT_OPTION_KEYS] } },
@@ -223,7 +223,7 @@ export function paymentReturnPath(options: PaymentOptions, suffix: string): stri
 
 /**
  * `common.GetTopupGroupRatio`, read from the `TopupGroupRatio` option row (a
- * JSON map). An unknown group logs and returns 1, exactly as Go does.
+ * JSON map). An unknown group logs and returns 1, exactly as the original implementation does.
  */
 export async function getTopupGroupRatio(executor: Prisma.TransactionClient, group: string): Promise<number> {
   const row = await executor.option.findUnique({ where: { key: 'TopupGroupRatio' }, select: { value: true } });
@@ -255,7 +255,7 @@ export function paymentError(res: Response, error: Message): void {
   res.status(200).json(body);
 }
 
-/** A payment Message that travels as a thrown error (`*common.Message` in Go). */
+/** A payment Message that travels as a thrown error (`*common.Message`). */
 export class PaymentMessageError extends Error implements Message {
   readonly key: string;
   readonly params?: Record<string, unknown>;
@@ -285,7 +285,7 @@ export function paymentErrorFromThrown(res: Response, error: unknown): void {
 }
 
 /**
- * The per-trade_no process lock (`controller/topup.go`'s `LockOrder`). In
+ * The per-trade_no process lock (`LockOrder`). In
  * Node the database transition remains the correctness guarantee; the lock only
  * serializes concurrent callbacks of one order inside this process.
  */
@@ -309,7 +309,7 @@ export async function withOrderLock<T>(tradeNo: string, fn: () => Promise<T>): P
 }
 
 // ---------------------------------------------------------------------------
-// Money and quota math (`controller/topup.go`).
+// Money and quota math.
 // ---------------------------------------------------------------------------
 
 /**
@@ -351,7 +351,7 @@ export function getMinTopup(options: PaymentOptions, quotaDisplayType: string, q
 /** `getTopUpQuota`: the wallet quota the amount converts to. */
 export function getTopUpQuota(amount: number, quotaDisplayType: string, quotaDisplayTypeTokens: string): number {
   if (quotaDisplayType === quotaDisplayTypeTokens) {
-    // Go truncates the converted units before scaling back up.
+    // The original implementation truncates the converted units before scaling back up.
     const units = Math.trunc(amount / quotaPerUnit.value);
     return walletQuotaFromDecimalStrict(units * quotaPerUnit.value);
   }
@@ -368,7 +368,7 @@ export function getMaxTopUpAmount(quotaDisplayType: string, quotaDisplayTypeToke
   return maxStoredAmount;
 }
 
-/** `validateCreditedQuota`: the second slot is Go's `*common.Message`, nil on success. */
+/** `validateCreditedQuota`: the second slot is the original implementation's `*common.Message`, nil on success. */
 export function validateCreditedQuota(quota: number): [number, Message | null] {
   let value: number;
   try {
@@ -409,7 +409,7 @@ export function validateTopUpQuota(
  * and `other.content_parts` the structured messages, so the console viewer can
  * translate. `other.admin_info` carries non-secret context only.
  *
- * `logWriter` is the client the receipt row goes to: `model/main.go:186` sends
+ * `logWriter` is the client the receipt row goes to: sends
  * `RecordLog` to the log database when `LOG_SQL_DSN` separates it, otherwise the
  * primary client writes it.
  */
@@ -467,8 +467,8 @@ async function recordTopupLogRow(
         content: messageText(content),
         ip: callerIp,
         other: marshal(other),
-        // `model/log.go:58-80`: these columns are non-nullable with no database
-        // default, so a top-up row carries Go's zero values, as `consume-log.ts`
+        // these columns are non-nullable with no database
+        // default, so a top-up row carries the original implementation's zero values, as `consume-log.ts`
         // does for the relay logs it writes.
         is_stream: false,
         channel_id: BigInt(0),
@@ -527,7 +527,7 @@ export function getEpayClientConfig(options: PaymentOptions): EpayClientConfig |
  *
  * `epayVerify(config, params)` returns go-epay's `VerifyRes`: the callback
  * fields plus `verifyStatus`. It throws when the RSA keys or the callback
- * timestamp are unusable, which is Go's `err != nil` branch — the caller must
+ * timestamp are unusable, which is the original implementation's `err!= nil` branch — the caller must
  * reject the callback. `epayPurchase(config, payAddress, args)` returns the
  * signed parameter map and the submit URL (`/submit.php` for MD5,
  * `/api/pay/submit` for RSA), which the browser posts.
@@ -552,7 +552,7 @@ export function epayCallbackPartnerMatches(params: Record<string, string>, confi
 }
 
 // ---------------------------------------------------------------------------
-// Availability (`controller/payment_webhook_availability.go`, Epay half).
+// Availability (Epay half).
 // ---------------------------------------------------------------------------
 
 /** `isEpayWebhookConfigured`. */
@@ -598,7 +598,7 @@ export function containsPayMethod(raw: string, method: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Order completion (`model/topup.go` RechargeEpay).
+// Order completion ( RechargeEpay).
 // ---------------------------------------------------------------------------
 
 /** The projection `GetUserGroup(id, true)` answers. */

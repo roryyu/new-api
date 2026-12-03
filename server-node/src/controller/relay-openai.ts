@@ -257,7 +257,7 @@ export class RelayOpenAIController {
   }
 
   /**
-   * `router/relay-router.go:168-179`: the OpenAI-compatible routes the Go gateway
+   * The OpenAI-compatible routes the original implementation gateway
    * registers against `controller.RelayNotImplemented`. They sit behind the same
    * `TokenAuth` + `ModelRequestRateLimit` chain as the relay endpoints, so an
    * unauthenticated client still gets its 401 and only an authorized one reaches
@@ -269,13 +269,13 @@ export class RelayOpenAIController {
     await this.answerNotImplemented(req, res);
   }
 
-  /** `router/relay-router.go:169-177` for the POST verbs. */
+  /** For the POST verbs. */
   @Post(['images/variations', 'files', 'fine-tunes', 'fine-tunes/:id/cancel'])
   async notImplementedPost(@Req() req: Request, @Res() res: Response): Promise<void> {
     await this.answerNotImplemented(req, res);
   }
 
-  /** `router/relay-router.go:173,179` for the DELETE verbs. */
+  /** For the DELETE verbs. */
   @Delete(['files/:id', 'models/:model'])
   async notImplementedDelete(@Req() req: Request, @Res() res: Response): Promise<void> {
     await this.answerNotImplemented(req, res);
@@ -312,7 +312,7 @@ export class RelayOpenAIController {
   }
 
   /**
-   * `relay.WssHelper`'s upgrade path (`relay/websocket.go`): authenticate, pick a
+   * `relay.WssHelper`'s upgrade path: authenticate, pick a
    * channel, dial the upstream, accept the client handshake, and pump until the
    * session ends. Everything that can fail before the client handshake is
    * answered writes a normal HTTP error on the socket.
@@ -346,7 +346,7 @@ export class RelayOpenAIController {
         if (typeof value === 'string') headers[name.toLowerCase()] = value;
       }
       // `GenRelayInfoWs` starts a Realtime session with no estimated prompt
-      // tokens: nothing is known until events flow (`relay_info.go:470-500`).
+      // tokens: nothing is known until events flow.
       const prepared = await this.billing.prepare(billedAccess, model, 0, {}, headers);
       session = await this.billing.reserve(billedAccess, prepared, selection.channel.id);
       const upstreamModel = channelModelName(selection.channel, model);
@@ -371,8 +371,8 @@ export class RelayOpenAIController {
       }
       upgraded = true;
       // `wsmanager.Register(info.ChannelId, wsmanager.KindRealtime, …)` — a
-      // disabled or deleted channel tears the session down with Go's
-      // policy-violation close code (`relay/websocket.go:39-49`).
+      // disabled or deleted channel tears the session down with the original implementation's
+      // policy-violation close code.
       const unregister = this.sockets.register(selection.channel.id, 'realtime', (reason) => {
         void accepted.connection.close(1008, reason).catch(() => accepted.connection.destroy());
         void target.close(1008, reason).catch(() => target.destroy());
@@ -431,7 +431,7 @@ export class RelayOpenAIController {
 
   /**
    * `relay.ResponsesWebSocketHelper`'s upgrade path
-   * (`controller/responses_websocket.go`): the runner middleware runs
+   * the runner middleware runs
    * `BodyStorageCleanup → TokenAuth → ModelRequestRateLimit` per create, so
    * unlike realtime, authentication and rate limiting belong to each
    * `response.create` instead of the handshake. This port authenticates once
@@ -1489,7 +1489,7 @@ export class RelayOpenAIController {
 
   /**
    * `selectResponsesWSChannel`'s `FilterResponsesWebSocket`
-   * (`relay/responses_websocket.go:1085-1111`): the shared selection narrowed
+   * the shared selection narrowed
    * to channels that speak the Responses WebSocket protocol.
    */
   private responsesChannelRouter(access: RelayAccess): RelayChannelRouter {
@@ -1806,7 +1806,7 @@ function errorMessage(error: unknown): string {
 
 /**
  * `ResponsesWebSocketHelper`'s client read limit
- * (`relay/responses_websocket.go:137-141`): `MaxRequestBodyMB`, 128 MiB when
+ * `MaxRequestBodyMB`, 128 MiB when
  * unset, applied to every client frame.
  */
 function responsesReadLimit(): number {
@@ -1816,7 +1816,7 @@ function responsesReadLimit(): number {
 
 /**
  * `middleware.TokenAuth`'s credential lookup for an upgrade request
- * (`middleware/auth.go:536-660`): the key may travel in the
+ * the key may travel in the
  * `openai-insecure-api-key.<key>` subprotocol of the client handshake, and
  * otherwise comes from the Authorization header untouched.
  */
@@ -1850,7 +1850,7 @@ function realtimeUsageToUsage(usage: RealtimeUsage): Usage {
 }
 
 /**
- * Gin's error path for a failed upgrade (`relay/websocket.go`): before the
+ * Gin's error path for a failed upgrade: before the
  * handshake is answered the failure is a normal HTTP response with the OpenAI
  * error body; afterwards there is nothing left but to drop the socket.
  */

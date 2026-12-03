@@ -1,5 +1,5 @@
 /**
- * `relaykit/types/conversion.go` — what a protocol conversion reports when it
+ * What a protocol conversion reports when it
  * cannot carry everything over.
  *
  * A conversion that drops a tool definition, a cache marker, or a reasoning

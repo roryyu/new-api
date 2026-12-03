@@ -1,5 +1,5 @@
 /**
- * `relaykit/dto/billing_usage.go` — the provider-native usage snapshot billing
+ * The provider-native usage snapshot billing
  * settles from.
  *
  * A `BillingUsage` is written into the stored consume log and read back for
@@ -9,12 +9,12 @@
  * - Presence decides settlement. `HasClaudeUsageTokens`, `HasOpenAIUsageTokens`
  *   and `HasGeminiUsageMetadataTokens` reject an all-zero payload so a structurally
  *   recognized but empty snapshot cannot take precedence over a non-zero top-level
- *   usage (Go lines 36-38).
+ * usage (lines 36-38).
  * - Cloning detaches everything mutable and drops the nested `billing_usage`
  *   sidecar, because a snapshot that carried itself would recurse through
  *   `CanonicalUsage` on every relay hop.
  *
- * The zero-vs-nil split Go keeps with pointers survives here as `undefined`
+ * The zero-vs-nil split the original implementation keeps with pointers survives here as `undefined`
  * versus `0`, and the reported-zero case inside `CachedTokenDetails` stays a
  * pointer (`number | null | undefined`) since billing must bill an explicit zero
  * as zero while leaving an unreported modality alone.
@@ -154,7 +154,7 @@ const DTO_FIELDS_BY_NAME: ReadonlyMap<string, readonly DtoField[]> = new Map([
 ]);
 
 /**
- * Go's encoder walks each nested struct through its own tags, while
+ * The original implementation's encoder walks each nested struct through its own tags, while
  * `marshalDto` only knows the table of the value it was handed. Registering the
  * whole tree once makes a snapshot serialise to the same keys however deep the
  * field is, which is what the stored consume log is read back against.
@@ -163,7 +163,7 @@ for (const [name, table] of DTO_FIELDS_BY_NAME) registerDtoFields({ name }, tabl
 
 /**
  * `MarshalJSON` for a snapshot. A `*BillingUsage` that is nil marshals to `null`,
- * which is how Go stores "no billing usage" in a log row.
+ * which is how the original implementation stores "no billing usage" in a log row.
  */
 export function marshalBillingUsage(usage: BillingUsage | null | undefined): Record<string, unknown> | null {
   if (usage === null || usage === undefined) return null;
@@ -194,7 +194,7 @@ export function newClaudeMessagesBillingUsage(usage: ClaudeUsage | null | undefi
 }
 
 /**
- * `HasClaudeUsageTokens` (billing_usage.go:39-56) — mirrors the OpenAI and Gemini
+ * `HasClaudeUsageTokens` — mirrors the OpenAI and Gemini
  * predicates: an all-zero ClaudeUsage must not become a BillingUsage, or it would
  * take precedence during settlement and zero out a non-zero top-level usage.
  */
@@ -211,7 +211,7 @@ export function hasClaudeUsageTokens(usage: ClaudeUsage | null | undefined): boo
     return true;
   }
   if (!isNil(usage.cacheCreation)) {
-    // Go reads the sub-object's own counts, not the flat legacy fields.
+    // The original implementation reads the sub-object's own counts, not the flat legacy fields.
     if ((usage.cacheCreation.ephemeral5mInputTokens ?? 0) !== 0) return true;
     if ((usage.cacheCreation.ephemeral1hInputTokens ?? 0) !== 0) return true;
   }
@@ -237,7 +237,7 @@ function newOpenAIBillingUsage(source: string, usage: Usage | null | undefined):
   };
 }
 
-/** `HasOpenAIUsageTokens` (billing_usage.go:77-118). */
+/** `HasOpenAIUsageTokens`. */
 export function hasOpenAIUsageTokens(usage: Usage | null | undefined): boolean {
   if (isNil(usage)) return false;
   if (
@@ -293,7 +293,7 @@ export function newGeminiChatBillingUsage(metadata: GeminiUsageMetadata | null |
   return newGeminiChatBillingUsageWithEstimated(metadata, false);
 }
 
-/** `NewEstimatedGeminiChatBillingUsage` (billing_usage.go:124-160). */
+/** `NewEstimatedGeminiChatBillingUsage`. */
 export function newEstimatedGeminiChatBillingUsage(usage: Usage | null | undefined): BillingUsage | null {
   if (isNil(usage)) return null;
   const reasoningTokens = usage.completionTokenDetails?.reasoningTokens ?? 0;
@@ -322,13 +322,13 @@ export function newEstimatedGeminiChatBillingUsage(usage: Usage | null | undefin
   return newGeminiChatBillingUsageWithEstimated(metadata, true);
 }
 
-/** Go appends a modality line only when its count is non-zero. */
+/** The original implementation appends a modality line only when its count is non-zero. */
 function appendNonZeroDetail(target: GeminiPromptTokensDetails[], modality: string, tokenCount: number): void {
   if (tokenCount !== 0) target.push({ modality, tokenCount });
 }
 
 /**
- * `CloneBillingUsageWithEstimatedCompletion` (billing_usage.go:165-208) — keep the
+ * `CloneBillingUsageWithEstimatedCompletion` — keep the
  * upstream billing dialect and fill only a missing completion count, rather than
  * rebuilding the payload from a converted, potentially lossy Usage value.
  */
@@ -387,7 +387,7 @@ function newGeminiChatBillingUsageWithEstimated(
   };
 }
 
-/** `HasGeminiUsageMetadataTokens` (billing_usage.go:425-453). */
+/** `HasGeminiUsageMetadataTokens`. */
 export function hasGeminiUsageMetadataTokens(metadata: GeminiUsageMetadata | null | undefined): boolean {
   if (isNil(metadata)) return false;
   if (
@@ -416,7 +416,7 @@ export function hasGeminiUsageMetadataTokens(metadata: GeminiUsageMetadata | nul
 export function cloneBillingUsage(usage: BillingUsage | null | undefined): BillingUsage | null {
   if (isNil(usage)) return null;
   const clone: BillingUsage = { ...usage };
-  // Go assigns nil to these three pointer fields; an explicit JSON null stays
+  // The original implementation assigns nil to these three pointer fields; an explicit JSON null stays
   // null so that a re-marshal still omits it rather than dropping the key.
   clone.openaiUsage = cloneOpenAIUsage(usage.openaiUsage);
   clone.claudeUsage = cloneClaudeUsage(usage.claudeUsage);
@@ -425,7 +425,7 @@ export function cloneBillingUsage(usage: BillingUsage | null | undefined): Billi
 }
 
 /**
- * `BillingUsage.CanonicalUsage` (billing_usage.go:240-267) — decode the original
+ * `BillingUsage.CanonicalUsage` — decode the original
  * provider usage carried across relay hops into the shared accounting shape. The
  * snapshot stays the source of truth and is cloned onto the returned value for
  * further relays. A structurally recognized but all-zero payload is rejected so
@@ -463,7 +463,7 @@ function equalsFold(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }
 
-/** `BillingUsage.canonicalOpenAIUsage` (billing_usage.go:269-300). */
+/** `BillingUsage.canonicalOpenAIUsage`. */
 function canonicalOpenAIUsage(usage: BillingUsage): Usage {
   const canonical = cloneOpenAIUsage(usage.openaiUsage)!;
   if (!isNil(canonical.inputTokensDetails)) {
@@ -492,7 +492,7 @@ function canonicalOpenAIUsage(usage: BillingUsage): Usage {
   return canonical;
 }
 
-/** `BillingUsage.canonicalClaudeUsage` (billing_usage.go:302-331). */
+/** `BillingUsage.canonicalClaudeUsage`. */
 function canonicalClaudeUsage(usage: BillingUsage): Usage {
   const claudeUsage = usage.claudeUsage!;
   // Flat legacy fields are a fallback only when this snapshot never carried a
@@ -525,7 +525,7 @@ function canonicalClaudeUsage(usage: BillingUsage): Usage {
   return canonical;
 }
 
-/** `BillingUsage.canonicalGeminiUsage` (billing_usage.go:333-373). */
+/** `BillingUsage.canonicalGeminiUsage`. */
 function canonicalGeminiUsage(usage: BillingUsage): Usage {
   const metadata = usage.geminiUsageMetadata!;
   const promptTokens = metadata.promptTokenCount + metadata.toolUsePromptTokenCount;
@@ -593,7 +593,7 @@ export function cloneOpenAIUsage(usage: Usage | null | undefined): Usage | null 
   if (isNil(usage)) return null;
   const clone: Usage = { ...usage };
   delete clone.billingUsage;
-  // Go's struct assignment copies the value-type details structs whole, and the
+  // The original implementation's struct assignment copies the value-type details structs whole, and the
   // encoder writes each nested struct it holds with every non-omitempty field,
   // so a re-read of this snapshot sees those keys even when nothing set them.
   clone.promptTokensDetails = withZeroValue(
@@ -605,7 +605,7 @@ export function cloneOpenAIUsage(usage: Usage | null | undefined): Usage | null 
   return clone;
 }
 
-/** `cloneClaudeUsage` (billing_usage.go:400-415). */
+/** `cloneClaudeUsage`. */
 export function cloneClaudeUsage(usage: ClaudeUsage | null | undefined): ClaudeUsage | null {
   if (isNil(usage)) return null;
   const clone = new ClaudeUsage();
@@ -617,7 +617,7 @@ export function cloneClaudeUsage(usage: ClaudeUsage | null | undefined): ClaudeU
 }
 
 /**
- * `cloneGeminiUsageMetadata` (billing_usage.go:417-423) — Go shares nothing with
+ * `cloneGeminiUsageMetadata` — the original implementation shares nothing with
  * the original, so a nil detail slice becomes the empty slice exactly as the
  * `append([]T{}, ...)` idiom does, and the sidecar is dropped.
  */
@@ -632,7 +632,7 @@ export function cloneGeminiUsageMetadata(metadata: GeminiUsageMetadata | null | 
   };
 }
 
-/** `dto.Usage` as Go leaves it after decoding a body into `&Usage{}` or building
+/** `dto.Usage` as the original implementation leaves it after decoding a body into `&Usage{}` or building
  * one for settlement: the two embedded detail structs are values, so they always
  * exist, while the pointer fields stay absent until something sets them. */
 export function emptyUsage(): Usage {
@@ -680,12 +680,12 @@ export function emptyCacheWriteTokenDetails(): CacheWriteTokenDetails {
   return withZeroValue({ ttl30mTokens: 0, ttl12hTokens: 0 });
 }
 
-/** `normalizeGeminiModality` (usage_merge.go:265-267), owned by `usage-merge.ts`. */
+/** `normalizeGeminiModality`, owned by `usage-merge.ts`. */
 export { normalizeGeminiModality };
 
 export { cacheCreationTokensTotal, cacheWrite12hTokens };
 
-/** Go's nil pointer: a field the provider or an earlier hop never carried. */
+/** The original implementation's nil pointer: a field the provider or an earlier hop never carried. */
 function isNil<T>(value: T | null | undefined): value is null | undefined {
   return value === null || value === undefined;
 }

@@ -1,5 +1,5 @@
 /**
- * `relay/channel/providerplugin/chain.go` and `stream.go` — the request chain and
+ * And — the request chain and
  * stream conversion a task plugin's provider route runs between the client and
  * the upstream provider.
  *
@@ -178,7 +178,7 @@ export async function runProviderRelay(deps: ProviderRelayDeps, first: Converted
   }
 }
 
-/** `chain.go`'s dial failure, with the HTTP status of the rejected handshake. */
+/** Dial failure, with the HTTP status of the rejected handshake. */
 export class WebSocketDialError extends Error {
   constructor(message: string, public readonly status: number) {
     super(message);
@@ -470,7 +470,6 @@ class BodyTooLargeError extends Error {
 }
 
 // ---------------------------------------------------------------------------
-// stream.go
 // ---------------------------------------------------------------------------
 
 /**

@@ -17,24 +17,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `model/topup.go` — the `top_ups` order rows, their state machine and
+ * The `top_ups` order rows, their state machine and
  * the wallet credit they drive.
  *
- * Source map (Go line numbers of the release this port tracks):
+ * Source map (line numbers of the release this port tracks):
  *
- * - `model/topup.go:15` the `TopUp` struct and its JSON keys
- * - `model/topup.go:28` / `:36` the payment method and provider constants
- * - `model/topup.go:45` the sentinel errors the webhook handlers branch on
- * - `model/topup.go:55` `Insert`, `:120` `Update`, `:136` `GetTopUpByTradeNo`
- * - `model/topup.go:61` `topUpQuotaMaxCurrent`, `:71`
- *   `ValidateTopUpQuotaCapacity`, `:90` `creditTopUpQuota` (one conditional
- *   UPDATE, so the wallet ceiling is enforced by the write, not by a read)
- * - `model/topup.go:146` `UpdatePendingTopUpStatus`
- * - `model/topup.go:293` the 30-day query window and `:367` the `COUNT` ceiling
- * - `model/topup.go:300` / `:337` / `:370` / `:410` the four list/search queries
+ * - the `TopUp` struct and its JSON keys
+ * - the payment method and provider constants
+ * - the sentinel errors the webhook handlers branch on
+ * - `Insert`, `Update`, `GetTopUpByTradeNo`
+ * - `topUpQuotaMaxCurrent`, `ValidateTopUpQuotaCapacity`, `creditTopUpQuota`
+ *   (one conditional UPDATE, so the wallet ceiling is enforced by the write,
+ *   not by a read)
+ * - `UpdatePendingTopUpStatus`
+ * - the 30-day query window and the `COUNT` ceiling
+ * - the four list/search queries
  *
- * Every state transition takes the row lock first (`model/topup.go:188`,
- * `:246`, `:461`, `:536`, `:608`, `:668` all call `lockForUpdate(tx)`), which is
+ * Every state transition takes the row lock first (`lockForUpdate(tx)`), which is
  * what makes a replayed or concurrent callback credit exactly once across
  * instances: `lockForUpdate` here is `src/model/sql-lock.ts`, emitting
  * `FOR UPDATE` for MySQL and PostgreSQL and no clause for SQLite.
@@ -48,32 +47,32 @@ import { MAX_WALLET_QUOTA, walletQuotaFromDecimalStrict } from '../common/quota-
 import { newMessage, type Message } from '../common/message';
 import { lockForUpdate } from './sql-lock';
 
-/** `model/topup.go:28` payment methods. */
+/** Payment methods. */
 export const PAYMENT_METHOD_STRIPE = 'stripe';
 export const PAYMENT_METHOD_CREEM = 'creem';
 export const PAYMENT_METHOD_WAFFO = 'waffo';
 export const PAYMENT_METHOD_WAFFO_PANCAKE = 'waffo_pancake';
 
-/** `model/topup.go:36` payment providers. */
+/** Payment providers. */
 export const PAYMENT_PROVIDER_EPAY = 'epay';
 export const PAYMENT_PROVIDER_STRIPE = 'stripe';
 export const PAYMENT_PROVIDER_CREEM = 'creem';
 export const PAYMENT_PROVIDER_WAFFO = 'waffo';
 export const PAYMENT_PROVIDER_WAFFO_PANCAKE = 'waffo_pancake';
 
-/** `common.TopUpStatus*` (`common/constants.go`), stored in `status`. */
+/** `common.TopUpStatus*`, stored in `status`. */
 export const TOPUP_STATUS_PENDING = 'pending';
 export const TOPUP_STATUS_SUCCESS = 'success';
 export const TOPUP_STATUS_FAILED = 'failed';
 export const TOPUP_STATUS_EXPIRED = 'expired';
 
-/** `model/topup.go:293` `topUpQueryWindowSeconds` — the self-query window. */
+/** `topUpQueryWindowSeconds` — the self-query window. */
 const TOP_UP_QUERY_WINDOW_SECONDS = 30 * 24 * 60 * 60;
 
-/** `model/topup.go:367` `searchTopUpCountHardLimit`. */
+/** `searchTopUpCountHardLimit`. */
 const SEARCH_TOP_UP_COUNT_HARD_LIMIT = 10000;
 
-/** `model/topup.go:45` `ErrTopUpNotFound`. */
+/** `ErrTopUpNotFound`. */
 export class TopUpNotFoundError extends Error {
   constructor() {
     super('top-up order not found');
@@ -81,7 +80,7 @@ export class TopUpNotFoundError extends Error {
   }
 }
 
-/** `model/topup.go:46` `ErrPaymentMethodMismatch`. */
+/** `ErrPaymentMethodMismatch`. */
 export class PaymentMethodMismatchError extends Error {
   constructor() {
     super('payment method mismatch');
@@ -89,7 +88,7 @@ export class PaymentMethodMismatchError extends Error {
   }
 }
 
-/** `model/topup.go:47` `ErrTopUpStatusInvalid`. */
+/** `ErrTopUpStatusInvalid`. */
 export class TopUpStatusInvalidError extends Error {
   constructor() {
     super('invalid top-up order status');
@@ -97,7 +96,7 @@ export class TopUpStatusInvalidError extends Error {
   }
 }
 
-/** `model/topup.go:53` `ErrSubscriptionOrderNotFound`. */
+/** `ErrSubscriptionOrderNotFound`. */
 export class SubscriptionOrderNotFoundError extends Error {
   constructor() {
     super('subscription order not found');
@@ -117,7 +116,7 @@ export interface TopUpPageInfo {
   page_size: number;
 }
 
-/** The `model.TopUp` row, with Go's JSON field names in camelCase. */
+/** The `model.TopUp` row, with the original implementation's JSON field names in camelCase. */
 export interface TopUpRow {
   id: number;
   userId: number;
@@ -146,7 +145,7 @@ export function topUpRowFrom(row: Prisma.TopUpGetPayload<object>): TopUpRow {
   };
 }
 
-/** The JSON keys the console reads (`model/topup.go:15` struct tags). */
+/** The JSON keys the console reads ( struct tags). */
 export function topUpJson(row: Prisma.TopUpGetPayload<object>): Record<string, unknown> {
   return {
     id: Number(row.id),
@@ -162,7 +161,7 @@ export function topUpJson(row: Prisma.TopUpGetPayload<object>): Record<string, u
   };
 }
 
-/** `model/topup.go:136` `GetTopUpByTradeNo`. */
+/** `GetTopUpByTradeNo`. */
 export async function getTopUpByTradeNo(
   executor: Prisma.TransactionClient | PrismaClient,
   tradeNo: string,
@@ -203,7 +202,7 @@ export interface TopUpInsertInput {
   status: string;
 }
 
-/** `model/topup.go:55` `Insert` — the `trade_no` unique index rejects a duplicate. */
+/** `Insert` — the `trade_no` unique index rejects a duplicate. */
 export async function insertTopUp(store: TopUpStore, input: TopUpInsertInput): Promise<void> {
   const now = BigInt(Math.floor(Date.now() / 1000));
   await store.db.topUp.create({
@@ -222,7 +221,7 @@ export async function insertTopUp(store: TopUpStore, input: TopUpInsertInput): P
 }
 
 /**
- * Move a still-pending order to a terminal status. Go marks the order failed
+ * Move a still-pending order to a terminal status. The original implementation marks the order failed
  * with a whole-row `Save`; the conditional update is the same state transition
  * without racing a success callback that landed while the provider call ran.
  */
@@ -234,7 +233,7 @@ export async function failTopUpByTradeNo(store: TopUpStore, tradeNo: string): Pr
 }
 
 /**
- * `model/topup.go:146` `UpdatePendingTopUpStatus`: lock, verify the provider and
+ * `UpdatePendingTopUpStatus`: lock, verify the provider and
  * that the order is still pending, then move it to the target status.
  */
 export async function updatePendingTopUpStatus(
@@ -257,7 +256,7 @@ export async function updatePendingTopUpStatus(
 }
 
 /**
- * `model/topup.go:61` `topUpQuotaMaxCurrent`: the largest wallet balance that a
+ * `topUpQuotaMaxCurrent`: the largest wallet balance that a
  * credit of this size can be added to.
  */
 export function topUpQuotaMaxCurrent(creditedQuota: number): [number, Message | null] {
@@ -268,9 +267,9 @@ export function topUpQuotaMaxCurrent(creditedQuota: number): [number, Message | 
 }
 
 /**
- * `model/topup.go:90` `creditTopUpQuota`: the ceiling check and the increment
+ * `creditTopUpQuota`: the ceiling check and the increment
  * live in one `UPDATE`, so two concurrent callbacks cannot both pass a separate
- * read/check. `updates` are the extra same-row writes Go passes alongside
+ * read/check. `updates` are the extra same-row writes the original implementation passes alongside
  * (Stripe's `stripe_customer`, Creem's filled-in `email`).
  */
 export async function creditTopUpQuota(
@@ -291,7 +290,7 @@ export async function creditTopUpQuota(
   return newMessage('Wallet quota limit exceeded');
 }
 
-/** `model/topup.go:71` `ValidateTopUpQuotaCapacity` — the pre-payment check. */
+/** `ValidateTopUpQuotaCapacity` — the pre-payment check. */
 export async function validateTopUpQuotaCapacity(
   store: TopUpStore,
   userId: number,
@@ -308,7 +307,7 @@ export async function validateTopUpQuotaCapacity(
   return null;
 }
 
-/** `model/topup.go:296` `topUpQueryCutoff`. */
+/** `topUpQueryCutoff`. */
 function topUpQueryCutoff(): bigint {
   return BigInt(Math.floor(Date.now() / 1000) - TOP_UP_QUERY_WINDOW_SECONDS);
 }
@@ -319,7 +318,7 @@ function pageOffsets(pageInfo: TopUpPageInfo): { take: number; skip: number } {
   return { take, skip };
 }
 
-/** `model/topup.go:300` `GetUserTopUps` — the 30-day window applies here. */
+/** `GetUserTopUps` — the 30-day window applies here. */
 export async function getUserTopUps(
   store: TopUpStore,
   userId: number,
@@ -335,7 +334,7 @@ export async function getUserTopUps(
   return { total, items: rows.map(topUpJson) };
 }
 
-/** `model/topup.go:337` `GetAllTopUps` — admin, no time window. */
+/** `GetAllTopUps` — admin, no time window. */
 export async function getAllTopUps(
   store: TopUpStore,
   pageInfo: TopUpPageInfo,
@@ -349,8 +348,8 @@ export async function getAllTopUps(
 }
 
 /**
- * `model/topup.go:370` `SearchUserTopUps`. `pattern` is the already-sanitized
- * keyword: Go passes it to `LIKE ? ESCAPE '!'` without adding wildcards, so a
+ * `SearchUserTopUps`. `pattern` is the already-sanitized
+ * keyword: the original implementation passes it to `LIKE? ESCAPE '!'` without adding wildcards, so a
  * keyword without `%` is an exact order-number match. There is no Prisma form of
  * `ESCAPE`, so the statements are raw; they quote no identifier and run on
  * SQLite, MySQL and PostgreSQL alike, and the count is bounded by
@@ -386,7 +385,7 @@ export async function searchUserTopUps(
   return { total: Number(total[0]?.count ?? 0), items: rows.map(rawTopUpJson) };
 }
 
-/** `model/topup.go:410` `SearchAllTopUps` — admin, no time window. */
+/** `SearchAllTopUps` — admin, no time window. */
 export async function searchAllTopUps(
   store: TopUpStore,
   pattern: string,
@@ -441,7 +440,7 @@ function rawTopUpJson(row: RawTopUpRow): Record<string, unknown> {
 }
 
 /**
- * `model/topup.go:450` `ManualCompleteTopUp` — the admin top-up of an order the
+ * `ManualCompleteTopUp` — the admin top-up of an order the
  * gateway never confirmed. Stripe orders credit from `money`, every other
  * provider from `amount × quota_per_unit`, matching `Recharge` and
  * `RechargeEpay`.

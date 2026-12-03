@@ -1,8 +1,8 @@
 /**
- * `setting/operation_setting/token_setting.go` — how many API tokens one user
+ * How many API tokens one user
  * may hold.
  *
- * Go registers the struct in `init()`, and an option row named
+ * The original implementation registers the struct in `init`, and an option row named
  * `token_setting.max_user_tokens` replaces the field, so the registration and
  * the schema that makes it possible live together here.
  */

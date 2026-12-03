@@ -17,14 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `controller/token.go`, bound to the `/api/token` group of
- * `router/api-router.go:292` — the same ten endpoints with the same response
+ * Bound to the `/api/token` group of
+ * the same ten endpoints with the same response
  * bodies, including the success replies that carry no `data` key at all
  * (`AddToken`, `DeleteToken`). The audit calls are the handler-side half of
- * `middleware/audit.go:210` `TokenOperationAudit`: the Node audit helper
+ * `TokenOperationAudit`: the Node audit helper
  * (`src/service/audit-log.ts`) records success rows only, so each handler
  * invokes it after its success response with exactly the allowlisted params
- * Go's middleware would have persisted — ids, names and change lists, never a
+ * The original implementation's middleware would have persisted — ids, names and change lists, never a
  * token key.
  *
  * Route order matters here: `search` and `auto-groups` are declared before the
@@ -49,7 +49,7 @@ import { AuditLogService } from '../service/audit-log';
 const TOKEN_KEY_VIEW_BATCH_LIMIT = 100;
 const TOKEN_KEY_VIEW_AUDIT_ID_LIMIT = 100;
 
-/** `strconv.Atoi`, including Go's error text for malformed input. */
+/** `strconv.Atoi`, including the original implementation's error text for malformed input. */
 function goAtoiParam(raw: string): number {
   if (/^[-+]?[0-9]+$/.test(raw)) {
     const value = Number(raw);
@@ -59,7 +59,7 @@ function goAtoiParam(raw: string): number {
   throw new Error(`strconv.Atoi: parsing "${raw}": invalid syntax`);
 }
 
-/** `strconv.Atoi` with Go's `id, _ :=` discard: a malformed id falls back to 0. */
+/** `strconv.Atoi` with the original implementation's `id, _:=` discard: a malformed id falls back to 0. */
 function goAtoiParamOrZero(raw: string): number {
   try {
     return goAtoiParam(raw);
@@ -69,11 +69,11 @@ function goAtoiParamOrZero(raw: string): number {
 }
 
 /**
- * `controller/token.go:35` `tokenRequest` binding. Go decodes straight into
+ * `tokenRequest` binding. The original implementation decodes straight into
  * `model.Token`, so every field has a zero default; the outer
- * `AllowUserQuotaQuery *bool` shadows the embedded bool (Go's encoding/json
+ * `AllowUserQuotaQuery *bool` shadows the embedded bool (`encoding/json
  * keeps the shallower field), which is why absent and explicit `null` both
- * land as `null` here. `auto_groups` presence is Go's `tokenAutoGroupsInput`:
+ * land as `null` here. `auto_groups` presence is the original implementation's `tokenAutoGroupsInput`:
  * an explicit `null` sets `Set` and clears the list, while an absent field
  * keeps the stored value.
  */
@@ -138,7 +138,7 @@ function parseTokenRequestBody(body: unknown): TokenRequestBody {
   };
 }
 
-/** `controller/token.go:514` `TokenBatch` — the ids array both batch endpoints bind. */
+/** `TokenBatch` — the ids array both batch endpoints bind. */
 function parseTokenBatchIds(body: unknown): number[] {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     throw new TypeError('invalid request body');
@@ -150,7 +150,7 @@ function parseTokenBatchIds(body: unknown): number[] {
   return ids as number[];
 }
 
-/** `middleware/audit.go:187` `tokenBatchAuditParams` — bounded id list. */
+/** `tokenBatchAuditParams` — bounded id list. */
 function tokenBatchAuditParams(ids: number[]): Record<string, unknown> {
   const params: Record<string, unknown> = {
     total: ids.length,
@@ -223,7 +223,7 @@ export class TokenController {
 
   /**
    * `GetTokenKey` — the unmasked key. The audit entry carries only the id and
-   * name, exactly as `middleware/audit.go:225` records it.
+   * name, exactly as records it.
    */
   @Post(':id/key')
   async getKey(@Param('id') rawId: string, @Req() req: Request, @Res() res: Response): Promise<void> {
@@ -247,7 +247,7 @@ export class TokenController {
     }
   }
 
-  /** `AddToken` — Go's success body has no `data` key. */
+  /** `AddToken` — the original implementation's success body has no `data` key. */
   @Post()
   async add(@Body() body: unknown, @Req() req: Request, @Res() res: Response): Promise<void> {
     const userId = res.locals[CONTEXT_KEY_USER_ID] as number;
@@ -307,7 +307,7 @@ export class TokenController {
     }
   }
 
-  /** `DeleteToken` — Go's success body has no `data` key. */
+  /** `DeleteToken` — the original implementation's success body has no `data` key. */
   @Delete(':id')
   async remove(@Param('id') rawId: string, @Req() req: Request, @Res() res: Response): Promise<void> {
     const userId = res.locals[CONTEXT_KEY_USER_ID] as number;
@@ -349,7 +349,7 @@ export class TokenController {
     }
   }
 
-  /** `GetTokenKeysBatch` — Go's audit entry lists the ids, never the keys. */
+  /** `GetTokenKeysBatch` — the original implementation's audit entry lists the ids, never the keys. */
   @Post('batch/keys')
   async keysBatch(@Body() body: unknown, @Req() req: Request, @Res() res: Response): Promise<void> {
     const userId = res.locals[CONTEXT_KEY_USER_ID] as number;
@@ -380,7 +380,7 @@ export class TokenController {
     }
   }
 
-  /** `controller/token.go:82` `getTokenRequestUserGroup`'s context fallbacks. */
+  /** `getTokenRequestUserGroup`'s context fallbacks. */
   private async requestUserGroup(res: Response): Promise<string> {
     const userId = res.locals[CONTEXT_KEY_USER_ID] as number;
     const contextGroup = (res.locals[CONTEXT_KEY_USER_GROUP] as string | undefined)

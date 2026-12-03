@@ -19,10 +19,9 @@ For commercial licensing, please contact support@quantumnous.com
 
 /**
  * The administrative user routes against a real gateway and a real SQLite
- * database: `controller/user.go` (list, search, get, create, update, delete,
- * manage), `controller/user_quota.go:13` and the admin binding routes of
- * `controller/custom_oauth.go`, ported from
- * `controller/admin_user_verification_test.go` and `controller/user_manage_test.go`.
+ * database: the admin user controller (list, search, get, create, update,
+ * delete, manage), the quota controller, and the admin binding routes of the
+ * custom OAuth controller.
  *
  * These are the step-up controls required by OWASP ASVS V2/V3 and the
  * Authentication Cheat Sheet, so they run the code that decides them rather than
@@ -664,7 +663,7 @@ describe('admin user listing', () => {
     });
     const byKeyword = await request('GET', `/api/user/search?keyword=${needle}`, { access: admin.access });
     expect(byKeyword.body.data.items.map((item: Record<string, any>) => item.id)).toEqual([Number(created.id)]);
-    // A numeric keyword also matches the id column, so Go's `id = ? OR ... LIKE`
+    // A numeric keyword also matches the id column, so the original's `id = ? OR ... LIKE`
     // shape means other accounts may appear through their names; the row must be
     // there, and a number nobody holds must return nothing.
     const byId = await request('GET', `/api/user/search?keyword=${Number(created.id)}`, { access: admin.access });
@@ -685,7 +684,7 @@ describe('admin user listing', () => {
     expect(softDeleted?.deleted_at).not.toBeNull();
     const afterDelete = await request('GET', `/api/user/search?keyword=${needle}&status=-1`, { access: admin.access });
     expect(afterDelete.body.data.total).toBe(1);
-    // Go searches with `Unscoped()`, so without a status filter a soft-deleted
+    // The original searches with `Unscoped()`, so without a status filter a soft-deleted
     // account is still listed — only `status=-1` / a real status narrows it.
     const normal = await request('GET', `/api/user/search?keyword=${needle}`, { access: admin.access });
     expect(normal.body.data.total).toBe(1);
@@ -716,7 +715,7 @@ describe('admin user listing', () => {
     expect(reply.body.data.admin_permissions).toEqual(expect.any(Object));
     const badId = await request('GET', '/api/user/not-a-number', { access: admin.access });
     expect(badId.body.message).toContain('strconv.Atoi');
-    // Go forwards gorm's error verbatim, so this answer has no translatable key.
+    // The gateway forwards the ORM's error verbatim, so this answer has no translatable key.
     const missing = await request('GET', '/api/user/999999', { access: admin.access });
     expect([missing.body.success, missing.body.message]).toEqual([false, 'record not found']);
     expect(missing.body.message_key).toBeUndefined();
@@ -784,7 +783,7 @@ describe('admin user route pattern versus static /api/user siblings', () => {
     const common = await operator(ROLE_COMMON_USER);
     const admin = await operator(ROLE_ADMIN_USER);
 
-    // `router/api-router.go:91` — GET /api/user/groups carries no auth middleware.
+    // GET /api/user/groups carries no auth middleware.
     const anonymousGroups = await request('GET', '/api/user/groups');
     expect(anonymousGroups.status).toBe(200);
     expect(anonymousGroups.body.success).toBe(true);

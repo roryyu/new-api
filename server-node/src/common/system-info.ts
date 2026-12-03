@@ -1,5 +1,5 @@
 /**
- * The host facts the Go gateway reads in `common/utils.go`: the LAN addresses it
+ * The host facts the original implementation gateway reads in: the LAN addresses it
  * prints at startup and whether it is inside a container.
  */
 

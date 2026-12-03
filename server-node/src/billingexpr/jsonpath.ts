@@ -1,7 +1,7 @@
 /**
  * The `param()` path evaluator.
  *
- * The Go gateway reads request-body paths through `MoeForge/moego/ojson`, a
+ * The original implementation gateway reads request-body paths through `MoeForge/moego/ojson`, a
  * gjson-compatible engine. This module implements the path forms billing
  * expressions in this repository actually use, with gjson's "not found yields
  * nothing" semantics rather than throwing:

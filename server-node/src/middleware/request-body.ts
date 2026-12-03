@@ -67,7 +67,7 @@ export function createJsonAnonymousRequestBodyParser(
   };
 }
 
-/** Authentication handlers decode JSON themselves so malformed bodies keep the Go HTTP 200 contract. */
+/** Authentication handlers decode JSON themselves so malformed bodies keep the HTTP 200 contract. */
 export function createRawAuthRequestBodyParser(
   limit: string | number,
 ): (req: Request, res: Response, next: NextFunction) => void {

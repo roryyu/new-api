@@ -1,5 +1,5 @@
 /**
- * `setting/system_setting/fetch_setting.go` — the persisted SSRF policy for
+ * The persisted SSRF policy for
  * every outbound fetch the gateway makes on behalf of a user-controlled URL.
  *
  * `NewSSRFProtectionFromFetchSetting` turns these strings into the runtime

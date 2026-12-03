@@ -1,5 +1,5 @@
 /**
- * Port of `model/main.go`'s `chooseDB`, `isClickHouseDSN` and
+ * `chooseDB`, `isClickHouseDSN` and
  * `normalizeClickHouseDSN`.
  *
  * The gateway decides an engine from the shape of `SQL_DSN` / `LOG_SQL_DSN`, and
@@ -10,18 +10,18 @@
  * a typo in `SQL_DSN` from silently creating a second SQLite file next to the
  * real database.
  *
- * Two translations happen on the way out, because the Go driver and Prisma
+ * Two translations happen on the way out, because the original driver and Prisma
  * spell the same connection differently:
  *
- * - A MySQL DSN in Go's `user:pass@tcp(host:port)/db?params` form becomes a URL.
- *   `parseTime=true` is dropped rather than carried over: the Go driver needed it
+ * - A MySQL DSN in the original implementation's `user:pass@tcp(host:port)/db?params` form becomes a URL.
+ * `parseTime=true` is dropped rather than carried over: the original driver needed it
  *   to scan `DATETIME` into `time.Time`, while Prisma returns `Date` on its own.
  * - The `local` prefix that means SQLite is matched literally, so
  *   `localhost:3306/db` selects SQLite. That is the gateway's behaviour and is
  *   kept, because changing it would move an existing deployment's data.
  * - SQLite's pragmas are returned separately, because Prisma's datasource URL
  *   is a file path and the pragmas have to be issued on the connection. The
- *   values are the ones `common/database.go` explains at length: a 30s busy
+ * values are the ones explains at length: a 30s busy
  *   timeout and WAL for concurrent writers, and `BEGIN IMMEDIATE`, which is what
  *   turns a lost write conflict into a wait instead of an error.
  */
@@ -48,7 +48,7 @@ export interface DataSource {
   notice: string;
 }
 
-/** `model/main.go:120` — the four prefixes that mean ClickHouse. */
+/** The four prefixes that mean ClickHouse. */
 export function isClickHouseDsn(dsn: string): boolean {
   return (
     dsn.startsWith('clickhouse://') ||
@@ -59,7 +59,7 @@ export function isClickHouseDsn(dsn: string): boolean {
 }
 
 /**
- * `model/main.go:127` — an `https://` ClickHouse DSN gets `secure=true` unless
+ * An `https://` ClickHouse DSN gets `secure=true` unless
  * the operator already said something about it.
  */
 export function normalizeClickHouseDsn(dsn: string): string {
@@ -118,7 +118,7 @@ export function resolveDataSource(
 }
 
 /**
- * Go's MySQL DSN (`user:pass@tcp(host:port)/db?params`, or `address` shorthand)
+ * The original implementation's MySQL DSN (`user:pass@tcp(host:port)/db?params`, or `address` shorthand)
  * as a URL. A value that is already a URL passes through untouched.
  */
 export function mysqlDataSourceUrl(dsn: string): string {
@@ -133,7 +133,7 @@ export function mysqlDataSourceUrl(dsn: string): string {
   const prefix = body.slice(0, slash);
   const database = body.slice(slash + 1);
   const address = parseGoNetAddress(prefix);
-  // `parseTime=true` is what the Go driver needed to scan a DATETIME into
+  // `parseTime=true` is what the original driver needed to scan a DATETIME into
   // `time.Time`; Prisma returns a Date without being told to.
   const params = new URLSearchParams(query);
   params.delete('parseTime');

@@ -1,6 +1,6 @@
 /**
  * The tables that live in the separately configured log database:
- * `model/audit_log.go` and the log-database form of `model/log.go`.
+ * and the log-database form of.
  *
  * `LOG_DB` may be the same engine as the primary database or ClickHouse, so
  * these definitions are emitted as a second datasource rather than merged into
@@ -12,7 +12,7 @@ import type { Table } from '../columns';
 import { int64, optional, required, text, varchar } from '../columns';
 
 /**
- * `model/audit_log.go`: authentication and sensitive-operation audit.
+ * Authentication and sensitive-operation audit.
  *
  * The gateway writes safe request metadata only — no raw URL, query string,
  * credential or body reaches this table, and `token_ref` is a SHA-256

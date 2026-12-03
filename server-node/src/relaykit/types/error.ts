@@ -1,7 +1,7 @@
 /**
- * `relaykit/types/error.go` — the gateway's internal error type.
+ * The gateway's internal error type.
  *
- * Every relay failure travels as a `NewApiError`: it carries the Go `error`
+ * Every relay failure travels as a `NewApiError`: it carries the `error`
  * text, the wire shape the client sees (`RelayError`, an OpenAI- or
  * Claude-format body), the status, whether the retry loop may skip the channel,
  * whether the error log is recorded, and the machine-readable code. The text a
@@ -10,10 +10,10 @@
  * cannot leave the process. `ErrorCodeCountTokenFailed` is the one code exempted
  * from masking, because its message is generated locally.
  *
- * Go distinguishes a nil `*NewAPIError` from a value, and every accessor
+ * The original implementation distinguishes a nil `*NewAPIError` from a value, and every accessor
  * answers the zero value for nil. Here the same holds through optional
  * parameters (`err?: NewApiError | null`) so callers that may legitimately have
- * no error keep Go's answers.
+ * no error keep the original implementation's answers.
  */
 
 import { formatGoValue } from '../kit/go-format';
@@ -26,11 +26,11 @@ export interface OpenAiError {
   message: string;
   type: string;
   param: string;
-  /** `any` in Go: a string for most providers, a number or object for others. */
+  /** `any`: a string for most providers, a number or object for others. */
   code: unknown;
   /**
-   * `json.RawMessage` in Go. Kept as the parsed value here; marshalling it
-   * again is equivalent because Go compacts a raw message when encoding.
+   * `json.RawMessage`. Kept as the parsed value here; marshalling it
+   * again is equivalent because the original implementation compacts a raw message when encoding.
    */
   metadata?: unknown;
 }
@@ -110,11 +110,11 @@ export const ErrorCode = {
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
-/** Options accepted by the constructors, the Go `NewAPIErrorOptions`. */
+/** Options accepted by the constructors, the `NewAPIErrorOptions`. */
 export type NewApiErrorOption = (error: NewApiError) => void;
 
 /**
- * `types.NewAPIError`. `skipRetry` and `recordErrorLog` are unexported in Go and
+ * `types.NewAPIError`. `skipRetry` and `recordErrorLog` are unexported and
  * reachable only through the option functions, which is how the retry loop and
  * the error logger read them here as well.
  */
@@ -137,7 +137,7 @@ export class NewApiError extends Error {
     this.statusCode = 500;
   }
 
-  /** `ErrorWithStatusCode`: the text Go writes into a wrapped error chain. */
+  /** `ErrorWithStatusCode`: the text the original implementation writes into a wrapped error chain. */
   errorWithStatusCode(): string {
     return withStatusCode(this.message, this.statusCode);
   }
@@ -214,7 +214,7 @@ function withStatusCode(message: string, statusCode: number): string {
 }
 
 /**
- * Go's type assertion `RelayError.(OpenAIError)` succeeds only for a value of
+ * The original implementation's type assertion `RelayError.(OpenAIError)` succeeds only for a value of
  * that exact type, so an error carrying the other shape contributes nothing.
  */
 function isPlainObjectLike(value: unknown): boolean {
@@ -313,7 +313,7 @@ export function withOpenAiError(
   wrapped.errorType = ErrorType.OpenAiError;
   wrapped.statusCode = statusCode;
 
-  // OpenRouter puts the detail in `metadata`, and the client must see it. Go
+  // OpenRouter puts the detail in `metadata`, and the client must see it. The original implementation
   // tests the raw bytes, so `null` and `""` count as present and are appended
   // as their text.
   if (body.metadata !== undefined && jsonText(body.metadata) !== '') {
@@ -378,7 +378,7 @@ export function errOptionWithStatusCode(statusCode: number): NewApiErrorOption {
 
 /**
  * `types.ErrOptionWithHideErrMsg`: replace the client-visible text. Under debug
- * the original is still printed, as Go does.
+ * the original is still printed, as the original implementation does.
  */
 export function errOptionWithHideErrMsg(replaceStr: string): NewApiErrorOption {
   return (error) => {

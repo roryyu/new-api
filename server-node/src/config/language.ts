@@ -1,6 +1,6 @@
 /**
  * Language bootstrap: `DEFAULT_LANGUAGE` picks two independent channels in the
- * Go gateway, and both are reproduced here.
+ * The original implementation gateway, and both are reproduced here.
  *
  * - Server log lines: a language starting with "zh" prints the Chinese text of
  *   the lines that have one, from `common/log_text.zh-CN.json`.

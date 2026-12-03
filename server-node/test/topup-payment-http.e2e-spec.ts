@@ -19,10 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 
 /**
  * The wallet top-up HTTP lane against a real gateway and a real SQLite
- * database: `controller/topup.go` (`GetTopUpInfo`, `RequestEpay`, `EpayNotify`)
- * and the availability gates of
- * `controller/payment_webhook_availability.go`, registered by
- * `router/api-router.go:66-135`.
+ * database: the top-up controller (`GetTopUpInfo`, `RequestEpay`, `EpayNotify`)
+ * and the availability gates of the Epay webhook controller.
  *
  * A credit is money, so every assertion reads committed rows through the same
  * Prisma client the gateway uses. The four things this file exists to prove are
@@ -171,7 +169,7 @@ const db = (): DatabaseService => {
   return fixture.database;
 };
 
-/** `controller/payment_webhook_availability.go`'s Epay gates, in RSA mode. */
+/** The Epay gates, in RSA mode. */
 async function configureEpay(): Promise<void> {
   const options: Record<string, string> = {
     PayAddress: 'https://epay.invalid.test',
@@ -308,7 +306,7 @@ async function pendingOrder(): Promise<{ signed: SignedIn; tradeNo: string }> {
 
 describe('top-up payment HTTP lane', () => {
   describe('GET /api/user/topup/info', () => {
-    it('answers with Go\'s payload keys and the configured gates', async () => {
+    it('answers with the original payload keys and the configured gates', async () => {
       const signed = await topuper();
       const reply = await request('GET', '/api/user/topup/info', { access: signed.access });
       expect(reply.status).toBe(200);
@@ -343,7 +341,7 @@ describe('top-up payment HTTP lane', () => {
       expect(data['payment_compliance_confirmed']).toBe(true);
       expect(data['payment_compliance_terms_version']).toBe('v1');
       expect(data['min_topup']).toBe(MIN_TOPUP);
-      // Disabled providers report null rather than an empty list, as Go does.
+      // Disabled providers report null rather than an empty list, as the original does.
       expect(data['waffo_pay_methods']).toBeNull();
       expect(data['pay_methods']).toEqual([{ name: '支付宝', icon: 'SiAlipay', type: 'alipay' }]);
     });

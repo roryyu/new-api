@@ -1,10 +1,10 @@
 /**
  * Evaluator for the billing expression AST.
  *
- * Two properties matter for billing parity with the Go gateway and are
+ * Two properties matter for billing parity with the original implementation gateway and are
  * implemented deliberately:
  *
- * 1. Values carry an `int` tag mirroring expr-lang's Go static types. `int /
+ * 1. Values carry an `int` tag mirroring expr-lang's the original implementation static types. `int /
  *    int` truncates and `AsFloat64` rejects an all-integer result, so an
  *    expression like `5 / 2` must not silently become `2.5`.
  * 2. `&&`, `||` and the ternary short-circuit. Request-rule traces stay
@@ -23,7 +23,7 @@ export type EvalValue = number | string | boolean | null | EvalValue[] | EvalObj
 
 export interface TaggedValue {
   v: EvalValue;
-  /** The Go expression type was `int` rather than `float64`. */
+  /** The original implementation expression type was `int` rather than `float64`. */
   int: boolean;
 }
 

@@ -115,7 +115,7 @@ describe('tool price settings', () => {
     ['deepseek_search', 'claude-sonnet-4-5', 0.75],
   ];
 
-  it.each(defaults)('uses the Go fallback for %s on %s', (tool, model, price) => {
+  it.each(defaults)('uses the fallback for %s on %s', (tool, model, price) => {
     expect(getToolPriceForModel(tool, model)).toBe(price);
   });
 
@@ -229,7 +229,7 @@ describe('BillingSession tool surcharges', () => {
     }));
   });
 
-  it('rounds tool surcharges from Go decimal arithmetic instead of binary float error', async () => {
+  it('rounds tool surcharges from the original implementation decimal arithmetic instead of binary float error', async () => {
     const fake = fakeDatabase('{"precise_tool":0.0383}');
     const pricing: ResolvedPricing = {
       kind: 'token',

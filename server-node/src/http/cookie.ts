@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of the cookie read that `gin.Context.Cookie` performs, which is
+ * The cookie read that `gin.Context.Cookie` performs, which is
  * `net/http`'s `ReadCookie` over the `Cookie` header.
  *
  * The gateway has no `cookie-parser` dependency: the session cookie is only ever
@@ -33,7 +33,7 @@ import { Request } from 'express';
 
 /**
  * `(*http.Request).Cookie`: split on `;`, take the first pair whose name
- * matches, strip optional quotes, and percent-decode with Go's `PathUnescape`
+ * matches, strip optional quotes, and percent-decode with the original implementation's `PathUnescape`
  * (which, unlike a query decode, leaves a literal `+` alone).
  */
 export function readCookie(req: Request, name: string): { value: string; ok: boolean } {
@@ -52,7 +52,7 @@ export function readCookie(req: Request, name: string): { value: string; ok: boo
       try {
         return { value: pathUnescape(value), ok: true };
       } catch {
-        // Go skips an individually malformed cookie and keeps scanning.
+        // The original implementation skips an individually malformed cookie and keeps scanning.
         continue;
       }
     }

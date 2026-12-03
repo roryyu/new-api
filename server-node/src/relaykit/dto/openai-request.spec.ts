@@ -1,10 +1,9 @@
 /**
- * Tests for `openai-request.ts`, port of `relaykit/dto/openai_request.go`.
+ * Tests for `openai-request.ts`.
  *
- * The cases come from that package's Go tests: the zero-value and SGLang round
- * trips of `openai_request_zero_value_test.go`, Kimi K3 message-level tools, the
- * model predicates, and the agent-loop prompt facts of
- * `token_count_meta_test.go`. They are transcribed because the wire shape is the
+ * The cases come from the original tests: the zero-value and SGLang round
+ * trips, Kimi K3 message-level tools, the model predicates, and the
+ * agent-loop prompt facts. They are transcribed because the wire shape is the
  * contract: what an upstream provider receives is exactly what these assertions
  * pin, including which keys must be absent.
  */
@@ -35,7 +34,7 @@ const IMAGE_DATA =
 const TOOL_OUTPUT = 'package main\n\nfunc main() {\n\tprintln("hi")\n}';
 
 describe('parseGeneralOpenAIRequest round trip', () => {
-  it('keeps every explicit zero and false that Go marshals back to upstream', () => {
+  it('keeps every explicit zero and false that the original implementation marshals back to upstream', () => {
     const raw = `{
       "model":"gpt-4.1",
       "stream":false,
@@ -95,7 +94,7 @@ describe('parseGeneralOpenAIRequest round trip', () => {
   });
 
   it('forwards an unset optional field as absent, not as null', () => {
-    // Go decodes a JSON null into a nil pointer or interface, and `omitempty`
+    // The original implementation decodes a JSON null into a nil pointer or interface, and `omitempty`
     // then writes nothing; only raw-message fields keep the `null`.
     const wire = chatWire(
       `{"model":"m","stream":null,"max_tokens":null,"top_p":null,"stop":null,"tool_choice":null,"temperature":null,"response_format":null,"web_search_options":null,"min_tokens":null,"n":null,"verbosity":null}`,
@@ -110,7 +109,7 @@ describe('parseGeneralOpenAIRequest round trip', () => {
     });
   });
 
-  it('omits a nested bool that is false, as Go marshals an empty value type', () => {
+  it('omits a nested bool that is false, as the original implementation marshals an empty value type', () => {
     expect(chatWire(`{"model":"m","stream_options":{"include_usage":false}}`)).toEqual({
       model: 'm',
       stream_options: {},
@@ -133,7 +132,7 @@ describe('parseGeneralOpenAIRequest tools', () => {
     expect(wire['tools']).toEqual(JSON.parse(`[${weatherTool}]`));
   });
 
-  it('drops tool members Go does not declare and a null parameters schema', () => {
+  it('drops tool members the original implementation does not declare and a null parameters schema', () => {
     const wire = chatWire(
       `{"model":"m","tools":[{"type":"function","vendor2":2,"function":{"name":"f","parameters":null,"vendor":1,"arguments":""}}]}`,
     );
@@ -149,7 +148,7 @@ describe('parseGeneralOpenAIRequest tools', () => {
     ]);
   });
 
-  it('writes an empty tool as the zero struct Go reaches for', () => {
+  it('writes an empty tool as the zero struct the original implementation reaches for', () => {
     const request = new GeneralOpenAIRequest();
     request.model = 'm';
     request.tools = [{}];
@@ -212,7 +211,7 @@ describe('message-level tools (Kimi K3 dynamic tool loading)', () => {
     ],
   });
 
-  it('writes each message exactly as Go does', () => {
+  it('writes each message exactly as the original implementation does', () => {
     const wire = chatWire(raw);
     const messages = wire['messages'] as Record<string, unknown>[];
     expect(messages).toHaveLength(5);
@@ -266,12 +265,12 @@ describe('message-level tools (Kimi K3 dynamic tool loading)', () => {
 describe('GeneralOpenAIRequest prompt facts', () => {
   it('sees replayed tools, tool calls and tool output as the model reads them', () => {
     const raw = `{"model":"m","messages":[
-      {"role":"user","content":[{"type":"text","text":"show main.go"},{"type":"image_url","image_url":{"url":"data:image/png;base64,${IMAGE_DATA}"}}]},
-      {"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\":\\"main.go\\"}"}}]},
+      {"role":"user","content":[{"type":"text","text":"show main.ts"},{"type":"image_url","image_url":{"url":"data:image/png;base64,${IMAGE_DATA}"}}]},
+      {"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\":\\"main.ts\\"}"}}]},
       {"role":"tool","tool_call_id":"c1","content":${JSON.stringify(TOOL_OUTPUT)}}],
       "tools":[{"type":"function","function":{"name":"read_file","description":"Read a file","parameters":{"type":"object","properties":{"path":{"type":"string"}}}}}]}`;
     const meta = parseGeneralOpenAIRequest(raw).getTokenCountMeta();
-    for (const want of ['read_file', '{"path":"main.go"}', TOOL_OUTPUT, 'Read a file', '"properties":{"path":{"type":"string"}}']) {
+    for (const want of ['read_file', '{"path":"main.ts"}', TOOL_OUTPUT, 'Read a file', '"properties":{"path":{"type":"string"}}']) {
       expect(meta.combineText).toContain(want);
     }
     // Tool output is counted as raw text, and the image stays out of the text.
@@ -387,15 +386,15 @@ describe('OpenAIResponsesRequest', () => {
 
   it('counts instructions, tools and media parts in the prompt estimate', () => {
     const raw = `{"model":"m","instructions":"Be brief.\\nUse tools.","input":[
-      {"type":"message","role":"user","content":[{"type":"input_text","text":"show main.go"}]},
+      {"type":"message","role":"user","content":[{"type":"input_text","text":"show main.ts"}]},
       {"type":"message","role":"assistant","content":[{"type":"output_text","text":"Reading it now."}]},
-      {"type":"function_call","call_id":"c1","name":"read_file","arguments":"{\\"path\\":\\"main.go\\"}"},
+      {"type":"function_call","call_id":"c1","name":"read_file","arguments":"{\\"path\\":\\"main.ts\\"}"},
       {"type":"function_call_output","call_id":"c1","output":${JSON.stringify(TOOL_OUTPUT)}},
       {"type":"custom_tool_call","call_id":"c2","name":"apply_patch","input":"*** Begin Patch"},
       {"type":"custom_tool_call_output","call_id":"c2","output":[{"type":"input_text","text":"Done!"}]},
       {"type":"message","role":"user","content":[{"type":"input_image","image_url":{"url":"data:image/png;base64,${IMAGE_DATA}","detail":"low"}}]}]}`;
     const meta = parseOpenAIResponsesRequest(raw).getTokenCountMeta();
-    for (const want of ['Be brief.\nUse tools.', 'Reading it now.', 'read_file', '{"path":"main.go"}', TOOL_OUTPUT, 'apply_patch', '*** Begin Patch', 'Done!']) {
+    for (const want of ['Be brief.\nUse tools.', 'Reading it now.', 'read_file', '{"path":"main.ts"}', TOOL_OUTPUT, 'apply_patch', '*** Begin Patch', 'Done!']) {
       expect(meta.combineText).toContain(want);
     }
     expect(meta.combineText).not.toContain(IMAGE_DATA);

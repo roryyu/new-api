@@ -17,11 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `controller/auth_session.go` and the password half of
- * `controller/user.go:Login`: the HTTP edge of browser authentication — login,
- * refresh, logout, and the "where am I signed in" list a user manages.
+ * The auth-session controller and the password half of the user controller:
+ * the HTTP edge of browser authentication — login, refresh, logout, and the
+ * "where am I signed in" list a user manages.
  *
- * The response bodies, status codes and stable `AUTH_*` codes are Go's, because
+ * The response bodies, status codes and stable `AUTH_*` codes are those of the
+ * original implementation, because
  * the shipped console branches on the code rather than the text. What the OWASP
  * session rules add on top of that, and where it lives here:
  *
@@ -34,7 +35,7 @@ For commercial licensing, please contact support@quantumnous.com
  *   a logout that names a session the cookie does not belong to is refused with
  *   `AUTH_SESSION_MISMATCH` rather than silently acting on the other session.
  * - Logout answers success when there is nothing to revoke. A failed logout that
- *   reports an error teaches an attacker which cookies are live; Go's answer is
+ * reports an error teaches an attacker which cookies are live; the original implementation's answer is
  *   "you are logged out" and this port keeps it.
  * - Session management routes require a *live browser session*: any other
  *   credential gets 403 `AUTH_SESSION_REQUIRED` and cannot list, revoke or
@@ -107,7 +108,7 @@ function dashboardBearer(header: string | undefined): { value: string; ok: boole
   return { value: parts[1], ok: true };
 }
 
-/** A repeated header is read as its first value, which is Go's single-value read. */
+/** A repeated header is read as its first value, which is the original implementation's single-value read. */
 function headerText(value: string | string[] | undefined): string {
   if (value === undefined) return '';
   return Array.isArray(value) ? value[0] : value;
@@ -406,7 +407,7 @@ export class AuthSessionController {
   /**
    * `controller.AuthLogout` — `POST /api/user/auth/logout`.
    *
-   * Three entry paths, in Go's order: a cookie whose session id contradicts
+   * Three entry paths, in the original implementation's order: a cookie whose session id contradicts
    * `X-Auth-Session` is refused before anything is revoked; a verifiable access
    * token revokes by session id and clears the cookie only when the cookie names
    * that same session; otherwise the cookie alone revokes its own session.
@@ -427,7 +428,7 @@ export class AuthSessionController {
 
     const bearer = dashboardBearer(headerText(req.headers['authorization']));
     if (bearer.ok) {
-      // Go reaches `model.RevokeUserSession` only when the token verifies; an
+      // The original implementation reaches `model.RevokeUserSession` only when the token verifies; an
       // unverifiable value falls through to the cookie path, which is the same
       // answer an anonymous logout gets.
       let identity: Awaited<ReturnType<typeof parseAccessToken>> | null = null;

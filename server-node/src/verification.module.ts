@@ -1,7 +1,6 @@
 /**
- * `verification.module.ts` — the anonymous account-entry routes of
- * `router/api-router.go:46-48` and `:79`, with the middleware each Gin route
- * declares: the email-verification limiter (`middleware/rate-limit.go`'s fixed
+ * `verification.module.ts` — the anonymous account-entry routes, with the
+ * middleware each route declares: the email-verification limiter (a fixed
  * 2-per-30-seconds `EV` mark), `CriticalRateLimit`, `TurnstileCheck`, and the
  * anonymous body-size cap.
  */

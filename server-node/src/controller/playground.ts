@@ -13,7 +13,7 @@ import { RelayAccessService } from '../service/relay-access';
 import { RelayOpenAIController } from './relay-openai';
 
 /**
- * `controller/playground.go` plus the `/pg` branch of `middleware/distributor.go`:
+ * Plus the `/pg` branch of:
  * the playground relays `POST /pg/chat/completions` with the dashboard session
  * instead of an API token, under a temp token bound to the user's group (or the
  * group named in the body when the user may use it).
@@ -42,7 +42,7 @@ export class PlaygroundController {
       lang,
     );
     setRelayAccess(res, access);
-    // `controller/playground.go` ends with `Relay(c, RelayFormatOpenAI)`: the
+    // ends with `Relay(c, RelayFormatOpenAI)`: the
     // OpenAI relay dispatcher. Controllers are not injectable into each other,
     // so the sibling controller is resolved from the shared module injector.
     const relayOpenAI = this.moduleRef.get(RelayOpenAIController, { strict: false });

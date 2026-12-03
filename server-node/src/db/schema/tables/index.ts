@@ -1,7 +1,7 @@
 /**
  * The whole persisted schema in one place.
  *
- * `mainTables` mirrors the model list in `model/main.go`'s `migrateDB`, in that
+ * `mainTables` mirrors the model list in `migrateDB`, in that
  * order, plus `subscription_plans`, which the gateway migrates separately for
  * SQLite, and `audit_logs`, which `migrateLOGDB` also creates when the log
  * database is the primary one. `logTables` is the narrow schema for a separate

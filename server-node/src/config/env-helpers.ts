@@ -1,7 +1,7 @@
 /**
- * Port of `common/env.go` and the environment part of `common/init.go`.
+ * And the environment part of.
  *
- * Go treats an empty string as unset, and a value it cannot parse falls back to
+ * The original implementation treats an empty string as unset, and a value it cannot parse falls back to
  * the default with a `[SYS]` error line naming the variable. Both behaviors are
  * reproduced because operators set these through `.env`, Docker, and Kubernetes
  * alike, and a silently ignored typo is worse than a loud default.

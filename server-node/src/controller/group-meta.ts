@@ -1,6 +1,6 @@
 /**
- * Port of `controller/group.go` (GetGroups) and `controller/prefill_group.go`
- * plus `model/prefill_group.go`.
+ * (GetGroups) and
+ * plus.
  */
 
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
@@ -164,7 +164,7 @@ export class GroupMetaController {
         apiErrorT(res, 'Group name already exists');
         return;
       }
-      // GORM `Save` writes every column from the payload, including the
+      // The ORM `Save` writes every column from the payload, including the
       // timestamps the client sent; absent client timestamps stay zero.
       await db.prefillGroup.update({
         where: { id: group.id },

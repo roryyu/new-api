@@ -1,13 +1,13 @@
 /**
- * The engine-level middleware chain of `main.go`, in registration order:
+ * The engine-level middleware chain of the original gateway, in registration order:
  * `middleware.RequestId()`, `middleware.Version()`, `middleware.I18n()`, then
  * the formatter installed by `middleware.SetUpLogger()`.
  *
- * `PanicRecover` is registered before these in Go; in Nest that outer layer is
+ * `PanicRecover` is registered before these; in Nest that outer layer is
  * the global exception filter, so it does not appear here.
  *
  * Deliberately absent: the global gzip middleware is commented out in
- * `main.go` because it breaks SSE, so the port must not enable it either.
+ * The original gateway because it breaks SSE, so the port must not enable it either.
  */
 
 import { NextFunction, Request, Response } from 'express';

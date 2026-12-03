@@ -1,6 +1,6 @@
 /**
- * controller/channel.go's Ollama handlers and relay/channel/ollama's model
- * pull/delete/version calls. Go runs these through a plain http.Client (no
+ * Ollama handlers and relay/channel/ollama's model
+ * pull/delete/version calls. The original implementation runs these through a plain http.Client (no
  * channel proxy or TLS settings), so the service uses the runtime's fetch
  * directly and mirrors the original timeouts and error strings.
  */
@@ -51,7 +51,7 @@ export class OllamaOpsService {
     if (!successful) throw new Error('model pull did not complete: no success status received');
   }
 
-  /** `ollama.DeleteOllamaModel` — no client timeout in Go, mirrored here. */
+  /** `ollama.DeleteOllamaModel` — no client timeout, mirrored here. */
   async deleteModel(channel: Channel, modelName: string, signal?: AbortSignal): Promise<void> {
     const response = await requestPlain(channelBaseURL(channel), 'DELETE', '/api/delete', ollamaHeaders(channel), Buffer.from(marshal({ name: modelName })), signal, 0)
       .catch((error: unknown) => { throw wrapRequestError(error); });
@@ -141,7 +141,7 @@ function decodePullProgress(line: string): OllamaPullProgress | null {
   return progress;
 }
 
-/** Re-marshals with the Go struct's `omitempty` semantics for the SSE frame. */
+/** Re-marshals with the original implementation struct's `omitempty` semantics for the SSE frame. */
 function marshalPullProgress(progress: OllamaPullProgress): Buffer {
   return Buffer.from(marshal({
     status: progress.status,

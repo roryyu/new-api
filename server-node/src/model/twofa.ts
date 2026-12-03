@@ -18,7 +18,7 @@ import { publishUserCache } from './auth-cache-port';
 import { validateAuthSessionWithTx } from './user-session';
 import { lockForUpdate } from './sql-lock';
 
-/** `model/errors.go:29` `ErrTwoFANotEnabled` — the factor is absent or disabled. */
+/** `ErrTwoFANotEnabled` — the factor is absent or disabled. */
 export class TwoFANotEnabledError extends Error {
   constructor() {
     super('two-factor authentication is not enabled');
@@ -26,7 +26,7 @@ export class TwoFANotEnabledError extends Error {
   }
 }
 
-/** `model/twofa_enrollment.go:12` `ErrTwoFASetupInvalid`. */
+/** `ErrTwoFASetupInvalid`. */
 export class TwoFASetupInvalidError extends Error {
   constructor() {
     super('The two-factor setup has expired or changed. Start setup again.');
@@ -34,7 +34,7 @@ export class TwoFASetupInvalidError extends Error {
   }
 }
 
-/** `model/twofa_enrollment.go:13` `ErrTwoFACodeInvalid`. */
+/** `ErrTwoFACodeInvalid`. */
 export class TwoFACodeInvalidError extends Error {
   constructor() {
     super('The authenticator code is incorrect.');
@@ -239,7 +239,7 @@ function mapTwoFA(row: {
 }
 
 /**
- * `model/twofa.go:144` `replaceBackupCodesWithTx`. GORM's plain `Delete` is a
+ * `replaceBackupCodesWithTx`. The ORM's plain `Delete` is a
  * soft delete on this model, so the retired hashes are stamped rather than
  * dropped — `validateBackupCode` only reads live rows, which is what makes a
  * replaced code stop working.
@@ -266,7 +266,7 @@ export async function replaceBackupCodesWithTx(
   }
 }
 
-/** `model/twofa.go:231` `GetUnusedBackupCodeCount`. */
+/** `GetUnusedBackupCodeCount`. */
 export async function getUnusedBackupCodeCount(
   executor: Prisma.TransactionClient,
   userId: number,
@@ -275,7 +275,7 @@ export async function getUnusedBackupCodeCount(
 }
 
 /**
- * `model/twofa.go:166` `ReplaceBackupCodesForSession`: recovery credentials and
+ * `ReplaceBackupCodesForSession`: recovery credentials and
  * the user's authentication version move together in one transaction, so a
  * session that authorised the change is the only thing that can still be valid.
  */
@@ -295,7 +295,7 @@ export async function replaceBackupCodesForSession(
 }
 
 /**
- * `model/twofa.go:243` `DisableTwoFAForSession`. The auth version is advanced
+ * `DisableTwoFAForSession`. The auth version is advanced
  * inside the transaction, which is what invalidates every access token issued
  * against the old security configuration.
  */
@@ -312,7 +312,7 @@ export async function disableTwoFAForSession(
 }
 
 /**
- * `model/twofa.go:239` `DisableTwoFAWithAuthVersion`, the administrative path
+ * `DisableTwoFAWithAuthVersion`, the administrative path
  * with no authorising session: the user row is locked instead, so the version
  * bump cannot race a concurrent change of the same account.
  */
@@ -330,7 +330,7 @@ export async function disableTwoFA(
   await publishUserCache(runner, userId);
 }
 
-/** `model/twofa.go:340` `GetTwoFAStats`, the administrator's coverage view. */
+/** `GetTwoFAStats`, the administrator's coverage view. */
 export async function twoFAStats(
   executor: Prisma.TransactionClient,
 ): Promise<{ total_users: number; enabled_users: number; enabled_rate: string }> {
@@ -345,8 +345,8 @@ export async function twoFAStats(
 }
 
 /**
- * `model/twofa.go:256-269`: the enabled factor row, locked, then removed with
- * its recovery codes. Both deletes are `Unscoped()` in Go — a disabled factor
+ * The enabled factor row, locked, then removed with
+ * its recovery codes. Both deletes are `Unscoped` — a disabled factor
  * must leave no hash a former backup code could still be checked against.
  */
 async function removeTwoFA(
@@ -361,7 +361,7 @@ async function removeTwoFA(
 }
 
 /**
- * `model/twofa.go:180` and `:257`: lock the account's factor rows and refuse an
+ * And `:257`: lock the account's factor rows and refuse an
  * account with no enabled factor. SQLite takes no `FOR UPDATE`, and a boolean
  * bound in raw SQL is normalised differently by each driver, so the enabled test
  * is the delegate read that follows the lock rather than the lock predicate.

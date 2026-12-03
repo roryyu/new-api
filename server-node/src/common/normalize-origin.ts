@@ -1,11 +1,11 @@
 /**
- * Port of `common.NormalizeOrigin` — the validator behind
+ * `common.NormalizeOrigin` — the validator behind
  * `SESSION_COOKIE_TRUSTED_URL`. Only an exact scheme/host/effective-port origin
  * is accepted, because the browser sends an Origin header in that shape and a
  * wildcard or path in the allowlist would silently never match.
  */
 
-/** Go's `fmt.Errorf` texts, which reach an operator as startup failures. */
+/** The original implementation's `fmt.Errorf` texts, which reach an operator as startup failures. */
 export class OriginError extends Error {}
 
 function fail(message: string): never {
@@ -22,7 +22,7 @@ export function normalizeOrigin(raw: string): string {
   try {
     url = new URL(value);
   } catch (error) {
-    // Go parses `https://` and `https://:8443` into a URL whose host is empty
+    // The original implementation parses `https://` and `https:// ` into a URL whose host is empty
     // and rejects them in its host checks, while a WHATWG URL refuses to parse
     // them at all. The same reasons are applied to the authority text here.
     const authority = /^https?:\/\/([^/?#]*)/i.exec(value)?.[1];
@@ -30,7 +30,7 @@ export function normalizeOrigin(raw: string): string {
       if (authority === '') fail('origin must contain only scheme and host');
       if (authority.startsWith(':')) fail('origin host is empty');
     }
-    // Go's `url.Parse` accepts anything that carries a scheme and rejects only
+    // The original implementation's `url.Parse` accepts anything that carries a scheme and rejects only
     // a malformed one, so a string without an `http`/`https` prefix is not a
     // parse failure there — it is a scheme the caller did not ask for.
     if (/^https?:\/\//i.test(value)) {
@@ -47,14 +47,14 @@ export function normalizeOrigin(raw: string): string {
   }
   if (url.pathname !== '' && url.pathname !== '/') fail('origin must contain only scheme and host');
 
-  // WHATWG URL keeps the brackets around an IPv6 host; Go's `Hostname()` drops
+  // WHATWG URL keeps the brackets around an IPv6 host; the original implementation's `Hostname` drops
   // them, and `net.JoinHostPort` adds them back, so they are dropped here too.
   const wrapped = url.hostname.startsWith('[') && url.hostname.endsWith(']');
   const hostname = (wrapped ? url.hostname.slice(1, -1) : url.hostname).toLowerCase();
   if (hostname === '' || hostname.includes('*')) fail('origin host is empty');
 
   // `URL.port` is already empty for a scheme's default port, which is the same
-  // elision Go performs before it calls `net.JoinHostPort`.
+  // elision the original implementation performs before it calls `net.JoinHostPort`.
   const port = url.port;
   const host = hostname.includes(':') ? `[${hostname}]` : hostname;
   return port === '' ? `${scheme}://${host}` : `${scheme}://${host}:${port}`;

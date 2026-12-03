@@ -79,7 +79,6 @@
   "Epay webhook signature verification failed path=%q client_ip=%s verify_error=%q": "易支付 webhook 验签失败 path=%q client_ip=%s verify_error=%q",
   "Epay webhook signature verification failed path=%q client_ip=%s verify_status=false": "易支付 webhook 验签失败 path=%q client_ip=%s verify_status=false",
   "Epay webhook signature verified trade_no=%s callback_type=%s trade_status=%s client_ip=%s verify_info=%q": "易支付 webhook 验签成功 trade_no=%s callback_type=%s trade_status=%s client_ip=%s verify_info=%q",
-  "Error getting sql.DB from GORM: %v": "从 GORM 取得 sql.DB 失败: %v",
   "Error pinging DB: %v": "数据库 ping 失败: %v",
   "Error: Failed to decode base64 string": "base64 字符串解码失败",
   "FRONTEND_BASE_URL is ignored on master node": "当前是主节点，FRONTEND_BASE_URL 设置已忽略",

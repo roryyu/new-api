@@ -1,5 +1,5 @@
 /**
- * Port of the ClickHouse half of `model/main.go` and `model/audit_log.go`.
+ * The ClickHouse half.
  *
  * ClickHouse is a log destination, not the gateway's transactional store: the
  * two tables it holds are append-only, ordered for the dashboards' time range
@@ -7,7 +7,7 @@
  * this module emits DDL text instead of a Prisma schema — Prisma models a
  * relational store, and the shape it would produce is not the shape the gateway
  * created. `createTableSql` is therefore the compatibility surface: a cluster
- * upgraded from the Go gateway to this one must keep the same table, partitions
+ * upgraded from the original implementation gateway to this one must keep the same table, partitions
  * and ordering, or the historical rows stop being queryable.
  *
  * The TTL handling is the subtle part and is reproduced exactly: a positive
@@ -36,7 +36,7 @@ function clickHouseLogTtlClause(ttlDays: number): string {
   return expression === '' ? '' : `\nTTL ${expression}`;
 }
 
-/** `model/main.go:445` — the usage-log table, in the gateway's own column order. */
+/** The usage-log table, in the gateway's own column order. */
 export function clickHouseLogCreateTableSql(ttlDays: number): string {
   return `
 CREATE TABLE IF NOT EXISTS logs (
@@ -67,7 +67,7 @@ ORDER BY (created_at, request_id)${clickHouseLogTtlClause(ttlDays)}`;
 }
 
 /**
- * `model/audit_log.go:255` — the audit table.
+ * The audit table.
  *
  * Deliberately without a TTL: an audit trail is retained independently of the
  * usage logs it sits next to, and the gateway says so in the same comment that
@@ -98,7 +98,7 @@ export function clickHouseCreateTableHasTtl(createTableSql: string): boolean {
  * scheme rewrite would post HTTP at a TCP port and fail as a server error far
  * from its cause, so the native schemes are refused here with what to configure
  * instead. This is a real constraint on an existing deployment: `LOG_SQL_DSN` has
- * to name the HTTP endpoint for this port of the gateway.
+ * To name the HTTP endpoint for this port of the gateway.
  */
 export function clickHouseClientUrl(dsn: string): string {
   if (dsn.startsWith('http://') || dsn.startsWith('https://')) return dsn;
@@ -118,7 +118,7 @@ async function showCreateTable(client: ClickHouseClient, table: string): Promise
 }
 
 /**
- * `model/main.go:414` `migrateClickHouseLogDB` plus the audit table, in the
+ * `migrateClickHouseLogDB` plus the audit table, in the
  * gateway's order: audit first, then the usage log and its TTL.
  */
 export async function migrateClickHouseLogDatabase(client: ClickHouseClient, ttlDays: number): Promise<void> {

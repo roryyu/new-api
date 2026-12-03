@@ -1,14 +1,14 @@
 /**
  * The seam between `model/user_session.ts` and the Redis session cache, the twin
- * of `auth-cache-port.ts` for `model/user_session.go`'s cache half.
+ * of `auth-cache-port.ts` for the cache half.
  *
  * The cache entry stores only the fields a session check reads. Refresh digests
- * are deliberately absent, exactly as in Go's `userSessionCacheEntry`: a cache
+ * are deliberately absent, exactly as in the original implementation's `userSessionCacheEntry`: a cache
  * snapshot can authorize an access JWT, but rotation and logout always go back to
  * the database row that owns the digests.
  *
  * With no registration — `RedisEnabled` false, or a unit test — every read is the
- * plain database path, which is Go's untuned branch.
+ * plain database path, which is the original implementation's untuned branch.
  */
 
 /** The subset of a session row a cache snapshot carries (`userSessionCacheEntry`). */
@@ -38,7 +38,7 @@ export type SessionCacheRead =
   | { kind: 'miss' };
 
 /**
- * `writeUserSessionCache`'s outcome for an active snapshot: `stale` is Go's
+ * `writeUserSessionCache`'s outcome for an active snapshot: `stale` is the original implementation's
  * `errUserSessionCacheObservationStale` (the captured deadline already passed;
  * the caller confirms against the database), `inactive` is the tombstone winning
  * the race.

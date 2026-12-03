@@ -1,7 +1,7 @@
 /**
- * Port of `controller/topup_stripe.go`, plus the order-status transitions of
- * `model/topup.go` (`UpdatePendingTopUpStatus`) and the subscription-order
- * completion probe of `model/subscription.go` that the Stripe, Creem and Waffo
+ * Plus the order-status transitions of
+ * (`UpdatePendingTopUpStatus`) and the subscription-order
+ * completion probe of that the Stripe, Creem and Waffo
  * Pancake webhooks share.
  *
  * The Stripe REST API is called directly through the outbound HTTP helper —
@@ -44,7 +44,7 @@ import type { Message } from '../../common/message';
 import { newMessage } from '../../common/message';
 import { formatQuota } from '../../logger/logger';
 
-/** The `setting` package vars of `setting/payment_stripe.go`, from option rows. */
+/** The `setting` package values, read from option rows. */
 export interface StripeSettings {
   apiSecret: string;
   webhookSecret: string;
@@ -83,7 +83,7 @@ export async function loadStripeSettings(executor: {
 }
 
 // ---------------------------------------------------------------------------
-// Availability (`controller/payment_webhook_availability.go`, Stripe half).
+// Availability (Stripe half).
 // ---------------------------------------------------------------------------
 
 /** `isStripeTopUpEnabled`. */
@@ -109,7 +109,7 @@ export async function isStripeWebhookEnabled(executor: Parameters<typeof loadStr
 }
 
 // ---------------------------------------------------------------------------
-// Money math (`controller/topup_stripe.go`).
+// Money math.
 // ---------------------------------------------------------------------------
 
 /** `getStripeMinTopup`. */
@@ -235,7 +235,7 @@ export interface StripeEvent {
   object: Record<string, unknown>;
 }
 
-/** Read one field of `data.object`, the Go `GetObjectValue` accessor. */
+/** Read one field of `data.object`, the `GetObjectValue` accessor. */
 export function stripeEventObjectValue(event: StripeEvent, key: string): string {
   const value = event.object[key];
   return typeof value === 'string' ? value : '';
@@ -321,14 +321,14 @@ export async function genStripeLink(
 }
 
 // ---------------------------------------------------------------------------
-// Order status transitions (`model/topup.go` / `model/subscription.go`).
+// Order status transitions.
 // ---------------------------------------------------------------------------
 
 /**
  * `model.UpdatePendingTopUpStatus`, `model.CompleteSubscriptionOrder` and
  * `model.ExpireSubscriptionOrder` all take the row lock before they read the
- * order (`lockForUpdate(tx)` in `model/topup.go:146`, `model/subscription.go:581`,
- * `:700`), which is what makes a replayed webhook credit or expire once. The
+ * order through `lockForUpdate(tx)`, which is what makes a replayed webhook
+ * credit or expire once. The
  * locked implementations live in `src/model/topup.ts` and are re-exported here
  * so callers of this module reach them through one door.
  */
@@ -388,7 +388,7 @@ export async function expireSubscriptionOrder(store: TopUpStore, tradeNo: string
 }
 
 // ---------------------------------------------------------------------------
-// Fulfilment (`model.Recharge` + `controller/topup_stripe.go` handlers).
+// Fulfilment (`model.Recharge` + handlers).
 // ---------------------------------------------------------------------------
 
 /**
@@ -458,7 +458,7 @@ export async function rechargeStripe(
 /**
  * `controller.fulfillOrder`: try the subscription order first, then the
  * top-up. The subscription payload carries customer, amount_total, the
- * upper-cased currency and the event type, as Go passes
+ * upper-cased currency and the event type, as the original implementation passes
  * `common.GetJsonString(payload)`.
  */
 export async function fulfillStripeOrder(

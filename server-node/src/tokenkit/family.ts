@@ -1,5 +1,5 @@
 /**
- * Port of the model-family half of `tokenkit/tokenkit.go`.
+ * The model-family half.
  */
 
 export enum Family {

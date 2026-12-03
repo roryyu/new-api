@@ -1,6 +1,5 @@
 /**
  * The conversion-loss policy and its error text against
- * `relaykit/types/conversion.go:43-75`.
  *
  * `Error()` composes the sentence an operator sees when a route refuses to
  * convert, and `RejectConversionLoss` decides whether that sentence is produced

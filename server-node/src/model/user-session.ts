@@ -1,5 +1,5 @@
 /**
- * Port of `model/user_session.go`: the server-side control plane behind every
+ * The server-side control plane behind every
  * dashboard access JWT.
  *
  * What the row is relied upon for, in the order the file states it:
@@ -50,7 +50,6 @@ import { UserSessionInactiveError } from './session-errors';
 
 export { UserSessionInactiveError } from './session-errors';
 
-/** `model/user_session.go:17-19`. */
 export const USER_SESSION_STATUS_ACTIVE = 'active';
 export const USER_SESSION_STATUS_REVOKED = 'revoked';
 /** The intermediate tombstone `writeUserSessionDenyFence` publishes before a commit. */
@@ -61,7 +60,6 @@ const USER_SESSION_REVOKE_BATCH_SIZE = 500;
 const USER_SESSION_CLEANUP_SCAN_LIMIT = 1000;
 const USER_SESSION_CLEANUP_BATCH_SIZE = 500;
 
-/** `model/user_session.go:29-35`. */
 export class UserSessionError extends Error {
   constructor(message: string) {
     super(message);
@@ -77,12 +75,12 @@ export class UserSessionInvalidError extends UserSessionError {
 }
 
 /**
- * `gorm.ErrRecordNotFound` for this table. It is deliberately not
+ * A not-found error for this table. It is deliberately not
  * `UserSessionInactiveError`: a row that cleanup deleted and a row that says
- * `revoked` are different facts, and Go keeps them apart — the dashboard middleware
- * maps `gorm.ErrRecordNotFound` to `AUTH_SESSION_REVOKED`
- * (`middleware/auth.go:398`) while the session controllers map it to
- * `AUTH_UNAUTHORIZED` (`controller/auth_session.go:165`).
+ * `revoked` are different facts, and the original implementation keeps them apart — the dashboard middleware
+ * maps a not-found error to `AUTH_SESSION_REVOKED`
+ * while the session controllers map it to
+ * `AUTH_UNAUTHORIZED`.
  */
 export class UserSessionNotFoundError extends UserSessionError {
   constructor() {
@@ -128,7 +126,7 @@ export class UserSessionIssuanceLimitError extends UserSessionError {
   }
 }
 
-/** `model/user_session.go:42-59`, with every `int64` narrowed to a JS number. */
+/** With every `int64` narrowed to a JS number. */
 export interface UserSessionRecord {
   sid: string;
   userId: number;
@@ -148,7 +146,7 @@ export interface UserSessionRecord {
   revokedReason: string;
 }
 
-/** What a caller supplies to issue a session; the rest is defaulted as Go defaults it. */
+/** What a caller supplies to issue a session; the rest is defaulted as the original implementation defaults it. */
 export interface UserSessionInput {
   sid: string;
   userId: number;
@@ -168,7 +166,7 @@ export interface UserSessionInput {
   previousValidUntil?: number;
 }
 
-/** The retention a cleanup pass is configured with, from `common/init.go:152-153`. */
+/** The retention a cleanup pass is configured with, from. */
 export interface UserSessionRetention {
   issuanceWindowSeconds: number;
   revokedRetentionDays: number;
@@ -180,7 +178,7 @@ export type UserSessionRunner = Prisma.TransactionClient & {
 };
 
 /**
- * `model/user_session.go:143` `createUserSessionWithTx`. Go fills the struct it
+ * `createUserSessionWithTx`. The original implementation fills the struct it
  * was handed and the caller reads the defaults back off it, so the ported form
  * returns the row it wrote instead.
  */
@@ -279,13 +277,13 @@ export async function createUserSessionFromLoginFlow(
     );
     return getUserSessionBySID(tx, session.sid);
   });
-  // `model/login_verification.go:89`: publish only after the transaction commits.
+  // publish only after the transaction commits.
   await publishCreatedUserSession(runner, created);
   return created;
 }
 
 /**
- * `model/user_session.go:179` `CountActiveUserSessions`.
+ * `CountActiveUserSessions`.
  */
 export async function countActiveUserSessions(
   executor: UserSessionExecutor,
@@ -300,7 +298,7 @@ export async function countActiveUserSessions(
 }
 
 /**
- * `model/user_session.go:195` `CountUserSessionsCreatedSince`. Counts every row
+ * `CountUserSessionsCreatedSince`. Counts every row
  * ever issued regardless of its current status, so an issued-then-revoked burst
  * still counts against the issuance limit. A `userId` of 0 is the global count.
  */
@@ -319,7 +317,7 @@ export async function countUserSessionsCreatedSince(
 }
 
 /**
- * `model/user_session.go:208` `GetUserSessionBySID`, whose `gorm.ErrRecordNotFound`
+ * `GetUserSessionBySID`, whose not-found error
  * the port reports as `UserSessionNotFoundError`.
  */
 export async function getUserSessionBySID(
@@ -333,7 +331,7 @@ export async function getUserSessionBySID(
 }
 
 /**
- * `model/user_session.go:221` `GetUserSessionCached`: a trusted snapshot answers
+ * `GetUserSessionCached`: a trusted snapshot answers
  * first, a deny tombstone is final, and everything else reads the row and then
  * refreshes the cache. The deadline is captured before that read so a slow query
  * cannot publish a snapshot with a fresher lease than the fence that authorized it.
@@ -421,7 +419,7 @@ function logSessionCacheFailure(action: string, error: unknown): void {
 
 /**
  * `writeUserSessionCache` for an active snapshot. A Redis failure is reported as
- * `error` so the caller can log and continue, matching Go's per-site handling.
+ * `error` so the caller can log and continue, matching the original implementation's per-site handling.
  */
 async function writeActiveSessionCache(
   session: UserSessionRecord,
@@ -461,7 +459,7 @@ async function denySessionCache(
 }
 
 /**
- * `model/user_session.go:382` `confirmUserSessionActiveSnapshot`: the stale-write
+ * `confirmUserSessionActiveSnapshot`: the stale-write
  * fallback re-reads the exact row the caller believes is active.
  */
 async function confirmUserSessionActiveSnapshot(
@@ -509,7 +507,7 @@ export async function publishCreatedUserSession(
   if (result === 'inactive') throw new UserSessionInactiveError();
 }
 
-/** The three conditions a live session must satisfy, as every Go path states them. */
+/** The three conditions a live session must satisfy, as every the original implementation path states them. */
 function isUsable(session: UserSessionRecord, now: number): boolean {
   return (
     session.status === USER_SESSION_STATUS_ACTIVE &&
@@ -519,7 +517,7 @@ function isUsable(session: UserSessionRecord, now: number): boolean {
 }
 
 /**
- * `model/user_session.go:417` `ListActiveUserSessions`. The current session is
+ * `ListActiveUserSessions`. The current session is
  * listed first even though it also matches the second query, and the list is
  * capped, because this is rendered in the account page of a session that may
  * have been issued on a shared machine.
@@ -557,7 +555,7 @@ export async function listActiveUserSessions(
 }
 
 /**
- * `model/user_session.go:473` `RotateUserSessionRefresh`.
+ * `RotateUserSessionRefresh`.
  *
  * The UPDATE carries the digest it expects in its own `WHERE`, so two concurrent
  * refreshes of one session cannot both win. A loser that recognises its token as
@@ -637,7 +635,7 @@ export async function rotateUserSessionRefresh(
     if (at <= session.previousValidUntil) throw new UserSessionRefreshRaceError(session);
 
     // Publish the deny fence before the revoke so a concurrent rotation cannot
-    // write an active snapshot over the tombstone (`model/user_session.go:538`).
+    // write an active snapshot over the tombstone.
     await denySessionCache(session, USER_SESSION_STATUS_REVOKING, at, 'refresh_reuse');
     const revoked = await executor.userSession.updateMany({
       where: {
@@ -663,7 +661,7 @@ export async function rotateUserSessionRefresh(
 }
 
 /**
- * `model/user_session.go:566` `RevokeUserSession`, the logout of a caller who is
+ * `RevokeUserSession`, the logout of a caller who is
  * already authenticated by its access token. A missing or already-dead row is not
  * an error: the caller wanted the session gone and it is gone.
  */
@@ -677,13 +675,13 @@ export async function revokeUserSession(
   if (userId <= 0 || sid === '') throw new UserSessionInvalidError();
   const now = Math.floor(Date.now() / 1000);
   const candidate = await runner.userSession.findFirst({ where: { sid, user_id: userId } });
-  // Go answers `gorm.ErrRecordNotFound` with `(false, nil)`: the caller wanted
+  // The original implementation answers a not-found error with `(false, nil)`: the caller wanted
   // the session gone, and a row that is not there is gone.
   if (!candidate) return false;
   const candidateSession = mapUserSession(candidate);
   if (!isUsable(candidateSession, now)) return false;
 
-  // `model/user_session.go:581`: the deny fence is published before the commit so
+  // the deny fence is published before the commit so
   // a concurrent cache fill cannot re-activate the row this revoke is closing.
   await denySessionCache(candidateSession, USER_SESSION_STATUS_REVOKING, now, reason);
 
@@ -710,7 +708,7 @@ export async function revokeUserSession(
 }
 
 /**
- * `model/user_session.go:622` `RevokeUserSessionByRefreshHash`, for a logout that
+ * `RevokeUserSessionByRefreshHash`, for a logout that
  * is authenticated only by the HttpOnly refresh cookie. Possession of a session
  * id is deliberately not enough: the presented digest must be the current one, or
  * the immediately previous one while its grace window is still open.
@@ -737,7 +735,7 @@ export async function revokeUserSessionByRefreshHash(
       now <= session.previousValidUntil &&
       hmacEqual(session.previousRefreshHash, presentedHash);
     if (!validCurrent && !validPrevious) return false;
-    // `model/user_session.go:645`: the fence is inside the transaction but Redis
+    // the fence is inside the transaction but Redis
     // is not transactional, so it is visible before this commit completes.
     await denySessionCache(session, USER_SESSION_STATUS_REVOKING, now, reason);
     const result = await tx.userSession.updateMany({
@@ -755,7 +753,7 @@ export async function revokeUserSessionByRefreshHash(
 }
 
 /**
- * `model/user_session.go:678` `AdvanceUserSessionAuthVersion`. Keeps one browser
+ * `AdvanceUserSessionAuthVersion`. Keeps one browser
  * session across a user-level security-version change, and bumps the per-session
  * version too, so an access JWT minted before the change is dead even though the
  * session id survives.
@@ -779,7 +777,7 @@ export async function advanceUserSessionAuthVersion(
     throw new UserSessionInvalidError();
   }
   const now = Math.floor(Date.now() / 1000);
-  // `model/user_session.go:684`: the cache deadline is captured before the
+  // the cache deadline is captured before the
   // transaction, so a slow commit cannot stretch the snapshot past its budget.
   const deadline = sessionCachePort()?.deadlineMs() ?? 0;
   const session = await runner.$transaction(async (tx) => {
@@ -817,7 +815,7 @@ export async function advanceUserSessionAuthVersion(
       lastActiveAt: next.last_active_at,
     };
   });
-  // `model/user_session.go:721`: a stale observation re-confirms the row, and a
+  // a stale observation re-confirms the row, and a
   // tombstone that beat this write means the session died mid-update.
   const written = await writeActiveSessionCache(session, deadline, 'update the advanced');
   if (written === 'stale') {
@@ -828,7 +826,7 @@ export async function advanceUserSessionAuthVersion(
   return session;
 }
 
-/** `model/user_session.go:726` `RevokeOtherUserSessions`. */
+/** `RevokeOtherUserSessions`. */
 export function revokeOtherUserSessions(
   runner: UserSessionRunner,
   engine: DatabaseEngine,
@@ -839,7 +837,7 @@ export function revokeOtherUserSessions(
   return revokeUserSessions(runner, engine, userId, currentSid, reason);
 }
 
-/** `model/user_session.go:730` `RevokeAllUserSessions`. */
+/** `RevokeAllUserSessions`. */
 export function revokeAllUserSessions(
   runner: UserSessionRunner,
   engine: DatabaseEngine,
@@ -850,7 +848,7 @@ export function revokeAllUserSessions(
 }
 
 /**
- * `model/user_session.go:734` `revokeUserSessions`. Batched, and each batch
+ * `revokeUserSessions`. Batched, and each batch
  * revokes only rows it locked and re-read as active, so a session created while
  * this runs is not silently killed and a row another path already revoked is not
  * counted twice.
@@ -879,7 +877,7 @@ async function revokeUserSessions(
     });
     if (candidates.length === 0) return total;
     const candidateSessions = candidates.map(mapUserSession);
-    // `model/user_session.go:791`: every candidate gets a deny fence before the
+    // every candidate gets a deny fence before the
     // batch commit, so a concurrent fill cannot resurrect a row this pass closes.
     for (const candidate of candidateSessions) {
       await denySessionCache(candidate, USER_SESSION_STATUS_REVOKING, now, reason);
@@ -918,7 +916,7 @@ async function revokeUserSessions(
 }
 
 /**
- * `model/user_session.go:802` `DeleteExpiredUserSessions`. A revoked row is kept
+ * `DeleteExpiredUserSessions`. A revoked row is kept
  * until its own retention has passed as well, but only when it actually says it
  * was revoked — a row that is expired with no revoke stamp is history, not
  * evidence, and goes.
@@ -934,7 +932,7 @@ export async function deleteExpiredUserSessions(
   await deleteExpiredUserSessionsBefore(executor, at, issuanceCutoff, revokedBefore);
 }
 
-/** `model/user_session.go:810` `DeleteOldRevokedUserSessions`. */
+/** `DeleteOldRevokedUserSessions`. */
 export async function deleteOldRevokedUserSessions(
   executor: UserSessionExecutor,
   now: number,
@@ -946,7 +944,7 @@ export async function deleteOldRevokedUserSessions(
   await deleteRevokedUserSessionsBefore(executor, revokedBefore, issuanceCutoff);
 }
 
-/** The Go guard in `model/user_session.go:802-807`: refuse to delete under an unset retention. */
+/** The original implementation guard in: refuse to delete under an unset retention. */
 function normalizeCleanupNow(now: number, retention: UserSessionRetention): number {
   if (retention.revokedRetentionDays <= 0 || retention.issuanceWindowSeconds <= 0) {
     throw new UserSessionInvalidError();
@@ -1015,8 +1013,8 @@ function batches(sids: string[], size: number): string[][] {
 }
 
 /**
- * `model/user_session.go:103` `ValidateAuthSessionWithTx`, which lives in
- * `auth_flow.go` in Go and is ported here because it is the session row that
+ * `ValidateAuthSessionWithTx`, which lives in
+ * and is ported here because it is the session row that
  * answers it. It re-reads both rows while the caller still holds their locks, so
  * a credential change and the invalidation of the session that authorised it
  * commit together or not at all.
@@ -1096,7 +1094,7 @@ interface UserSessionRow {
 }
 
 /**
- * `model/user_session.go:65` `AfterFind`, including the trim: Go reads a
+ * `AfterFind`, including the trim: the original implementation reads a
  * nullable `previous_refresh_hash` as a string and trims it, so a blank column is
  * `''` here too rather than a value every comparison must remember to guard.
  */

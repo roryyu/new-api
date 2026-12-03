@@ -1,5 +1,5 @@
 /**
- * The access log line `middleware/logger.go` writes.
+ * The access log line writes.
  *
  * The `[GIN]` prefix and column widths are what operators grep, so the shape is
  * reproduced instead of replaced by a structured logger.
@@ -29,7 +29,7 @@ function timeStamp(now: Date): string {
 }
 
 /**
- * Go logs `param.Path`, which is `url.URL.Path`: every escape decoded, `%2f`
+ * The original implementation logs `param.Path`, which is `url.URL.Path`: every escape decoded, `%2f`
  * included. WHATWG `URL.pathname` keeps `%2F` in place, so decoding is done
  * here instead, and an escape that cannot be decoded is logged as it arrived.
  */
@@ -42,7 +42,7 @@ function decodedPath(rawPath: string): string {
 }
 
 /**
- * Go logs the OAuth query dropped, the escaped path plus a re-encoded and
+ * The original implementation logs the OAuth query dropped, the escaped path plus a re-encoded and
  * masked query when there is one, and the decoded path otherwise.
  */
 export function loggedPath(rawUrl: string): string {
@@ -55,7 +55,7 @@ export function loggedPath(rawUrl: string): string {
   if (path.startsWith('/api/oauth/') || path.startsWith('/oauth/')) return path;
   if (rawQuery === '') return path;
   const params = new URLSearchParams(rawQuery);
-  // `redactTaskArtifactAccessQuery` runs before logging in Go and deletes the
+  // `redactTaskArtifactAccessQuery` runs before logging and deletes the
   // capability from the URL, so an artifact route never logs it at all.
   if (isTaskArtifactContentPath(path)) params.delete(TASK_ARTIFACT_ACCESS_QUERY);
   const query = encodeGoQuery(params);

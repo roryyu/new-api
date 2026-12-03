@@ -1,5 +1,5 @@
 /**
- * `service/file_decoder.go` — naming a file's MIME type from a URL, and the
+ * Naming a file's MIME type from a URL, and the
  * extension table the gateway falls back to.
  *
  * `GetFileTypeFromUrl` exists so a request that only needs to know what a URL
@@ -8,7 +8,7 @@
  * then 8, 24 and 64 KiB. Those checkpoints are observable behaviour, not an
  * implementation detail: a payload that is text for its first 512 bytes and binary
  * afterwards is reported as `text/plain; charset=utf-8`, because the decision is
- * made at the checkpoint that first succeeded, exactly as Go decides it.
+ * made at the checkpoint that first succeeded, exactly as the original implementation decides it.
  *
  * The order of the checks is the contract. A `Content-Type` of
  * `application/octet-stream` is treated as no answer at all, so a server that
@@ -47,7 +47,7 @@ export function mimeTypeFromContentDisposition(contentDisposition: string): stri
   for (const part of contentDisposition.split(';')) {
     const trimmed = part.trim();
     if (!trimmed.toLowerCase().startsWith('filename=')) continue;
-    // Go tests the prefix case-insensitively but trims it from the original text,
+    // The original implementation tests the prefix case-insensitively but trims it from the original text,
     // so an uppercase `FILENAME=` keeps its name intact and rarely resolves.
     const raw = trimmed.startsWith('filename=') ? trimmed.slice('filename='.length) : trimmed;
     let name = raw.trim();
@@ -120,7 +120,7 @@ export function getMimeTypeByExtension(ext: string): string {
 /**
  * `GetFileTypeFromUrl` — a download whose body is only read until something
  * identifies the file. The URL in the failure line is unmasked because it is the
- * server log an operator needs to find the origin; Go writes the same line.
+ * server log an operator needs to find the origin; the original implementation writes the same line.
  */
 export async function getFileTypeFromUrl(
   req: Request | null,
@@ -186,7 +186,7 @@ async function sniffFileType(req: Request | null, response: IncomingMessage): Pr
       try {
         next = await iterator.next();
       } catch {
-        ended = true; // Go ignores the read error and judges what it already has
+        ended = true; // The original implementation ignores the read error and judges what it already has
         break;
       }
       if (next.done === true) {
@@ -229,7 +229,7 @@ async function sniffFileType(req: Request | null, response: IncomingMessage): Pr
 }
 
 /**
- * `GetFileBase64FromUrl` — deprecated in Go in favour of `GetBase64Data` with a
+ * `GetFileBase64FromUrl` — deprecated in favour of `GetBase64Data` with a
  * URL file source, kept because the older task-artifact callers still read the
  * `LocalFileData` shape.
  */

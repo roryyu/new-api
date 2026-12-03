@@ -1,6 +1,6 @@
 /**
- * Port of `controller/system_info.go`: instance registry reads and stale-node
- * cleanup, plus `service/node_sync.go:GetNodeSyncStatus` for the per-node
+ * Instance registry reads and stale-node
+ * cleanup, plus `GetNodeSyncStatus` for the per-node
  * sync-topic report.
  */
 

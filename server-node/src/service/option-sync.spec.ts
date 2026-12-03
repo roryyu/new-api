@@ -69,11 +69,11 @@ describe('OptionSyncService', () => {
   it('reports read failures without throwing', async () => {
     const sync = new OptionSyncService(fakeDatabase([], true), fakeNodeSync().service, fakeModuleRef({}));
     await expect(sync.loadOptionsFromDatabase()).rejects.toThrow('database down');
-    // The boot path swallows it the way Go's InitOptionMap logs and continues.
+    // The boot path swallows it the way the original implementation's InitOptionMap logs and continues.
     await sync['loadOnce']();
   });
 
-  it('registers the cross-node reloads of main.go', async () => {
+  it('registers the cross-node reloads of the original gateway', async () => {
     const { service: nodeSync, topics } = fakeNodeSync();
     const invalidate = jest.fn<() => void>(() => undefined);
     const purgePlans = jest.fn<(planId: number) => void>(() => undefined);

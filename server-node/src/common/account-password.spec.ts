@@ -4,12 +4,11 @@
  *
  * Published vectors pin the primitives: the Argon2id tag of RFC 9106 section 5.3
  * and the bcrypt digest published for `abc123xyz` at cost 12. Node's
- * `crypto.argon2` and `bcryptjs` must reproduce both byte for byte, because Go's
+ * `crypto.argon2` and `bcryptjs` must reproduce both byte for byte, because the original implementation's
  * `argon2.IDKey` and `bcrypt.CompareHashAndPassword` do.
  *
- * The case tables come from Go's own
+ * The case tables come from the original implementation's own
  * `TestSecurityAccountPasswordPolicyAndHashCompatibility`
- * (`controller/security_account_test.go:503`).
  */
 
 import { argon2Sync } from 'node:crypto';
@@ -48,7 +47,7 @@ it('reproduces the RFC 9106 5.3 Argon2id tag', () => {
   );
 });
 
-it('reproduces the published bcrypt digest through the Go $2a$ prefix', () => {
+it('reproduces the published bcrypt digest through the original implementation $2a$ prefix', () => {
   expect(
     validateBcryptPasswordSync(
       'abc123xyz',
@@ -88,7 +87,7 @@ it('rejects bcrypt plaintext over 72 UTF-8 bytes instead of verifying a truncate
 });
 
 describe('account password policy', () => {
-  // The table Go asserts in security_account_test.go:508, copied verbatim.
+  // The table the original test asserts, copied verbatim.
   const cases: { name: string; password: string; valid: boolean }[] = [
     { name: 'common password accepted', password: 'password123', valid: true },
     { name: 'short', password: 'seven77', valid: false },
@@ -119,7 +118,7 @@ describe('argon2id reader strictness', () => {
   const key = 'A'.repeat(43);
 
   it('accepts only the version, parameters and encodings this application writes', () => {
-    // Go rejects the first three in security_account_test.go:538. The rest are the
+    // The original implementation rejects the first three in The rest are the
     // cheaper-work and smuggled-encoding shapes a tampered row could try: a stored
     // value must never choose its own cost parameters.
     for (const invalid of [
@@ -139,7 +138,7 @@ describe('argon2id reader strictness', () => {
     }
   });
 
-  it('recomputes the stored key with the parameters Go writes', async () => {
+  it('recomputes the stored key with the parameters the original implementation writes', async () => {
     // Pins writer and reader to m=19456,t=2,p=1, a 16-byte salt, a 32-byte key and
     // RawStd base64: the key is recomputed here from the salt inside the string the
     // writer produced, using the primitive directly.

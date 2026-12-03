@@ -1,13 +1,12 @@
 /**
- * `relaykit/dto/gemini.go` — the Gemini DTO behaviour against Go.
+ * The Gemini DTO behaviour against the original implementation.
  *
- * The three Go suites in `relaykit/dto/` are transcribed here:
- * `gemini_response_test.go`, `gemini_isstream_test.go` and
- * `gemini_generation_config_test.go`. The generation-config cases asserted
+ * The three the original implementation suites in `relaykit/dto/` are transcribed here:
+ *The generation-config cases asserted
  * object membership because they came from a marshal round-trip; this port keeps
  * wire keys in the orchestrator's field tables, so the same inputs are checked as
- * parsed values instead. Everything after those covers behaviour Go leaves
- * empty, with the Go line cited where the expectation is not obvious.
+ * parsed values instead. Everything after those covers behaviour the original implementation leaves
+ * empty, with the original implementation line cited where the expectation is not obvious.
  */
 
 import {
@@ -45,7 +44,7 @@ import {
   marshalGeminiEmbeddingRequest,
 } from './gemini-wire';
 
-/** Go's `require.NoError`: a body that must parse. */
+/** The original implementation's `require.NoError`: a body that must parse. */
 function parseBody(text: string): unknown {
   return JSON.parse(text);
 }
@@ -62,7 +61,6 @@ const emptyUsageMetadata: GeminiUsageMetadata = {
   candidatesTokensDetails: [],
 };
 
-// gemini_response_test.go:11-28.
 describe('TestGeminiChatResponseUsageMetadataPresence', () => {
   it('missing', () => {
     const missing = geminiChatResponseFrom(parseBody(`{"candidates":[]}`));
@@ -90,7 +88,7 @@ describe('TestGeminiChatResponseUsageMetadataPresence', () => {
   });
 });
 
-// gemini_response_test.go:30 marshals an empty response and looks for the
+// marshals an empty response and looks for the
 // "usageMetadata" key. Serialisation belongs to the orchestrator's field
 // tables, so the invariant that table protects is asserted directly: the field
 // is always populated, even when the provider sent nothing.
@@ -101,7 +99,7 @@ describe('TestGeminiChatResponseMarshalKeepsUsageMetadataField', () => {
   });
 });
 
-// gemini_isstream_test.go:10-68. The URL is built as the Go test builds it:
+// The URL is built as the original implementation test builds it:
 // path plus "?" plus query, only when the query is non-empty.
 describe('TestGeminiChatRequest_IsStream', () => {
   it.each([
@@ -136,7 +134,7 @@ describe('TestGeminiChatRequest_IsStream', () => {
       expected: false,
     },
   ])('$name', ({ url, expected }) => {
-    // Go ignores the receiver entirely (gemini.go:164).
+    // The original implementation ignores the receiver entirely.
     expect(geminiChatRequestIsStream(undefined, url)).toBe(expected);
   });
 
@@ -145,7 +143,6 @@ describe('TestGeminiChatRequest_IsStream', () => {
   });
 });
 
-// gemini_generation_config_test.go:11-49.
 describe('TestGeminiChatGenerationConfigPreservesExplicitZeroValuesCamelCase', () => {
   const request = geminiChatRequestFrom(
     parseBody(
@@ -174,7 +171,6 @@ describe('TestGeminiChatGenerationConfigPreservesExplicitZeroValuesCamelCase', (
   });
 });
 
-// gemini_generation_config_test.go:51-89.
 describe('TestGeminiChatGenerationConfigPreservesExplicitZeroValuesSnakeCase', () => {
   const request = geminiChatRequestFrom(
     parseBody(
@@ -199,7 +195,7 @@ describe('TestGeminiChatGenerationConfigPreservesExplicitZeroValuesSnakeCase', (
 });
 
 describe('snake_case aliases outside generationConfig', () => {
-  it('accepts system_instruction and continuation_token (gemini.go:41-46)', () => {
+  it('accepts system_instruction and continuation_token', () => {
     const request = geminiChatRequestFrom(
       parseBody(
         '{"contents":[],"system_instruction":{"role":"system","parts":[{"text":"be brief"}]},' +
@@ -207,29 +203,29 @@ describe('snake_case aliases outside generationConfig', () => {
       ),
     );
     expect(request.systemInstructions).toEqual({ role: 'system', parts: [{ text: 'be brief' }] });
-    // The snake value wins because Go assigns it after the alias copy.
+    // The snake value wins because the original implementation assigns it after the alias copy.
     expect(request.continuationToken).toEqual({ t: 'abc' });
   });
 
-  it('falls back to camelCase when the snake alias is absent or null (gemini.go:41, 44)', () => {
+  it('falls back to camelCase when the snake alias is absent or null', () => {
     const request = geminiChatRequestFrom(
       parseBody(
         '{"contents":[],"systemInstruction":{"parts":[{"text":"hi"}]},' +
           '"system_instruction":null,"continuationToken":"tok","continuation_token":null}',
       ),
     );
-    // A JSON null decodes into a nil pointer, which Go's != nil test rejects.
+    // A JSON null decodes into a nil pointer, which the original implementation's!= nil test rejects.
     expect(request.systemInstructions).toEqual({ parts: [{ text: 'hi' }] });
     expect(request.continuationToken).toBe('tok');
   });
 
-  it('reads inline_data and mime_type on a part (gemini.go:372-379, 287-291)', () => {
+  it('reads inline_data and mime_type on a part', () => {
     expect(geminiPartFrom(parseBody('{"inline_data":{"mime_type":"image/png","data":"AAAA"}}'))).toEqual({
       inlineData: { mimeType: 'image/png', data: 'AAAA' },
     });
   });
 
-  it('keeps raw-message fields exactly as the provider sent them (gemini.go:343-351)', () => {
+  it('keeps raw-message fields exactly as the provider sent them', () => {
     const part = geminiPartFrom(
       parseBody(
         '{"text":"answer","thought":true,"thoughtSignature":"sig","videoMetadata":{"offsetSeconds":3},' +
@@ -247,7 +243,7 @@ describe('snake_case aliases outside generationConfig', () => {
     });
   });
 
-  it('reads partial function-call arguments kept for streaming resumption (gemini.go:301-312)', () => {
+  it('reads partial function-call arguments kept for streaming resumption', () => {
     const part = geminiPartFrom(
       parseBody(
         '{"functionCall":{"id":"call-1","name":"write","partialArgs":[' +
@@ -266,14 +262,14 @@ describe('snake_case aliases outside generationConfig', () => {
     });
   });
 
-  it('prefers media_processing over its camelCase sibling (gemini.go:377)', () => {
+  it('prefers media_processing over its camelCase sibling', () => {
     const both = geminiPartFrom(parseBody('{"mediaProcessing":{"a":1},"media_processing":{"b":2}}'));
     expect(both.mediaProcessing).toEqual({ b: 2 });
     const camelOnly = geminiPartFrom(parseBody('{"mediaProcessing":{"a":1}}'));
     expect(camelOnly.mediaProcessing).toEqual({ a: 1 });
   });
 
-  it('reads toolConfig and safetySettings (gemini.go:17-20, 51-72)', () => {
+  it('reads toolConfig and safetySettings', () => {
     const request = geminiChatRequestFrom(
       parseBody(
         '{"contents":[],"safetySettings":[{"category":"HARM_CATEGORY_HARASSMENT","threshold":"BLOCK_LOW_AND_ABOVE"}],' +
@@ -296,13 +292,13 @@ describe('snake_case aliases outside generationConfig', () => {
     });
   });
 
-  it('keeps cachedContent as the cache name the client sent (gemini.go:22)', () => {
+  it('keeps cachedContent as the cache name the client sent', () => {
     expect(geminiChatRequestFrom(parseBody('{"contents":[],"cachedContent":"cachedContents/abc"}')).cachedContent).toBe(
       'cachedContents/abc',
     );
   });
 
-  it('applies thinking_config snake aliases (gemini.go:241-251)', () => {
+  it('applies thinking_config snake aliases', () => {
     const config = geminiThinkingConfigFrom(
       parseBody('{"include_thoughts":true,"thinking_budget":7,"thinking_level":"high"}'),
     );
@@ -313,7 +309,7 @@ describe('snake_case aliases outside generationConfig', () => {
     });
   });
 
-  it('lets snake override camel per field in generationConfig (gemini.go:464-517)', () => {
+  it('lets snake override camel per field in generationConfig', () => {
     const config = geminiGenerationConfigFrom(
       parseBody(
         '{"topP":0.9,"top_p":0.1,"stopSequences":["a"],"stop_sequences":["b"],' +
@@ -345,7 +341,7 @@ describe('snake_case aliases outside generationConfig', () => {
     });
   });
 
-  it('ignores an empty or null snake slice, which Go tests with len() > 0 (gemini.go:476, 506)', () => {
+  it('ignores an empty or null snake slice, which the original implementation tests with len > 0', () => {
     const stops = geminiGenerationConfigFrom(parseBody('{"stopSequences":["a"],"stop_sequences":[]}'));
     expect(stops.stopSequences).toEqual(['a']);
     const modalities = geminiGenerationConfigFrom(parseBody('{"responseModalities":["TEXT"],"response_modalities":null}'));
@@ -355,7 +351,7 @@ describe('snake_case aliases outside generationConfig', () => {
 
 describe('GeminiChatRequest.GetTokenCountMeta', () => {
   // The combined text is what gets billed, so ordering is the assertion here.
-  it('joins system instruction then contents with newlines (gemini.go:84-95, 156)', () => {
+  it('joins system instruction then contents with newlines', () => {
     const request = geminiChatRequestFrom(
       parseBody(
         '{"systemInstruction":{"parts":[{"text":"sys"},{"text":""},{"text":"sys2"}]},' +
@@ -369,14 +365,14 @@ describe('GeminiChatRequest.GetTokenCountMeta', () => {
     });
   });
 
-  it('appends the function call name and its argument text (gemini.go:97-100)', () => {
+  it('appends the function call name and its argument text', () => {
     const request = geminiChatRequestFrom(
       parseBody('{"contents":[{"parts":[{"functionCall":{"name":"get_weather","args":{"city":"Oslo"}}}]}]}'),
     );
     expect(geminiChatRequestGetTokenCountMeta(request).combineText).toBe('get_weather\n{"city":"Oslo"}');
   });
 
-  it('sorts function response keys and keeps non-strings as JSON text (gemini.go:105-112)', () => {
+  it('sorts function response keys and keeps non-strings as JSON text', () => {
     const request = geminiChatRequestFrom(
       parseBody(
         '{"contents":[{"parts":[{"functionResponse":{"name":"lookup",' +
@@ -388,7 +384,7 @@ describe('GeminiChatRequest.GetTokenCountMeta', () => {
     expect(geminiChatRequestGetTokenCountMeta(request).combineText).toBe('lookup\nfirst\n3\nstriped');
   });
 
-  it('counts nested multimodal function-response parts (gemini.go:114-117)', () => {
+  it('counts nested multimodal function-response parts', () => {
     const request = geminiChatRequestFrom(
       parseBody(
         '{"contents":[{"parts":[{"functionResponse":{"name":"see","response":{},' +
@@ -400,14 +396,14 @@ describe('GeminiChatRequest.GetTokenCountMeta', () => {
     expect(meta.files?.[0]?.fileType).toBe('image');
   });
 
-  it('appends the raw tools text last (gemini.go:152-154)', () => {
+  it('appends the raw tools text last', () => {
     const request = geminiChatRequestFrom(
       parseBody('{"contents":[{"parts":[{"text":"hi"}]}],"tools":[{"functionDeclarations":[{"name":"f"}]}]}'),
     );
     expect(geminiChatRequestGetTokenCountMeta(request).combineText).toBe('hi\n[{"functionDeclarations":[{"name":"f"}]}]');
   });
 
-  it('maps each mime prefix to its file type (gemini.go:126-134)', () => {
+  it('maps each mime prefix to its file type', () => {
     const request = geminiChatRequestFrom(
       parseBody(
         '{"contents":[{"parts":[' +
@@ -418,7 +414,7 @@ describe('GeminiChatRequest.GetTokenCountMeta', () => {
           '{"inlineData":{"mimeType":"image/png","data":""}}]}]}',
       ),
     );
-    // The empty-data part yields no source and is skipped (gemini.go:120-122).
+    // The empty-data part yields no source and is skipped.
     expect(geminiChatRequestGetTokenCountMeta(request).files?.map((file) => file.fileType)).toEqual([
       'image',
       'audio',
@@ -427,7 +423,7 @@ describe('GeminiChatRequest.GetTokenCountMeta', () => {
     ]);
   });
 
-  it('lets a part mediaResolution level override the request-wide one (gemini.go:137-143)', () => {
+  it('lets a part mediaResolution level override the request-wide one', () => {
     const request = geminiChatRequestFrom(
       parseBody(
         '{"generationConfig":{"mediaResolution":"MEDIA_RESOLUTION_MEDIUM"},"contents":[{"parts":[' +
@@ -445,7 +441,7 @@ describe('GeminiChatRequest.GetTokenCountMeta', () => {
     ]);
   });
 
-  it('takes maxOutputTokens as maxTokens only when positive (gemini.go:79-81)', () => {
+  it('takes maxOutputTokens as maxTokens only when positive', () => {
     const metaFor = (generationConfig: string): number | undefined => {
       const request = geminiChatRequestFrom(parseBody(`{"generationConfig":${generationConfig}}`));
       return geminiChatRequestGetTokenCountMeta(request).maxTokens;
@@ -456,7 +452,7 @@ describe('GeminiChatRequest.GetTokenCountMeta', () => {
     expect(metaFor('{}')).toBe(0);
   });
 
-  it('supports a batch request through the requests array (gemini.go:15)', () => {
+  it('supports a batch request through the requests array', () => {
     const request = geminiChatRequestFrom(
       parseBody('{"requests":[{"contents":[{"parts":[{"text":"first"}]}]},{"contents":[{"parts":[{"text":"second"}]}]}]}'),
     );
@@ -473,17 +469,17 @@ describe('GeminiChatRequest GetTools / SetTools', () => {
     expect(geminiChatRequestGetTools(request)).toEqual([{ functionDeclarations: [{ name: 'a' }] }, { codeExecution: {} }]);
   });
 
-  it('wraps a single object tool in a list (gemini.go:191-198)', () => {
+  it('wraps a single object tool in a list', () => {
     const request = geminiChatRequestFrom(parseBody('{"tools":{"googleSearch":{},"urlContext":{}}}'));
     expect(geminiChatRequestGetTools(request)).toEqual([{ googleSearch: {}, urlContext: {} }]);
   });
 
-  it('yields nothing for absent or scalar tools (gemini.go:185-199)', () => {
+  it('yields nothing for absent or scalar tools', () => {
     expect(geminiChatRequestGetTools(geminiChatRequestFrom(parseBody('{}')))).toEqual([]);
     expect(geminiChatRequestGetTools(geminiChatRequestFrom(parseBody('{"tools":"text"}')))).toEqual([]);
   });
 
-  it('writes an empty list as [] so the field survives marshalling (gemini.go:204-206)', () => {
+  it('writes an empty list as [] so the field survives marshalling', () => {
     const request: GeminiChatRequest = { contents: [], generationConfig: {} };
     geminiChatRequestSetTools(request, []);
     expect(request.tools).toEqual([]);
@@ -493,7 +489,7 @@ describe('GeminiChatRequest GetTools / SetTools', () => {
 });
 
 describe('GeminiChatRequest.SetModelName', () => {
-  it('does nothing, because Gemini has no model field (gemini.go:179-181)', () => {
+  it('does nothing, because Gemini has no model field', () => {
     const request = geminiChatRequestFrom(parseBody('{"contents":[]}'));
     geminiChatRequestSetModelName(request, 'gemini-2.0-flash');
     expect(request).toEqual({ contents: [], generationConfig: {} });
@@ -501,7 +497,7 @@ describe('GeminiChatRequest.SetModelName', () => {
 });
 
 describe('GeminiInlineData.ToFileSource', () => {
-  it('returns null for a nil receiver or empty data (gemini.go:266-268)', () => {
+  it('returns null for a nil receiver or empty data', () => {
     expect(geminiInlineDataToFileSource(null)).toBeNull();
     expect(geminiInlineDataToFileSource(undefined)).toBeNull();
     expect(geminiInlineDataToFileSource({ mimeType: 'image/png', data: '' })).toBeNull();
@@ -539,9 +535,9 @@ describe('HasGeminiUsageMetadataTokens', () => {
   });
 });
 
-// Candidate and prompt-feedback reading, which the Go response test leaves out.
+// Candidate and prompt-feedback reading, which the original implementation response test leaves out.
 describe('GeminiChatResponse candidates and feedback', () => {
-  it('reads a candidate with its finish reason, index and safety ratings (gemini.go:524-531)', () => {
+  it('reads a candidate with its finish reason, index and safety ratings', () => {
     const response = geminiChatResponseFrom(
       parseBody(
         '{"candidates":[{"content":{"role":"model","parts":[{"text":"hi"}]},' +
@@ -558,12 +554,12 @@ describe('GeminiChatResponse candidates and feedback', () => {
     ]);
   });
 
-  it('keeps an explicit null finishReason absent rather than empty (gemini.go:526)', () => {
+  it('keeps an explicit null finishReason absent rather than empty', () => {
     const response = geminiChatResponseFrom(parseBody('{"candidates":[{"content":{},"finishReason":null}]}'));
     expect(response.candidates[0].finishReason).toBeUndefined();
   });
 
-  it('reads grounding metadata and prompt feedback (gemini.go:533-543, 550-553)', () => {
+  it('reads grounding metadata and prompt feedback', () => {
     const response = geminiChatResponseFrom(
       parseBody(
         '{"promptFeedback":{"safetyRatings":[],"blockReason":"PROHIBITED_CONTENT"},' +
@@ -584,11 +580,11 @@ describe('GeminiChatResponse candidates and feedback', () => {
 });
 
 describe('GeminiChatResponse.GetUsageMetadata', () => {
-  it('returns nil for a nil response (gemini.go:589-591)', () => {
+  it('returns nil for a nil response', () => {
     expect(geminiChatResponseGetUsageMetadata(null)).toBeNull();
   });
 
-  it('returns the metadata when tokens exist even without the presence flag (gemini.go:592)', () => {
+  it('returns the metadata when tokens exist even without the presence flag', () => {
     const response = geminiChatResponseFrom(parseBody('{}'));
     response.hasUsageMetadata = false;
     response.usageMetadata = { ...emptyUsageMetadata, totalTokenCount: 9 };
@@ -597,19 +593,19 @@ describe('GeminiChatResponse.GetUsageMetadata', () => {
 });
 
 describe('embedding requests', () => {
-  it('never reports streaming (gemini.go:653-656, 681-684)', () => {
+  it('never reports streaming', () => {
     expect(geminiEmbeddingRequestIsStream()).toBe(false);
     expect(geminiBatchEmbeddingRequestIsStream()).toBe(false);
   });
 
-  it('combines only the content part texts (gemini.go:659-668)', () => {
+  it('combines only the content part texts', () => {
     const request = geminiEmbeddingRequestFrom(
       parseBody('{"content":{"role":"user","parts":[{"text":"a"},{"inlineData":{"mimeType":"image/png","data":"x"}}]}}'),
     );
     expect(geminiEmbeddingRequestGetTokenCountMeta(request)).toEqual({ combineText: 'a' });
   });
 
-  it('skips an empty sub-request text when batching (gemini.go:690)', () => {
+  it('skips an empty sub-request text when batching', () => {
     const batch = geminiBatchEmbeddingRequestFrom(
       parseBody(
         '{"requests":[{"content":{"parts":[{"text":"one"}]}},{"content":{"parts":[]}},' +
@@ -619,7 +615,7 @@ describe('embedding requests', () => {
     expect(geminiBatchEmbeddingRequestGetTokenCountMeta(batch)).toEqual({ combineText: 'one\ntwo' });
   });
 
-  it('sets the model on every sub-request but leaves it for an empty name (gemini.go:700-706)', () => {
+  it('sets the model on every sub-request but leaves it for an empty name', () => {
     const batch = geminiBatchEmbeddingRequestFrom(parseBody('{"requests":[{"content":{"parts":[]}}]}'));
     geminiBatchEmbeddingRequestSetModelName(batch, '');
     expect(batch.requests?.[0].model).toBe('');
@@ -627,7 +623,7 @@ describe('embedding requests', () => {
     expect(batch.requests?.[0].model).toBe('gemini-embedding-001');
   });
 
-  it('keeps a single embedding request model for an empty name (gemini.go:671-675)', () => {
+  it('keeps a single embedding request model for an empty name', () => {
     const request = geminiEmbeddingRequestFrom(parseBody('{"model":"keep","content":{"parts":[]}}'));
     geminiEmbeddingRequestSetModelName(request, '');
     expect(request.model).toBe('keep');
@@ -662,7 +658,7 @@ describe('GeminiEmbeddingUsageMetadata.GeminiUsageMetadata', () => {
 });
 
 describe('GeminiThinkingConfig.SetThinkingBudget', () => {
-  it('stores the budget as-is, including a negative value (gemini.go:256-258)', () => {
+  it('stores the budget as-is, including a negative value', () => {
     const config: GeminiThinkingConfig = {};
     geminiThinkingConfigSetThinkingBudget(config, -1);
     expect(config.thinkingBudget).toBe(-1);

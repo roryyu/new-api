@@ -1,5 +1,5 @@
 /**
- * The kit logging hooks against `relaykit/relayconvert/kitutil/log.go`.
+ * The kit logging hooks against.
  *
  * `TestErrorHooksRemainDistinct` is the transcription: a malformed-data
  * diagnostic and an internal converter failure must not end up in the same
@@ -8,7 +8,7 @@
  * user sees and the rule that a nil hook leaves the previous one in place.
  *
  * Each case loads its own module instance, because the hooks are package-level
- * state in Go and module-level in the port.
+ * state and module-level in the port.
  */
 
 import type * as KitLog from './log';
@@ -33,7 +33,7 @@ function captureStderr(): { text: () => string; restore: () => void } {
 }
 
 describe('kit log hooks', () => {
-  it('prints the Go prefixes when no hook is installed', () => {
+  it('prints the original implementation prefixes when no hook is installed', () => {
     const kit = freshKitLog();
     const stderr = captureStderr();
     try {

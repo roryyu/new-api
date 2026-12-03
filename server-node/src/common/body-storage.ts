@@ -1,6 +1,5 @@
 /**
- * Port of `common/body_storage.go` plus the body-storage helpers of
- * `common/gin.go`.
+ * Plus the body-storage helpers of
  *
  * A body storage keeps one request (or outbound) payload in memory or in a disk
  * cache file, chosen by the `performance_setting` thresholds. Readers are
@@ -127,7 +126,7 @@ class DiskStorage implements BodyStorage {
   /**
    * `newDiskStorageFromReader` — streams the reader into a fresh cache file.
    * Oversized input fails with `RequestBodyTooLargeError`; on any failure the
-   * reader is already consumed, so there is no memory fallback (as in Go).
+   * reader is already consumed, so there is no memory fallback (as).
    */
   static async fromReader(reader: Readable, maxBytes: number): Promise<DiskStorage> {
     const { filePath, fd } = createDiskCacheFile('body');
@@ -174,7 +173,7 @@ class DiskStorage implements BodyStorage {
     // A separate stream opens its own file descriptor over the same cache
     // file: an independent cursor. Readers opened before close stay usable
     // even after the file is unlinked, as the descriptor keeps the inode
-    // alive — the same contract as Go's `diskStorage.NewReader`.
+    // alive — the same contract as the original implementation's `diskStorage.NewReader`.
     return createReadStream(this.filePath);
   }
 

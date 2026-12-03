@@ -1,15 +1,15 @@
 /**
- * Port of `setting/config/config.go` — the registry that lets a row of the
+ * The registry that lets a row of the
  * `options` table replace a field of a settings struct.
  *
- * Go walks the struct with `reflect` and uses each field's `json` tag as the
+ * The original implementation walks the struct with `reflect` and uses each field's `json` tag as the
  * option key suffix (`general_setting.ping_interval_seconds`). TypeScript has no
  * struct reflection, so a module registers the same information as an explicit
  * schema, which keeps the keys and their kinds visible at the definition site.
  *
- * The per-field rules are Go's, including the ones that are easy to lose:
+ * The per-field rules are the original implementation's, including the ones that are easy to lose:
  *
- * - A value that does not parse leaves the field at its previous value; Go
+ * - A value that does not parse leaves the field at its previous value; the original implementation
  *   `continue`s without reporting (`updateConfigFromMap` never returns an error).
  * - Integers accept a float spelling such as `2.000000` and truncate it.
  * - An unsigned integer additionally rejects a negative float.
@@ -24,10 +24,10 @@
 
 import { marshal, unmarshal } from '../../common/json';
 
-/** The Go kinds a registered field can have. */
+/** The original implementation kinds a registered field can have. */
 export type FieldKind = 'string' | 'bool' | 'int' | 'uint' | 'float' | 'map' | 'array' | 'struct' | 'ptr';
 
-/** One persisted field: the `options` key suffix and the Go kind it decodes as. */
+/** One persisted field: the `options` key suffix and the original implementation kind it decodes as. */
 export interface FieldSpec {
   key: string;
   kind: FieldKind;
@@ -58,7 +58,7 @@ export function parseGoBool(value: string): boolean | null {
 /**
  * `strconv.ParseFloat` minus its hexadecimal form, which the gateway never
  * writes and no option value has used. Surrounding spaces are a syntax error
- * there, as they are here. An overflow such as `1e999` is a range error in Go
+ * there, as they are here. An overflow such as `1e999` is a range error
  * and therefore does not reach the field. Exported because a validator checks
  * the same grammar the registry decodes with.
  */
@@ -74,9 +74,9 @@ export function parseGoFloat(value: string): number | null {
 }
 
 /**
- * Go's integer syntax: an optional sign and digits, no spaces or separators.
+ * The original implementation's integer syntax: an optional sign and digits, no spaces or separators.
  * `strconv.ParseInt` accepts the whole int64 range; a value beyond the integers
- * IEEE-754 represents exactly is skipped here, where Go would store it. No
+ * IEEE-754 represents exactly is skipped here, where the original implementation would store it. No
  * setting the gateway ships approaches that size.
  */
 function parseGoInt(value: string): number | null {
@@ -96,7 +96,7 @@ export function formatGoFloat(value: number): string {
   if (Object.is(value, -0)) return '-0';
   const plain = String(value);
   if (!plain.includes('e') && !plain.includes('E')) return plain;
-  // Expand the exponent form Go never prints: 1e-7 becomes 0.0000001.
+  // Expand the exponent form the original implementation never prints: 1e-7 becomes 0.0000001.
   const [coefficient, exponentText] = plain.split(/e/i);
   const exponent = Number(exponentText);
   const sign = coefficient.startsWith('-') ? '-' : '';
@@ -121,9 +121,9 @@ const SKIP: Decoded = { ok: false };
 
 /**
  * `updateConfigFromMap`'s per-kind decode. A JSON document that parses but has
- * element types the field cannot hold is accepted here where Go's typed decoder
+ * element types the field cannot hold is accepted here where the original implementation's typed decoder
  * would reject it, because a schema of kinds cannot describe a map's value type
- * or a struct's members; Go also leaves a partially decoded value in place on
+ * or a struct's members; the original implementation also leaves a partially decoded value in place on
  * such an error, which an all-or-nothing parse cannot reproduce.
  */
 function decode(kind: FieldKind, value: string): Decoded {
@@ -138,7 +138,7 @@ function decode(kind: FieldKind, value: string): Decoded {
       const asInt = parseGoInt(value);
       if (asInt !== null) return { ok: true, value: asInt };
       const asFloat = parseGoFloat(value);
-      // Go casts to int64, which truncates toward zero. A NaN or infinite
+      // The original implementation casts to int64, which truncates toward zero. A NaN or infinite
       // spelling is undefined behaviour for that cast, so it is skipped.
       return asFloat === null || !Number.isFinite(asFloat)
         ? SKIP
@@ -200,7 +200,7 @@ export function updateConfigFromMap<T extends object>(
     const current = target[property];
     const decoded = decode(spec.kind, value);
     if (!decoded.ok) {
-      // Go allocates a nil pointer field's pointee before it decodes, so a
+      // The original implementation allocates a nil pointer field's pointee before it decodes, so a
       // value that fails to parse still turns the nil into a zero struct.
       if (spec.kind === 'ptr' && (current === null || current === undefined)) target[property] = {};
       continue;
@@ -209,7 +209,7 @@ export function updateConfigFromMap<T extends object>(
       target[property] = null;
       continue;
     }
-    // Go decodes a struct, and the pointee of a non-nil pointer, into the value
+    // The original implementation decodes a struct, and the pointee of a non-nil pointer, into the value
     // already there, so members the JSON omits keep theirs. A map is decoded
     // into a fresh map, which is why keys the new value dropped disappear.
     if (
@@ -247,7 +247,7 @@ export function configToMap<T extends object>(config: T, schema: ConfigSchema<T>
         result[spec.key] = formatGoFloat(Number(value));
         break;
       default:
-        // Go's `json.Marshal` escapes the HTML-significant runes, and the
+        // The original implementation's `json.Marshal` escapes the HTML-significant runes, and the
         // option text an administrator sees keeps those escapes. A map's keys
         // come out in sorted order, which is what makes the text reproducible.
         result[spec.key] =

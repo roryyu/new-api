@@ -916,7 +916,7 @@ export function openAIChatRequestToGemini(
   return request as unknown as JsonObject;
 }
 
-/** Go `UsageFromGeminiMetadata`, including provider-native sidecars and modality details. */
+/** `UsageFromGeminiMetadata`, including provider-native sidecars and modality details. */
 export function usageFromGeminiMetadata(metadata: unknown, fallbackPromptTokens = 0): Usage | null {
   if (!isObject(metadata)) {
     if (fallbackPromptTokens <= 0) return null;

@@ -1,11 +1,11 @@
 /**
- * `relaykit/dto/usage_merge.go` — overlaying usage snapshots from a stream.
+ * Overlaying usage snapshots from a stream.
  *
  * Every frame of a cumulative stream repeats what it already reported, so the
  * merge rules are accounting rules rather than tidiness:
  *
  * - A later non-zero count overwrites; a later zero never erases an earlier
- *   positive count (`MergeUsageNonZero`, Go lines 8-96). The exceptions are the
+ * positive count (`MergeUsageNonZero`, the original implementation lines 8-96). The exceptions are the
  *   pairs that describe one fact: Claude's `cache_creation` sub-object and its
  *   flat TTL fields overwrite whole, including explicit zeros, so a correction
  *   cannot leave a stale high-watermark, and Gemini replaces
@@ -45,7 +45,7 @@ import {
 } from './billing-usage';
 
 /**
- * `normalizeGeminiModality` (usage_merge.go:265-267) — owned here because the
+ * `normalizeGeminiModality` — owned here because the
  * merge key and the settlement bucket must be computed the same way;
  * `billing-usage.ts` re-exports it for the canonical-usage builders.
  */
@@ -55,7 +55,7 @@ export function normalizeGeminiModality(modality: string): string {
 
 
 /**
- * `mergeInputTokenDetails` (usage_merge.go:295-351). Go mutates `current` in
+ * `mergeInputTokenDetails`. The original implementation mutates `current` in
  * place; this returns the merged value and lets each caller assign it, which
  * keeps the three call sites' different aliasing (in-place overlay, detached
  * copy, `{...}` fill) out of the merge itself.
@@ -103,7 +103,7 @@ export function mergeInputTokenDetails(
 }
 
 /**
- * `MergeUsageNonZero` (usage_merge.go:12-96). Go writes into `current`; the
+ * `MergeUsageNonZero`. The original implementation writes into `current`; the
  * returned object is that same reference when both sides exist, so callers keep
  * the aliasing they rely on.
  */
@@ -167,7 +167,7 @@ export function mergeUsageNonZero(current: Usage | null | undefined, incoming: U
 }
 
 /**
- * `MergeBillingUsageNonZero` (usage_merge.go:98-137). A snapshot from another
+ * `MergeBillingUsageNonZero`. A snapshot from another
  * billing dialect stays authoritative and replaces the payload; `estimated`
  * carries the history of local synthesis on either side.
  */
@@ -206,7 +206,7 @@ export function mergeBillingUsageNonZero(
 }
 
 /**
- * `cloneOpenAIUsage` without dropping the sidecar: Go copies the struct by value
+ * `cloneOpenAIUsage` without dropping the sidecar: the original implementation copies the struct by value
  * there, and the sidecar has to survive to be merged below.
  */
 function cloneOpenAIUsageForMerge(usage: Usage): Usage {
@@ -221,9 +221,9 @@ function cloneOpenAIUsageForMerge(usage: Usage): Usage {
   return clone;
 }
 
-/** `sameBillingUsageDialect` (usage_merge.go:139-149). */
+/** `sameBillingUsageDialect`. */
 function sameBillingUsageDialect(current: BillingUsage, incoming: BillingUsage): boolean {
-  // Go's zero value for these `omitempty` strings; an absent one is a wildcard.
+  // The original implementation's zero value for these `omitempty` strings; an absent one is a wildcard.
   const currentSource = current.source ?? '';
   const incomingSource = incoming.source ?? '';
   const currentSemantic = current.semantic ?? '';
@@ -241,7 +241,7 @@ function equalsFold(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }
 
-/** `MergeClaudeUsageNonZero` (usage_merge.go:151-215). */
+/** `MergeClaudeUsageNonZero`. */
 export function mergeClaudeUsageNonZero(
   current: ClaudeUsage | null | undefined,
   incoming: ClaudeUsage | null | undefined,
@@ -287,7 +287,7 @@ export function mergeClaudeUsageNonZero(
 }
 
 /**
- * `MergeGeminiUsageMetadataNonZero` (usage_merge.go:217-263) — overlay Gemini's
+ * `MergeGeminiUsageMetadataNonZero` — overlay Gemini's
  * cumulative usage snapshots without dropping fields a later chunk omitted.
  */
 export function mergeGeminiUsageMetadataNonZero(
@@ -330,7 +330,7 @@ export function mergeGeminiUsageMetadataNonZero(
 }
 
 /**
- * `mergeGeminiTokenDetails` (usage_merge.go:269-293) — every frame is a
+ * `mergeGeminiTokenDetails` — every frame is a
  * cumulative snapshot, so a modality the incoming frame reports replaces all
  * earlier entries for it and a modality it omits keeps its earlier value.
  * Duplicate entries inside one snapshot are kept as-is; settlement sums them.
@@ -354,7 +354,7 @@ export function mergeGeminiTokenDetails(
 }
 
 /**
- * Go's `reflect.ValueOf(incoming.Cost).IsZero()` for the `any` field: nil and
+ * The original implementation's `reflect.ValueOf(incoming.Cost).IsZero` for the `any` field: nil and
  * the zero value of whatever the provider sent (0, 0.0, false, "", empty map or
  * slice) both mean "no cost to carry".
  */
@@ -366,7 +366,7 @@ function isPresentNonZero(cost: unknown): boolean {
   return cost !== 0 && cost !== '';
 }
 
-/** `dto.GeminiUsageMetadata` as Go leaves it after decoding `{}`. */
+/** `dto.GeminiUsageMetadata` as the original implementation leaves it after decoding `{}`. */
 function emptyGeminiUsageMetadata(): GeminiUsageMetadata {
   return {
     promptTokenCount: 0,
@@ -382,7 +382,7 @@ function emptyGeminiUsageMetadata(): GeminiUsageMetadata {
 }
 
 /**
- * A merge input decoded from a body that never mentioned the field. Go's decoder
+ * A merge input decoded from a body that never mentioned the field. The original implementation's decoder
  * leaves the embedded detail structs as value types (always present) and the
  * pointer fields nil, so an absent list is the nil slice rather than `[]`. Only
  * the keys each struct declares are read: an undeclared member such as OpenAI's
@@ -419,7 +419,7 @@ export function usageFromJson(value: unknown): Usage {
   return usage;
 }
 
-/** `MarshalJSON` of the `Usage` above — the same keys Go's tags produce. */
+/** `MarshalJSON` of the `Usage` above — the same keys the original implementation's tags produce. */
 export function marshalUsage(usage: Usage): Record<string, unknown> {
   const result: Record<string, unknown> = {
     prompt_tokens: usage.promptTokens,
@@ -436,7 +436,7 @@ export function marshalUsage(usage: Usage): Record<string, unknown> {
   if (usage.usageSemantic !== '') result.usage_semantic = usage.usageSemantic;
   if (usage.usageSource !== '') result.usage_source = usage.usageSource;
   if (usage.billingUsage != null) result.billing_usage = marshalBillingUsage(usage.billingUsage);
-  // `input_tokens_details` has no omitempty: Go writes null when the pointer is nil.
+  // `input_tokens_details` has no omitempty: the original implementation writes null when the pointer is nil.
   result.input_tokens_details =
     usage.inputTokensDetails == null ? null : inputTokenDetailsToWire(usage.inputTokensDetails);
   if (usage.outputTokensDetails != null) {
@@ -447,7 +447,7 @@ export function marshalUsage(usage: Usage): Record<string, unknown> {
 }
 
 /**
- * `dto.BillingUsage` decoded from a stored snapshot. Go's decoder reads the three
+ * `dto.BillingUsage` decoded from a stored snapshot. The original implementation's decoder reads the three
  * scalars and the payload pointer even when the JSON is not an object: `{}` (or
  * `null`) leaves an addressable struct whose payload pointers are still nil, so
  * merging a snapshot that was never carried keeps that distinction rather than
@@ -562,7 +562,7 @@ function outputTokenDetailsFrom(value: unknown): OutputTokenDetails {
   return details;
 }
 
-/** The Go zero-value struct plus its `omitempty` tags, per `INPUT_TOKEN_DETAILS_FIELDS`. */
+/** The original implementation zero-value struct plus its `omitempty` tags, per `INPUT_TOKEN_DETAILS_FIELDS`. */
 function inputTokenDetailsToWire(details: InputTokenDetails): Record<string, unknown> {
   const result: Record<string, unknown> = {
     cached_tokens: details.cachedTokens,
@@ -603,7 +603,7 @@ function outputTokenDetailsToWire(details: OutputTokenDetails): Record<string, u
 }
 
 /**
- * Go's decode into `int`: a non-number leaves the field at its zero value. A
+ * The original implementation's decode into `int`: a non-number leaves the field at its zero value. A
  * fractional number is truncated toward zero rather than rejected, matching what
  * the port already accepts for numeric members elsewhere in `dto` (the divergence
  * class documented in `dto/values.ts`).
@@ -612,7 +612,7 @@ function readInt(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : 0;
 }
 
-/** Go's decode into `*int`: absent or null leaves the pointer nil, so presence survives. */
+/** The original implementation's decode into `*int`: absent or null leaves the pointer nil, so presence survives. */
 function readIntOrUndefined(value: unknown): number | undefined {
   if (value === undefined || value === null) return undefined;
   return readInt(value);

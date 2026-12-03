@@ -1,5 +1,5 @@
 /**
- * `service/file_service.go` — how the gateway turns a message part's file source
+ * How the gateway turns a message part's file source
  * into bytes it can send upstream.
  *
  * A source is either a URL it downloads or inline base64, and the same file may be
@@ -10,19 +10,19 @@
  * request touches is registered so the request's end closes its cache file — a
  * downloaded file must not outlive the request that needed it.
  *
- * Four behaviours of the Go implementation are reproduced deliberately:
+ * Four behaviours of the original implementation are reproduced deliberately:
  *
  * - A source whose load is already in flight is awaited instead of started again.
- *   Go serialises with `source.Mu()`; Node has no mutex, so the promise is
+ * The original implementation serialises with `source.Mu`; Node has no mutex, so the promise is
  *   memoised per source. Without this, parallel parts of one request download the
  *   same URL twice and double-count the disk-cache statistics.
  * - The downloaded size limit is `MAX_FILE_DOWNLOAD_MB` (default 64) and is
- *   enforced while reading, so an oversized payload fails with Go's text instead of
+ * enforced while reading, so an oversized payload fails with the original implementation's text instead of
  *   being buffered whole.
  * - Large payloads spill to the disk cache. If that write fails, a download keeps
- *   going from memory with Go's warning line, because a full cache directory is not
- *   the client's error, and an inline payload falls back silently, as Go does.
- * - Every error text an operator or client can see matches Go, including the
+ * going from memory with the original implementation's warning line, because a full cache directory is not
+ * the client's error, and an inline payload falls back silently, as the original implementation does.
+ * - Every error text an operator or client can see matches the original implementation, including the
  *   `illegal base64 data at input byte N` from the decoder.
  *
  * One divergence, in the safe direction: the download failure line names the URL
@@ -67,7 +67,7 @@ import { getFileTypeFromUrl, getMimeTypeByExtension, mimeTypeFromContentDisposit
 /** `constant.ContextKeyFileSourcesToCleanup`. */
 const FILE_SOURCES_TO_CLEANUP = 'file_sources_to_cleanup';
 
-/** Sources whose load is still running, which is how Go's per-source mutex reads here. */
+/** Sources whose load is still running, which is how the original implementation's per-source mutex reads here. */
 const loadingSources = new WeakMap<object, Promise<CachedFileData>>();
 
 function errorMessage(error: unknown): string {
@@ -75,9 +75,9 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Go hands the logger the gin context, which carries the request id; an Express
+ * The original implementation hands the logger the gin context, which carries the request id; an Express
  * request carries only the cache identity, so the id recorded in the per-request
- * value store is passed along. A load with no request logs as `SYSTEM`, as Go's
+ * value store is passed along. A load with no request logs as `SYSTEM`, as the original implementation's
  * background loads do.
  */
 export function fileLogContext(req: Request | null): LogContext {
@@ -114,12 +114,12 @@ export function cleanupFileSources(req: object): void {
   const sources = getRequestValue<FileSource[] | null>(req, FILE_SOURCES_TO_CLEANUP);
   if (sources == null) return;
   for (const source of sources) source.getCache()?.close();
-  setRequestValue(req, FILE_SOURCES_TO_CLEANUP, null); // Go's `c.Set(key, nil)`
+  setRequestValue(req, FILE_SOURCES_TO_CLEANUP, null); // The original implementation's `c.Set(key, nil)`
 }
 
 /**
  * `LoadFileSource` — the single entry point for resolving a file source.
- * Pass `null` for `req` when no request owns the load, as Go does for background
+ * Pass `null` for `req` when no request owns the load, as the original implementation does for background
  * work; the caches and the end-of-request cleanup are then skipped.
  */
 export async function loadFileSource(
@@ -245,7 +245,7 @@ async function loadFromUrl(req: Request | null, url: string, ...reason: string[]
         // A sniffed image header is more specific than an octet-stream response.
         if (mimeType === 'application/octet-stream' || mimeType === '') cachedData.mimeType = `image/${format}`;
       } catch {
-        // Go ignores this failure: the bytes are still a usable file.
+        // The original implementation ignores this failure: the bytes are still a usable file.
       }
     }
     return cachedData;
@@ -297,7 +297,7 @@ export function smartDetectMimeType(response: IncomingMessage, url: string, file
       const sniffedSemicolon = sniffed.indexOf(';');
       return sniffedSemicolon === -1 ? sniffed : sniffed.slice(0, sniffedSemicolon).trim();
     }
-    // Go's standard library does not recognise the HEIF brands.
+    // The original implementation's standard library does not recognise the HEIF brands.
     const heifMime = detectHeif(fileBytes);
     if (heifMime !== '') return heifMime;
 
@@ -408,7 +408,7 @@ export async function getMimeType(req: Request | null, source: FileSource): Prom
       const mimeType = await getFileTypeFromUrl(req, source.url, 'get_mime_type');
       if (mimeType !== '' && mimeType !== 'application/octet-stream') return mimeType;
     } catch {
-      // Go falls through to loading the file, whose error the caller then sees.
+      // The original implementation falls through to loading the file, whose error the caller then sees.
     }
   }
 

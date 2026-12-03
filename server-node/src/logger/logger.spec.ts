@@ -1,8 +1,8 @@
 /**
- * Tests for `logger/logger.ts` — the port of `logger/logger.go`.
+ * Tests for `logger/logger.ts` — the.
  *
  * The assertions are against the line an operator sees: `[%s] %v | %s | %s \n`
- * with the Go time layout, the request id or `SYSTEM`, and the writer the level
+ * with the original time layout, the request id or `SYSTEM`, and the writer the level
  * selects. The rotation tests run against a real temporary directory, because the
  * only thing that makes `SetupLogger` worth having is that the file appears.
  *
@@ -81,7 +81,7 @@ afterEach(() => {
 });
 
 describe('the logHelper line', () => {
-  // logger.go:117 `fmt.Fprintf(writer, "[%s] %v | %s | %s \n", …)`, with the Go
+  // `fmt.Fprintf(writer, "[%s] %v | %s | %s \n", …)`, with the original implementation
   // layout `2006-01-02 - 15:04:05` and a space before the newline.
   it('is level, timestamp, request id, message', () => {
     logInfo({ [REQUEST_ID_KEY]: 'req-7' }, 'relay finished');
@@ -116,7 +116,7 @@ describe('the logHelper line', () => {
   });
 
   it('formats a warning only when arguments follow the format', () => {
-    // logger.go:83 `if len(args) > 0`, so a bare message with a percent sign is
+    // `if len(args) > 0`, so a bare message with a percent sign is
     // text rather than a broken format.
     logWarn(null, 'quota is %d', 25);
     logWarn(null, '100% of requests succeeded');
@@ -141,7 +141,7 @@ describe('logDebug and logJson', () => {
   });
 
   it('formats through logText when DEBUG is on', () => {
-    // logger.go:133 passes the arguments to common.LogText, so a translated
+    // passes the arguments to common.LogText, so a translated
     // format is translated with its values.
     setLogLanguage('zh-CN');
     debugEnabled.value = true;
@@ -233,7 +233,7 @@ describe('setupLogger', () => {
     logInfo(null, 'first line');
     const path = getCurrentLogPath();
 
-    // Two seconds apart the stamp names a new file; within one second Go reopens
+    // Two seconds apart the stamp names a new file; within one second the original implementation reopens
     // the same name, so the check is that a line is written once, not twice. If
     // the previous tee were left installed, every later line would land twice.
     setupLogger();
@@ -276,7 +276,7 @@ describe('setupLogger', () => {
   });
 
   it('keeps serving when the file write fails', () => {
-    // The tee ignores write errors exactly as Go's `_, _ =` does: a full disk
+    // The tee ignores write errors exactly as the original implementation's `_, _ =` does: a full disk
     // must not stop the gateway from answering the client.
     logDir.value = dir;
     setupLogger();
@@ -301,9 +301,9 @@ describe('the rotation trigger', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  // Go counts unguarded and rotates after maxLogCount lines; a test cannot write a
+  // The original implementation counts unguarded and rotates after maxLogCount lines; a test cannot write a
   // million of them, so the counter that logHelper owns is set directly the way an
-  // in-package Go test would set the package variable.
+  // in-package the original implementation test would set the package variable.
   it('reopens the log file off the request path once the counter passes', async () => {
     setupLogger();
     const before = getCurrentLogPath();
@@ -362,7 +362,7 @@ describe('quota text', () => {
     expect(logQuota(quota)).toBe(logText('%s%.6f quota', '₫', 50));
     expect(formatQuota(quota)).toBe('₫50.000000');
 
-    // symbol == "" → "¤"; rate <= 0 → 1 (logger.go:139-144).
+    // symbol == "" → "¤"; rate <= 0 → 1.
     generalSetting.customCurrencySymbol = '';
     generalSetting.customCurrencyExchangeRate = 0;
     expect(formatQuota(quota)).toBe('¤0.002000');

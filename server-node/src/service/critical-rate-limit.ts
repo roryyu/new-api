@@ -23,7 +23,7 @@ end
 return {1, count, ttl}
 `;
 
-/** `middleware/email-verification-rate-limit.go:12` — the `EV` mark and its own window. */
+/** The `EV` mark and its own window. */
 const EMAIL_VERIFICATION_MARK = 'EV';
 const EMAIL_VERIFICATION_MAX_REQUESTS = 2;
 const EMAIL_VERIFICATION_DURATION_SECONDS = 30;
@@ -102,7 +102,7 @@ export class CriticalRateLimitService implements OnModuleInit, OnModuleDestroy {
   /**
    * The shared IP fixed-window limiter behind GA/GW/GS marks
    * (`middleware.rateLimitFactory`): one in-memory limiter and one Redis
-   * namespace serve every global mark, exactly like Go's single
+   * namespace serve every global mark, exactly like the original implementation's single
    * `inMemoryRateLimiter`.
    */
   async checkGlobal(mark: 'GA' | 'GW' | 'GS', clientIp: string): Promise<CriticalRateLimitDecision> {

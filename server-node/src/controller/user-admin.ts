@@ -17,16 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of the administrator half of `controller/user.go`, the two console-only
- * top-up routes of `controller/topup.go`, and the two admin OAuth-binding routes
- * of `controller/custom_oauth.go`.
+ * The administrator half of the user controller, the two console-only
+ * top-up routes, and the two admin OAuth-binding routes.
  *
- * This is the Gin table at `router/api-router.go:153-168` behind
+ * This is the route table behind
  * `middleware.AdminAuth()`: the paged user list and search, the paged top-up list
  * and the root-only manual order completion, the read/patch/delete trio, the
  * targeted `manage` dispatch, and binding clear plus OAuth binding list/unbind.
- * Every gate message, response body and audit payload mirrors the Go handler —
- * including the places where Go answers with free text (`invalid user id`) rather
+ * Every gate message, response body and audit payload mirrors the original handler —
+ * including the places where the original answers with free text (`invalid user id`) rather
  * than a translatable key, and where the delete gate uses `myRole <= target.Role`
  * instead of the `canManageTargetRole` helper the other routes share.
  *
@@ -113,7 +112,7 @@ export class UserAdminController {
   @Get('search')
   async searchUsers(@Req() req: Request, @Res() res: Response): Promise<void> {
     const query = queryOf(req);
-    // Go ignores an unparseable `role`/`status` and leaves the filter unset.
+    // The original implementation ignores an unparseable `role`/`status` and leaves the filter unset.
     const pageInfo = this.users.pageQuery(query);
     const sort = resolveUserSort(queryString(query['sort_by']), queryString(query['sort_order']));
     try {
@@ -184,7 +183,7 @@ export class UserAdminController {
 
   /**
    * `adminRoute.GET("/:id/oauth/bindings", controller.GetUserOAuthBindingsByAdmin)`
-   * — read-only, so Go gates it on the role comparison alone and answers a bad id
+   * read-only, so the original implementation gates it on the role comparison alone and answers a bad id
    * with free text.
    */
   @Get(':id/oauth/bindings')
@@ -265,7 +264,7 @@ export class UserAdminController {
 
   /**
    * `adminRoute.DELETE("/:id/bindings/:binding_type", controller.AdminClearUserBinding)`
-   * — Go answers a bad id here with a translatable key, unlike the OAuth routes.
+   * The original implementation answers a bad id here with a translatable key, unlike the OAuth routes.
    */
   @Delete(':id/bindings/:binding_type')
   async adminClearUserBinding(
@@ -403,7 +402,7 @@ export class UserAdminController {
         return;
       }
     }
-    // Go ignores FinishInsert's errors: the account exists and the response
+    // The original implementation ignores FinishInsert's errors: the account exists and the response
     // succeeds regardless of the sidebar seed or bonus log row.
     await this.users.finishInsert(created.id, created.quotaForNewUser);
     auditParams['username'] = username;
@@ -428,7 +427,7 @@ export class UserAdminController {
     const value = manageQuotaValue(body.value);
     const myRole = operatorRole(res);
     if (action === 'add_quota') {
-      // Go aborts on a `DecodeJson` error, so an unusable number must never reach
+      // The original implementation aborts on a `DecodeJson` error, so an unusable number must never reach
       // the quota adjustment: coercing it to zero would turn an out-of-range
       // override into an empty balance instead of a refusal.
       if (value === null) {
@@ -538,7 +537,7 @@ export class UserAdminController {
 
   /**
    * `adminRoute.PUT("/", controller.UpdateUser)` — the profile edit. The role in
-   * the body is advisory: Go keeps the stored role and rejects a change attempt.
+   * the body is advisory: the original implementation keeps the stored role and rejects a change attempt.
    */
   @Put()
   async updateUser(@Req() req: Request, @Res() res: Response): Promise<void> {
@@ -635,7 +634,7 @@ export class UserAdminController {
   }
 
   /**
-   * `adminRoute.DELETE("/:id", controller.DeleteUser)` — the hard delete. Go uses
+   * `adminRoute.DELETE("/:id", controller.DeleteUser)` — the hard delete. The original implementation uses
    * a plain `myRole <= originUser.Role` comparison here, not `canManageTargetRole`,
    * so a root admin cannot delete itself through this route.
    */
@@ -684,9 +683,9 @@ export class UserAdminController {
   }
 
   /**
-   * `controller/user_quota.go:13` `manageUserQuota` — the audit row is written
+   * `manageUserQuota` — the audit row is written
    * after the response, with `success` deciding between the rendered adjustment
-   * and Go's fixed failure sentence, and the request info carrying no path.
+   * and the original implementation's fixed failure sentence, and the request info carrying no path.
    */
   private async manageUserQuota(
     req: Request,
@@ -765,7 +764,7 @@ export class UserAdminController {
     }
   }
 
-  /** `controller/audit.go:120` `auditOperatorInfo` — non-secret operator context. */
+  /** `auditOperatorInfo` — non-secret operator context. */
   private operatorInfo(req: Request, res: Response): Record<string, unknown> {
     const username = res.locals['username'];
     const info: Record<string, unknown> = {};
@@ -800,24 +799,24 @@ function parseUserId(value: string): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
-/** `strconv.Atoi` whose Go error text is what `ApiError` reports. */
+/** `strconv.Atoi` whose the original implementation error text is what `ApiError` reports. */
 function parseUserIdStrict(value: string): number | Error {
   const parsed = parseUserId(value);
   return parsed === null ? strconvAtoiError(value) : parsed;
 }
 
-/** `strconv.Atoi` on a query value; Go leaves the filter unset on failure. */
+/** `strconv.Atoi` on a query value; the original implementation leaves the filter unset on failure. */
 function atoiQuery(value: unknown): number | null {
   return typeof value === 'string' ? parseUserId(value) : null;
 }
 
-/** `json.Unmarshal` of a number into Go's `int`: fractions and nulls are rejected. */
+/** `json.Unmarshal` of a number into the original implementation's `int`: fractions and nulls are rejected. */
 function goInt(value: unknown): number {
   return typeof value === 'number' && Number.isSafeInteger(value) ? value : 0;
 }
 
 /**
- * `ManageRequest.Value int`: Go rejects a JSON body whose number will not bind to
+ * `ManageRequest.Value int`: the original implementation rejects a JSON body whose number will not bind to
  * an `int`, and a number it does bind is later bounded by the wallet limit. A
  * magnitude too large for an exact JS number keeps its sign so that bound is what
  * refuses it.
@@ -843,7 +842,7 @@ function asError(error: unknown): Error | Message {
 /**
  * `common.DecodeJson` into `model.User` for the create/update routes: any field
  * whose JSON type differs from the struct's is a decode failure, and an absent
- * or null field keeps Go's zero value.
+ * or null field keeps the original implementation's zero value.
  */
 function decodeUserWrite(body: unknown): (UserWriteRequest & { id: number }) | null {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return null;

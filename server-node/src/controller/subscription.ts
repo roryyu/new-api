@@ -1,14 +1,12 @@
 /**
- * The subscription HTTP surface, ported from the Go controllers:
+ * The subscription HTTP surface:
  *
- * - `controller/subscription.go` — user plans/self/preference, balance pay,
+ * - user plans/self/preference, balance pay,
  *   and every admin management endpoint
- * - `controller/subscription_payment_epay.go` — epay pay/notify/return
- * - `controller/subscription_payment_stripe.go`, `..._creem.go`,
- *   `..._waffo_pancake.go` — hosted-checkout pay endpoints
- * - `controller/payment_compliance.go` (`requirePaymentCompliance`),
- *   `controller/return_path.go` (`paymentReturnPath`), `controller/topup.go`
- *   (`paymentError`), `controller/audit.go` (`auditContentEN`, manage audits)
+ * - epay pay/notify/return
+ * - hosted-checkout pay endpoints
+ * - `requirePaymentCompliance`, `paymentReturnPath`, `paymentError`,
+ *   `auditContentEN`, and manage audits
  *
  * Route middleware (auth, rate limits, body parsing, cache headers) lives in
  * `SubscriptionModule.configure()` so the chain stays visible per route.
@@ -156,7 +154,7 @@ function jsonOfVerifyInfo(info: EpayVerifyInfo): string {
   });
 }
 
-/** Go marshals the reset result without PlanTitle/AffectedUserIds (`json:"-"`). */
+/** The original implementation marshals the reset result without PlanTitle/AffectedUserIds (`json:"-"`). */
 function jsonResult(result: SubscriptionResetResult): Record<string, unknown> {
   return {
     plan_id: result.plan_id,
@@ -290,7 +288,7 @@ export class SubscriptionController {
     let callbackAddress: string;
     try {
       callbackAddress = await this.subscriptions.getCallbackAddress();
-      // `url.Parse` failure is the only error Go checks; build then discard URLs.
+      // `url.Parse` failure is the only error the original implementation checks; build then discard URLs.
       new URL(callbackAddress + '/api/subscription/epay/return');
       new URL(callbackAddress + '/api/subscription/epay/notify');
     } catch {
@@ -643,7 +641,7 @@ export class SubscriptionController {
       return;
     }
     try {
-      // The Go flow calls the Pancake SDK here; the Node port cannot reach the
+      // The original implementation flow calls the Pancake SDK here; the Node port cannot reach the
       // SDK, so this always fails and the order is marked failed below.
       const session = await this.subscriptions.createWaffoPancakeCheckoutSession();
       res.status(200).json({
@@ -761,7 +759,7 @@ export class SubscriptionController {
     }
   }
 
-  /** `AdminResetPlanSubscriptions` — no compliance gate, matching the Go handler. */
+  /** `AdminResetPlanSubscriptions` — no compliance gate, matching the original implementation handler. */
   @Post('admin/plans/:id/subscriptions/reset')
   async adminResetPlanSubscriptions(@Req() req: Request, @Param('id') id: string, @Res() res: Response): Promise<void> {
     const planId = requireInt(id);

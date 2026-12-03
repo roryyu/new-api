@@ -15,7 +15,7 @@ interface RawRankingQuotaBucket {
   tokens: bigint | number | null;
 }
 
-/** `model/usedata_rankings.go` — quota_data aggregates in the main database. */
+/** Quota_data aggregates in the main database. */
 interface RankingQuotaTotal {
   model_name: string;
   total_tokens: number;
@@ -149,7 +149,7 @@ export class RankingsService {
     private readonly pricing: PricingService,
   ) {}
 
-  /** `service/rankings.go:138` `GetRankingsSnapshot`. */
+  /** `GetRankingsSnapshot`. */
   async snapshot(period: string): Promise<RankingsResponse> {
     const config = rankingConfig(period);
     const now = Date.now();
@@ -208,7 +208,7 @@ export class RankingsService {
 
   private async quotaBuckets(startTime: number, endTime: number, bucketSize: number): Promise<RankingQuotaBucket[]> {
     const size = bucketSize > 0 ? bucketSize : 3600;
-    // Go branches on the dialect because MySQL `/` keeps decimals while the
+    // The original implementation branches on the dialect because MySQL `/` keeps decimals while the
     // other engines do integer division on integer columns.
     const bucketExpr = this.database.mainSource.engine === 'mysql'
       ? `FLOOR(created_at / ${size}) * ${size}`
@@ -226,7 +226,7 @@ export class RankingsService {
     }));
   }
 
-  /** `service/rankings.go:237` `buildRankingModelMeta` — vendor first, owner fallback. */
+  /** `buildRankingModelMeta` — vendor first, owner fallback. */
   private async modelMeta(): Promise<Map<string, RankingModelMeta>> {
     const { pricing, vendors } = await this.pricing.get();
     const vendorById = new Map<number, PricingVendorRow>(vendors.map((vendor) => [vendor.id, vendor]));
@@ -251,7 +251,7 @@ function toNumber(value: bigint | number | null): number {
   return typeof value === 'bigint' ? Number(value) : value;
 }
 
-/** `service/rankings.go:167` `rankingConfig`. */
+/** `rankingConfig`. */
 function rankingConfig(period: string): RankingPeriodConfig {
   switch (period) {
     case '':
@@ -530,12 +530,12 @@ function limit<T>(rows: T[], count: number): T[] {
   return rows.slice(0, count);
 }
 
-/** `service/rankings.go:524` — RFC3339 in UTC with second precision. */
+/** RFC3339 in UTC with second precision. */
 function bucketTs(bucket: number): string {
   return new Date(bucket * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
-/** `service/rankings.go:528` — the local-time "Jan 2" / "15:04" layouts. */
+/** The local-time "Jan 2" / "15:04" layouts. */
 function bucketLabel(bucket: number, config: RankingPeriodConfig): string {
   const date = new Date(bucket * 1000);
   if (config.labelLayout === 'time') {

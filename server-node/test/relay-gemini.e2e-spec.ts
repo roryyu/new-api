@@ -520,7 +520,7 @@ describe('the native Gemini relay', () => {
   });
 
   it('answers countTokens as an unmatched route and leaves predictLongRunning to the relay', async () => {
-    // `router/relay-router.go:194-201`: `:countTokens` is refused before auth.
+    // `:countTokens` is refused before auth.
     const countTokens = await fetch(`${origin}/v1beta/models/gemini-missing:countTokens`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -529,7 +529,7 @@ describe('the native Gemini relay', () => {
     expect(countTokens.status).toBe(404);
     expect(unmarshal(await countTokens.text())).toMatchObject({ error: { code: '' } });
 
-    // `router/relay-router.go:203-208`: `:predictLongRunning` is offered to a
+    // `:predictLongRunning` is offered to a
     // plugin route and otherwise "stays with the relay", so with no plugin and no
     // token it reaches TokenAuth and is rejected like any other Gemini call.
     const predict = await fetch(`${origin}/v1beta/models/gemini-missing:predictLongRunning`, {
@@ -868,7 +868,7 @@ describe('the native Gemini relay', () => {
     expect(logOther(row)).toMatchObject({ cache_tokens: 2 });
   });
 
-  it('settles valid stream frames after invalid JSON without retrying and permits premature EOF like Go', async () => {
+  it('settles valid stream frames after invalid JSON without retrying and permits premature EOF like the original', async () => {
     await configureRetry(2);
     const invalid = await postGemini('gemini-stream-invalid', {}, 'streamGenerateContent');
     expect(invalid.response.status).toBe(200);

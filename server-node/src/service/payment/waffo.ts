@@ -1,7 +1,7 @@
 /**
- * Port of `controller/topup_waffo.go` and `model/topup.go`'s `RechargeWaffo`.
+ * The Waffo payment flow and `RechargeWaffo`.
  *
- * The Go controller drives the `waffo-go` SDK. No Node SDK exists, so this
+ * The original implementation controller drives the `waffo-go` SDK. No Node SDK exists, so this
  * port speaks the gateway's HTTP protocol directly: order creation POSTs a
  * JSON body signed with the merchant RSA private key (`X-SIGNATURE`, base64
  * RSA-SHA256 over the raw body), and the webhook `X-SIGNATURE` header is
@@ -38,7 +38,7 @@ import {
 } from './epay';
 import { formatQuota } from '../../logger/logger';
 
-/** `setting/payment_waffo.go` package vars, from option rows. */
+/** Package vars, from option rows. */
 export interface WaffoSettings {
   enabled: boolean;
   apiKey: string;
@@ -105,7 +105,7 @@ export async function loadWaffoSettings(executor: {
 }
 
 // ---------------------------------------------------------------------------
-// Availability (`controller/payment_webhook_availability.go`, Waffo half).
+// Availability (Waffo half).
 // ---------------------------------------------------------------------------
 
 /** `isWaffoWebhookConfigured`: the active environment's credentials. */
@@ -179,7 +179,7 @@ export function getWaffoPayMethods(settings: WaffoSettings): WaffoPayMethod[] {
 }
 
 // ---------------------------------------------------------------------------
-// Amount math (`controller/topup_waffo.go`).
+// Amount math.
 // ---------------------------------------------------------------------------
 
 /** `getWaffoPayMoney`. */
@@ -281,7 +281,7 @@ export interface WaffoOrderCreateResponse {
 
 /**
  * `sdk.Order().Create`: POST the order envelope signed with the merchant
- * private key. `orderRequestedAt` carries Go's millisecond UTC format.
+ * private key. `orderRequestedAt` carries the original implementation's millisecond UTC format.
  */
 export async function createWaffoOrder(
   params: WaffoCreateOrderParams,

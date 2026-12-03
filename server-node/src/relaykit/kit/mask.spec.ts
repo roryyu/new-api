@@ -1,9 +1,9 @@
 /**
- * `MaskSensitiveInfo` against the Go truth table.
+ * `MaskSensitiveInfo` against the original implementation truth table.
  *
  * The cases and expectations are transcribed from
- * `relaykit/relayconvert/kitutil/mask_test.go` (22 cases) so the Node port is
- * held to the same sentences the Go gateway produces. A masked line is what a
+ * (22 cases) so the Node port is
+ * held to the same sentences the original implementation gateway produces. A masked line is what a
  * client or an operator log shows after an upstream failure, and the cases that
  * must stay unchanged (`items[0] and [1:2]`, `gpt-4.1`, `support@example.org`)
  * are as much a contract as the ones that must be masked.

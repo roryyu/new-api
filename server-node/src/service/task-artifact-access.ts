@@ -71,7 +71,7 @@ export function validateArtifactBaseUrl(raw: string): URL {
   if (raw === '' || raw.trim() !== raw) throw new Error('task artifact base URL is empty or has surrounding whitespace');
   const url = new URL(raw);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('task artifact base URL must use HTTP(S)');
-  // Go checks parsed.Opaque here; a WHATWG URL with a special scheme always has an
+  // The original implementation checks parsed.Opaque here; a WHATWG URL with a special scheme always has an
   // authority (or fails to parse), so host/username/password cover that case.
   if (url.host === '' || url.username !== '' || url.password !== '') {
     throw new Error('task artifact base URL is invalid');

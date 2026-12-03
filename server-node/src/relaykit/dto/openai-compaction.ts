@@ -1,7 +1,7 @@
 /**
- * `relaykit/dto/openai_compaction.go` — the /responses/compact response envelope.
+ * The /responses/compact response envelope.
  *
- * `created_at` is Go's lenient `IntValue`, so a provider that answers `"1768488160"`
+ * `created_at` is the original implementation's lenient `IntValue`, so a provider that answers `"1768488160"`
  * or `1768488160.9` still yields a usable timestamp, and `error` goes through the
  * same dynamic reading as every other OpenAI-format response.
  */
@@ -14,7 +14,7 @@ import { toIntValue } from './values';
 export interface OpenAIResponsesCompactionResponse {
   id: string;
   object: string;
-  /** `IntValue` in Go: an int, a float truncated toward zero, or a numeric string. */
+  /** `IntValue`: an int, a float truncated toward zero, or a numeric string. */
   created_at: number;
   /** `json.RawMessage`: the parsed value. */
   output?: unknown;
@@ -30,7 +30,7 @@ export function getResponsesCompactionOpenAiError(
   return getOpenAiError(response.error);
 }
 
-/** Validate the concrete fields that Go's typed decoder rejects before forwarding. */
+/** Validate the concrete fields that the original implementation's typed decoder rejects before forwarding. */
 export function validateOpenAIResponsesCompactionResponse(body: unknown): void {
   if (body === null) return;
   if (!isRecord(body)) throw new TypeError('compaction response must be an object');
@@ -206,7 +206,7 @@ export function parseOpenAIResponsesCompactionResponse(body: unknown): OpenAIRes
   const response: OpenAIResponsesCompactionResponse = {
     id: typeof member.id === 'string' ? member.id : '',
     object: typeof member.object === 'string' ? member.object : '',
-    // A value Go's IntValue rejects leaves the field at its zero value, because
+    // A value the original implementation's IntValue rejects leaves the field at its zero value, because
     // encoding/json keeps decoding past a type error and reports it afterwards.
     created_at: safeIntValue(member.created_at),
     output: member.output,

@@ -1,8 +1,8 @@
 /**
- * Port of `common/verification.go` — the in-memory, single-use-by-convention
+ * The in-memory, single-use-by-convention
  * store for emailed codes (registration verification and password reset).
  *
- * The map is process-local exactly like Go's `verificationMap`: it is bounded by
+ * The map is process-local exactly like the original implementation's `verificationMap`: it is bounded by
  * `verificationMapMaxSize`, pruned only while inserting, and a code is valid for
  * `VerificationValidMinutes`. Codes are the leading characters of a v4 UUID, so
  * `length === 0` yields the full 32-character token that the password-reset link
@@ -11,14 +11,14 @@
 
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 
-/** `common.VerificationValidMinutes` (`common/verification.go:26`). */
+/** `common.VerificationValidMinutes`. */
 export const VERIFICATION_VALID_MINUTES = 10;
 
 /** `common.EmailVerificationPurpose` / `common.PasswordResetPurpose`. */
 export const EMAIL_VERIFICATION_PURPOSE = 'v';
 export const PASSWORD_RESET_PURPOSE = 'r';
 
-/** `common/verification.go:24` `verificationMapMaxSize`. */
+/** `verificationMapMaxSize`. */
 const VERIFICATION_MAP_MAX_SIZE = 10;
 
 interface VerificationValue {
@@ -36,13 +36,13 @@ function isValid(entry: VerificationValue, now: number): boolean {
   return now - entry.at < VERIFICATION_VALID_MINUTES * 60_000;
 }
 
-/** `common/verification.go:28` `GenerateVerificationCode`. */
+/** `GenerateVerificationCode`. */
 export function generateVerificationCode(length: number): string {
   const code = randomUUID().replaceAll('-', '');
   return length === 0 ? code : code.slice(0, length);
 }
 
-/** `common/verification.go:36` `RegisterVerificationCodeWithKey`. */
+/** `RegisterVerificationCodeWithKey`. */
 export function registerVerificationCodeWithKey(key: string, code: string, purpose: string): void {
   const now = Date.now();
   verificationMap.set(purposeKey(key, purpose), { code, at: now });
@@ -54,8 +54,8 @@ export function registerVerificationCodeWithKey(key: string, code: string, purpo
 }
 
 /**
- * `common/verification.go:48` `VerifyCodeWithKey`. The comparison is constant
- * time; Go's `==` is not, and these values are chosen by a CSPRNG, so the change
+ * `VerifyCodeWithKey`. The comparison is constant
+ * time; the original implementation's `==` is not, and these values are chosen by a CSPRNG, so the change
  * is invisible to clients.
  */
 export function verifyCodeWithKey(key: string, code: string, purpose: string): boolean {
@@ -66,7 +66,7 @@ export function verifyCodeWithKey(key: string, code: string, purpose: string): b
   return stored.length === provided.length && timingSafeEqual(stored, provided);
 }
 
-/** `common/verification.go:59` `DeleteKey` — retires a code after it is used. */
+/** `DeleteKey` — retires a code after it is used. */
 export function deleteVerificationKey(key: string, purpose: string): void {
   verificationMap.delete(purposeKey(key, purpose));
 }

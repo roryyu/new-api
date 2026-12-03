@@ -1,30 +1,30 @@
 /**
- * `relaykit/dto/user_settings.go` — the JSON a user's preferences are stored as,
- * and the read rules that make the pointer fields mean something.
+ * The JSON a user's preferences are stored as, and the read rules that make the
+ * pointer fields mean something.
  *
- * The struct is marshaled into the `setting` column by `model/user.go:176-183`,
- * so which keys survive a save is the whole difference between "never chosen"
+ * The struct is marshaled into the `setting` column, so which keys survive a
+ * save is the whole difference between "never chosen"
  * and "chosen off":
  *
  * - `quota_warning_enabled` and `channel_notify_enabled` are `*bool` with
- *   omitempty (go:6, go:15). A chosen `false` must be written, because Go reads
- *   a nil pointer as "receive it" (`service/user_notify.go:23-26`, `:6`).
+ * omitempty. A chosen `false` must be written, because the original implementation reads
+ * a nil pointer as "receive it" (`:6`).
  * - `upstream_model_update_notify_enabled`, `accept_unset_model_ratio_model` and
- *   `record_ip_log` are plain `bool` with omitempty (go:14, go:16-17): their off
+ *   `record_ip_log` are plain `bool` with omitempty: their off
  *   value stores no key at all, and reading back gives false either way.
- * - `gotify_priority` is an `int` with NO omitempty (go:13), so it is the one
+ * - `gotify_priority` is an `int` with NO omitempty, so it is the one
  *   scalar always present in the stored JSON, zero included.
  */
 
 import { marshalUserSetting, UserNotifyMethod, type UserSetting } from './user-settings';
 
-/** A stored setting: `gotify_priority` is an int with no omitempty (go:13), so Go always has a value for it. */
+/** A stored setting: `gotify_priority` is an int with no omitempty, so the original implementation always has a value for it. */
 function setting(values: Partial<UserSetting>): UserSetting {
-  return { gotifyPriority: 0, ...values };
+  return { gotifyPriority: 0,...values };
 }
 
 /**
- * `stored` minus `gotify_priority`, which Go always writes (user_settings.go:13).
+ * `stored` minus `gotify_priority`, which the original implementation always writes.
  * The parameter is the full record type, because leaving a required key out of an
  * object type makes a rest spread copy every key instead of removing one.
  */
@@ -39,7 +39,7 @@ describe('the stored user preference JSON', () => {
     expect(marshalUserSetting(setting({}))).toEqual({ gotify_priority: 0 });
   });
 
-  // The three cases of service/user_notify.go:22-27: unset means the root admin
+  // The three cases of: unset means the root admin
   // receives notices, so an unset flag has to stay distinguishable from a chosen
   // false through the stored JSON alone.
   const switchCases: Array<{ name: string; s: Partial<UserSetting>; expected: Record<string, unknown> }> = [
@@ -75,8 +75,8 @@ describe('the stored user preference JSON', () => {
   });
 
   it('keeps a threshold of zero out of storage, which means the site default', () => {
-    // controller/user_manage_test.go treats quota_warning_threshold 0 as "use the
-    // site default", and float64 with omitempty (go:5) stores exactly that as no key.
+    // treats quota_warning_threshold 0 as "use the
+    // site default", and float64 with omitempty stores exactly that as no key.
     expect(stored({ quotaWarningThreshold: 0 })).toEqual({});
     expect(stored({ quotaWarningThreshold: 500000 })).toEqual({ quota_warning_threshold: 500000 });
   });

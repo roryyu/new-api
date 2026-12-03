@@ -1,5 +1,5 @@
 /**
- * `relaykit/dto/channel_settings.go` — what one channel says about how the
+ * What one channel says about how the
  * gateway talks upstream: the transport knobs (`ChannelSettings`), the
  * per-provider switches (`ChannelOtherSettings`), and the hand-written route
  * table an advanced-custom channel serves (`AdvancedCustomConfig`).
@@ -7,7 +7,7 @@
  * Three things make this more than a bag of options:
  *
  * - These structs are marshaled into the provider request path, so each field's
- *   Go tag decides whether an unset or zero value still reaches the upstream.
+ * The original implementation tag decides whether an unset or zero value still reaches the upstream.
  *   The tables below reproduce that per-tag rule through `marshalDto`.
  * - Route matching runs on the request hot path (distributor affinity, ability
  *   filtering, channel-cache filtering, adaptor resolve), so a regex model rule
@@ -28,7 +28,7 @@ export class ChannelSettings {
   task_plugin_key = '';
   force_format?: boolean;
   thinking_to_content?: boolean;
-  /** Go has no `omitempty` here, so an unset proxy is still written out. */
+  /** The original implementation has no `omitempty` here, so an unset proxy is still written out. */
   proxy = '';
   pass_through_body_enabled?: boolean;
   responses_websocket_enabled?: boolean;
@@ -106,7 +106,7 @@ export function marshalChannelSettings(settings: ChannelSettings): Record<string
 /**
  * `encoding/json` decoding into the struct: a member whose kind the field cannot
  * hold fails the whole decode, which is what `cannotUnmarshal` reports. A JSON
- * `null` leaves the Go zero value untouched. The wire keys equal the property
+ * `null` leaves the zero value untouched. The wire keys equal the property
  * names here, so the decoders are indexed by the table's own keys.
  */
 export function parseChannelSettings(body: unknown): ChannelSettings {
@@ -122,7 +122,7 @@ export function parseChannelSettings(body: unknown): ChannelSettings {
   return settings;
 }
 
-/** One scalar member decoded by the same rules Go's `literalStore` applies. */
+/** One scalar member decoded by the same rules the original implementation's `literalStore` applies. */
 function decodeInt(value: unknown): number | undefined {
   if (value === null) return 0;
   return toIntValue(value);
@@ -136,8 +136,8 @@ function decodeStringList(value: unknown): string[] | undefined {
 
 /**
  * Write each declared member through its reader and keep the undeclared ones as
- * they arrived, so a re-marshaled DTO carries only what Go's struct declares.
- * Go collects every `UnmarshalTypeError` and reports the first, but each reader
+ * they arrived, so a re-marshaled DTO carries only what the original implementation's struct declares.
+ * The original implementation collects every `UnmarshalTypeError` and reports the first, but each reader
  * here throws on its own, so the first bad member aborts the decode anyway.
  */
 function readDeclared(
@@ -274,9 +274,9 @@ export function marshalChannelOtherSettings(settings: ChannelOtherSettings): Rec
 }
 
 /**
- * `UnmarshalJSON` for `dto.ChannelOtherSettings`. Go decodes `int64` from a JSON
+ * `UnmarshalJSON` for `dto.ChannelOtherSettings`. The original implementation decodes `int64` from a JSON
  * number, so a timestamp beyond 2^53 is already rounded by `JSON.parse`, and a
- * literal outside int64 wraps the way Go's `uint64` cast wraps.
+ * literal outside int64 wraps the way the original implementation's `uint64` cast wraps.
  */
 export function parseChannelOtherSettings(body: unknown): ChannelOtherSettings {
   const settings = new ChannelOtherSettings();
@@ -291,7 +291,7 @@ export function parseChannelOtherSettings(body: unknown): ChannelOtherSettings {
   return settings;
 }
 
-/** The reader each omit rule selects when the field's Go type is not named. */
+/** The reader each omit rule selects when the field's the original implementation type is not named. */
 const READERS_BY_RULE: Readonly<Partial<Record<DtoOmitRule, (value: unknown) => unknown>>> = {
   nil: decodeRawMember,
   zero: decodeStringOrBool,
@@ -301,7 +301,7 @@ const READERS_BY_RULE: Readonly<Partial<Record<DtoOmitRule, (value: unknown) => 
 };
 
 /**
- * A `nil` member is a `json.RawMessage`, which Go keeps as the bytes it saw;
+ * A `nil` member is a `json.RawMessage`, which the original implementation keeps as the bytes it saw;
  * here that is the parsed value, and the owning struct decides what to do with it.
  */
 function decodeRawMember(value: unknown): unknown {
@@ -321,7 +321,7 @@ const CHANNEL_OTHER_SETTINGS_READERS: Readonly<Record<string, (value: unknown) =
 
 /**
  * A `zero` or `value` scalar in these structs is a string or a bool, so one
- * reader covers both kinds: Go reads whichever its field declares and rejects
+ * reader covers both kinds: the original implementation reads whichever its field declares and rejects
  * the other.
  */
 function decodeStringOrBool(value: unknown): string | boolean | undefined {
@@ -356,7 +356,7 @@ function decodeConfig(value: unknown): AdvancedCustomConfig | undefined {
   return parseAdvancedCustomConfig(value);
 }
 
-/** The converter id Go exports; the rest of the ids it keeps unexported are below. */
+/** The converter id the original implementation exports; the rest of the ids it keeps unexported are below. */
 export const ADVANCED_CUSTOM_CONVERTER_SGLANG_RERANK = 'jina_rerank_to_sglang';
 const CONVERTER_NONE = 'none';
 const CONVERTER_CLAUDE_TO_CHAT = 'anthropic_messages_to_openai_chat_completions';
@@ -372,7 +372,7 @@ const CONVERTER_RESPONSES_TO_CLAUDE = 'openai_responses_to_claude_messages';
 const CONVERTER_CLAUDE_TO_GEMINI = 'claude_messages_to_gemini_generate_content';
 const CONVERTER_GEMINI_TO_CLAUDE = 'gemini_generate_content_to_claude_messages';
 
-/** `dto.AdvancedCustomConverterSGLangRerank` and the converter ids Go keeps unexported. */
+/** `dto.AdvancedCustomConverterSGLangRerank` and the converter ids the original implementation keeps unexported. */
 
 export const ADVANCED_CUSTOM_AUTH_TYPE_NONE = 'none';
 export const ADVANCED_CUSTOM_AUTH_TYPE_HEADER = 'header';
@@ -509,7 +509,7 @@ export class AdvancedCustomConfig {
     return null;
   }
 
-  /** `MatchPathForModel`: the first route matching both path and model, or Go's zero route. */
+  /** `MatchPathForModel`: the first route matching both path and model, or the original implementation's zero route. */
   matchPathForModel(requestPath: string, model: string): AdvancedCustomRoute | null {
     const trimmedModel = model.trim();
     for (const route of this.routes) {
@@ -552,7 +552,7 @@ export class AdvancedCustomConfig {
     return endpoints;
   }
 
-  /** `Validate`. Go trims and defaults the route it checks, then reports the first error. */
+  /** `Validate`. The original implementation trims and defaults the route it checks, then reports the first error. */
   validate(): void {
     if (this.routes.length === 0) {
       throw new Error('advanced_custom requires at least one route');
@@ -714,9 +714,9 @@ function validateRouteModels(
 }
 
 /**
- * `validateAdvancedCustomRouteModelRule`. Go compiles with RE2 through
+ * `validateAdvancedCustomRouteModelRule`. The original implementation compiles with RE2 through
  * moego/regexp, whose syntax is not V8's: a pattern only one engine accepts, such
- * as the inline flag group `(?i)` after the first character, compiles in Go and
+ * as the inline flag group `(?i)` after the first character, compiles and
  * fails here.
  */
 function validateRouteModelRule(index: number, incomingPath: string, model: string): void {
@@ -899,7 +899,7 @@ function compileModelRegex(pattern: string): RegExp | null {
 }
 
 /**
- * `matchAdvancedCustomRouteModelRule`. Go compiles with RE2 through moego/regexp,
+ * `matchAdvancedCustomRouteModelRule`. The original implementation compiles with RE2 through moego/regexp,
  * whose engine differs from V8's on a handful of constructs; see
  * `validateRouteModelRule`, which rejects an unusable pattern at save time.
  */

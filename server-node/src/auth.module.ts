@@ -17,9 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * The session slice of `router/api-router.go`, expressed as Nest route middleware.
+ * The session slice, expressed as Nest route middleware.
  *
- * Go attaches its gates where a route is declared —
+ * The original implementation attaches its gates where a route is declared —
  * `userRoute.POST("/auth/refresh", SessionCookieOriginGuard(), CriticalRateLimit(), DisableCache(), RefreshAuth)` —
  * and a port that moved those gates into the handler would lose the one property
  * that makes the router auditable: the middleware chain is visible per route in
@@ -90,7 +90,7 @@ import { TurnstileService } from './service/turnstile';
     LoginPasskeyController,
     SecurityVerificationController,
   ],
-  // One instance per service for the whole app. In Go these are package-level
+  // One instance per service for the whole app. In the original implementation these are package-level
   // singletons, and `CriticalRateLimitService` proves why that matters: its
   // counters live in memory, so a module that re-provided it would enforce its
   // own independent budget and double the attempts an account really gets.

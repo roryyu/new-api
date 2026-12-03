@@ -17,14 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of the read half of `model/usedata.go` and of `model/usedata_flow.go` —
+ * The read half of the quota-data views —
  * the dashboard aggregates behind `/api/data`.
  *
  * These rows come from `quota_data`, which the gateway already buckets to the
  * hour when it writes them (`LogQuotaData` truncates `created_at` to a 3600
  * second step), so no date function runs in SQL and the same aggregate works
  * unchanged on SQLite, MySQL and PostgreSQL. Each query groups exactly the
- * columns Go selects and leaves the rest of the view at its Go zero value;
+ * columns the gateway selects and leaves the rest of the view at its zero value;
  * that difference is visible in the JSON, because `QuotaData` has no `omitempty`.
  */
 
@@ -33,7 +33,7 @@ import { Injectable } from '@nestjs/common';
 import { ROLE_ADMIN_USER, ROLE_ROOT_USER } from '../common/constants';
 import { DatabaseService } from '../db/database';
 
-/** `model/usedata.go:13` `QuotaData` — every key always present, Go's field order. */
+/** `QuotaData` — every key always present, the original field order. */
 export interface QuotaDataView {
   id: number;
   user_id: number;
@@ -52,7 +52,7 @@ export interface QuotaDataView {
 }
 
 /**
- * `model/usedata_flow.go:10` `FlowQuotaData`. Unlike `QuotaData` these fields do
+ * `FlowQuotaData`. Unlike `QuotaData` these fields do
  * carry `omitempty`, so a column the role's query never selected disappears from
  * the object instead of reading as a zero. `use_group` and `model_name` are the
  * two exceptions and stay present.
@@ -91,22 +91,22 @@ export class QuotaDataQueryService {
   constructor(private readonly database: DatabaseService) {}
 
   /**
-   * `model/usedata.go:183` `GetAllQuotaDates` — model buckets, or one user's
+   * `GetAllQuotaDates` — model buckets, or one user's
    * model buckets once an administrator names a username.
    */
   async allQuotaDates(startTimestamp: number, endTimestamp: number, username: string): Promise<QuotaDataView[]> {
     if (username !== '') return this.quotaDatesGrouped(['user_id', 'username', 'model_name', 'created_at'], { ...rangeOf(startTimestamp, endTimestamp), username });
-    // Go selects only `model_name` and `created_at` here, so every other column
+    // The original implementation selects only `model_name` and `created_at` here, so every other column
     // of the struct keeps its zero value in the answer.
     return this.quotaDatesGrouped(['model_name', 'created_at'], rangeOf(startTimestamp, endTimestamp));
   }
 
-  /** `model/usedata.go:173` `GetQuotaDataGroupByUser` — username buckets for the whole deployment. */
+  /** `GetQuotaDataGroupByUser` — username buckets for the whole deployment. */
   async quotaDatesByUser(startTimestamp: number, endTimestamp: number): Promise<QuotaDataView[]> {
     return this.quotaDatesGrouped(['username', 'created_at'], rangeOf(startTimestamp, endTimestamp));
   }
 
-  /** `model/usedata.go:162` `GetQuotaDataByUserId` — one account's own buckets. */
+  /** `GetQuotaDataByUserId` — one account's own buckets. */
   async quotaDatesForUser(userId: number, startTimestamp: number, endTimestamp: number): Promise<QuotaDataView[]> {
     return this.quotaDatesGrouped(
       ['user_id', 'username', 'model_name', 'created_at'],
@@ -115,7 +115,7 @@ export class QuotaDataQueryService {
   }
 
   /**
-   * `model/usedata_flow.go:25` `GetFlowQuotaData` — who spent what, grouped at the
+   * `GetFlowQuotaData` — who spent what, grouped at the
    * detail the caller's role may see: root gets nodes and tokens, an administrator
    * gets channels, and an account only ever gets its own token buckets.
    */
@@ -146,13 +146,13 @@ export class QuotaDataQueryService {
     return items;
   }
 
-  /** A `quota_data` bucket query: group, sum, then project onto Go's struct. */
+  /** A `quota_data` bucket query: group, sum, then project onto the original implementation's struct. */
   private async quotaDatesGrouped(by: readonly QuotaDataColumn[], where: Record<string, unknown>): Promise<QuotaDataView[]> {
     const rows = await this.group(by, where);
     return rows.map((row) => quotaDataView(row, by));
   }
 
-  /** One `quota_data` aggregate; `rangeOf` keeps Go's always-applied time bounds. */
+  /** One `quota_data` aggregate; `rangeOf` keeps the original implementation's always-applied time bounds. */
   private async group(
     by: readonly QuotaDataColumn[],
     where: Record<string, unknown>,
@@ -168,11 +168,11 @@ export class QuotaDataQueryService {
     return rows as unknown as QuotaDataRow[];
   }
 
-  /** `model/usedata_flow.go:94` `fillFlowTokenNames` — a deleted token stays unnamed. */
+  /** `fillFlowTokenNames` — a deleted token stays unnamed. */
   private async fillTokenNames(rows: FlowQuotaDataView[]): Promise<void> {
     const ids = [...new Set(rows.map((row) => row.token_id ?? 0).filter((id) => id !== 0))];
     if (ids.length === 0) return;
-    // Go reads through the soft-delete scope, so a removed token resolves to no
+    // The original implementation reads through the soft-delete scope, so a removed token resolves to no
     // name and the console shows its localized "deleted" label instead.
     const tokens = await this.database.main.token.findMany({
       where: { id: { in: ids }, deleted_at: null },
@@ -185,7 +185,7 @@ export class QuotaDataQueryService {
     }
   }
 
-  /** `model/usedata_flow.go:132` `fillFlowChannelNames` — an unknown id still gets a label. */
+  /** `fillFlowChannelNames` — an unknown id still gets a label. */
   private async fillChannelNames(rows: FlowQuotaDataView[]): Promise<void> {
     const ids = [...new Set(rows.map((row) => row.channel_id ?? 0).filter((id) => id !== 0))];
     if (ids.length === 0) return;
@@ -206,10 +206,10 @@ export class QuotaDataQueryService {
   }
 }
 
-/** `model/usedata_flow.go` — every flow query orders by the summed quota. */
+/** Every flow query orders by the summed quota. */
 const FLOW_ORDER: readonly Record<string, unknown>[] = [{ _sum: { quota: 'desc' } }];
 
-/** Go's `created_at >= ? and created_at <= ?`, applied even when a bound is zero. */
+/** The original implementation's `created_at >=? and created_at <=?`, applied even when a bound is zero. */
 function rangeOf(startTimestamp: number, endTimestamp: number): Record<string, unknown> {
   return { created_at: { gte: BigInt(Math.trunc(startTimestamp)), lte: BigInt(Math.trunc(endTimestamp)) } };
 }
@@ -220,7 +220,7 @@ function rangeOf(startTimestamp: number, endTimestamp: number): Record<string, u
  */
 const QUOTA_DATA_COLUMNS = ['user_id', 'username', 'model_name', 'created_at', 'use_group', 'token_id', 'channel_id', 'node_name'] as const;
 
-/** `model/usedata.go` — a `quota_data` column a query may group by. */
+/** A `quota_data` column a query may group by. */
 type QuotaDataColumn = 'id' | (typeof QUOTA_DATA_COLUMNS)[number];
 
 /**

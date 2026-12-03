@@ -1,11 +1,11 @@
 /**
- * Tests for `audio.ts` — the port of `relaykit/dto/audio.go`.
+ * Tests for `audio.ts` — the.
  *
  * Three behaviours carry the money: which counter prices a speech request
- * (`GetTokenCountMeta`, audio.go:32-41), whether the upstream call is streamed
- * (`IsStream`, audio.go:43-45 — only `stream_format: "sse"`), and what the body
- * looks like after Go's decoder has had it, because `AudioRequest` has no
- * `UnmarshalJSON`: each tag of audio.go:12-27 acts on its own field, so value-type
+ * (`GetTokenCountMeta`), whether the upstream call is streamed
+ * (`IsStream`, — only `stream_format: "sse"`), and what the body
+ * looks like after the original implementation's decoder has had it, because `AudioRequest` has no
+ * `UnmarshalJSON`: each tag of acts on its own field, so value-type
  * strings are always written, `*float64 Speed` keeps an explicit `0`, and the eight
  * `json.RawMessage` members forward the client's value untouched.
  */
@@ -17,31 +17,31 @@ import { MEDIA_CONTENT_FIELDS, MediaContent } from './openai-request';
 import { decodeDto, marshalDto, withZeroValue, type DtoField } from './marshal';
 
 /**
- * The Go tags of audio.go:12-27 as a field table: `string`/`*float64` with or
+ * The original implementation tags of as a field table: `string`/`*float64` with or
  * without `omitempty` plus eight `json.RawMessage` members. No row has `dto`,
  * because the struct declares no nested struct type.
  */
 const AUDIO_REQUEST_FIELDS: readonly DtoField[] = [
-  { key: 'model', field: 'model', omit: 'value' }, // audio.go:12 — string, no omitempty
-  { key: 'input', field: 'input', omit: 'value' }, // :13
-  { key: 'voice', field: 'voice', omit: 'value' }, // :14
-  { key: 'instructions', field: 'instructions', omit: 'zero' }, // :15 — string + omitempty
-  { key: 'response_format', field: 'response_format', omit: 'zero' }, // :16
-  { key: 'speed', field: 'speed', omit: 'ptr' }, // :17 — *float64 + omitempty
-  { key: 'stream_format', field: 'stream_format', omit: 'zero' }, // :18
-  { key: 'metadata', field: 'metadata', omit: 'nil' }, // :19 — json.RawMessage + omitempty
-  { key: 'task_type', field: 'task_type', omit: 'nil' }, // :21
-  { key: 'language', field: 'language', omit: 'nil' }, // :22
-  { key: 'ref_audio', field: 'ref_audio', omit: 'nil' }, // :23
-  { key: 'ref_text', field: 'ref_text', omit: 'nil' }, // :24
-  { key: 'x_vector_only_mode', field: 'x_vector_only_mode', omit: 'nil' }, // :25
-  { key: 'max_new_tokens', field: 'max_new_tokens', omit: 'nil' }, // :26
-  { key: 'initial_codec_chunk_frames', field: 'initial_codec_chunk_frames', omit: 'nil' }, // :27
+  { key: 'model', field: 'model', omit: 'value' }, // string, no omitempty
+  { key: 'input', field: 'input', omit: 'value' },
+  { key: 'voice', field: 'voice', omit: 'value' },
+  { key: 'instructions', field: 'instructions', omit: 'zero' }, // string + omitempty
+  { key: 'response_format', field: 'response_format', omit: 'zero' },
+  { key: 'speed', field: 'speed', omit: 'ptr' }, // *float64 + omitempty
+  { key: 'stream_format', field: 'stream_format', omit: 'zero' },
+  { key: 'metadata', field: 'metadata', omit: 'nil' }, // json.RawMessage + omitempty
+  { key: 'task_type', field: 'task_type', omit: 'nil' },
+  { key: 'language', field: 'language', omit: 'nil' },
+  { key: 'ref_audio', field: 'ref_audio', omit: 'nil' },
+  { key: 'ref_text', field: 'ref_text', omit: 'nil' },
+  { key: 'x_vector_only_mode', field: 'x_vector_only_mode', omit: 'nil' },
+  { key: 'max_new_tokens', field: 'max_new_tokens', omit: 'nil' },
+  { key: 'initial_codec_chunk_frames', field: 'initial_codec_chunk_frames', omit: 'nil' },
 ];
 
 /** `common.Unmarshal` into `dto.AudioRequest`, then `kitutil.Marshal` back out. */
 function roundTrip(body: Record<string, unknown>): Record<string, unknown> {
-  // Go's decoder leaves a struct VALUE, so every field it does not fill keeps its
+  // The original implementation's decoder leaves a struct VALUE, so every field it does not fill keeps its
   // zero value; that is why an absent `voice` still marshals as "" (:14).
   return marshalDto(AUDIO_REQUEST_FIELDS, withZeroValue(decodeDto(AUDIO_REQUEST_FIELDS, body)));
 }
@@ -51,12 +51,12 @@ describe('the AudioRequest wire contract', () => {
     // Absent value-type strings are still written (:12-14); absent `omitempty`
     // fields drop; an absent RawMessage drops.
     [{ model: 'tts-1', input: 'hi' }, { model: 'tts-1', input: 'hi', voice: '' }],
-    // An empty but declared optional is dropped by Go's omitempty, not sent as "".
+    // An empty but declared optional is dropped by the original implementation's omitempty, not sent as "".
     [
       { model: '', input: '', voice: '', instructions: '', response_format: '', stream_format: '' },
       { model: '', input: '', voice: '' },
     ],
-    // Explicit zero / false / null all stay present where the Go type can hold them.
+    // Explicit zero / false / null all stay present where the original implementation type can hold them.
     [
       { model: 'm', input: 'i', voice: 'v', speed: 0, metadata: null, max_new_tokens: 0, x_vector_only_mode: false },
       { model: 'm', input: 'i', voice: 'v', speed: 0, metadata: null, max_new_tokens: 0, x_vector_only_mode: false },
@@ -108,7 +108,7 @@ describe('the AudioRequest wire contract', () => {
     expect(result).not.toHaveProperty('initial_codec_chunk_frames');
   });
 
-  it('keeps a RawMessage member the client sent as null, which is four bytes to Go', () => {
+  it('keeps a RawMessage member the client sent as null, which is four bytes to the original implementation', () => {
     expect(roundTrip({ model: 'm', input: 'i', voice: 'v', ref_text: null, language: null })).toEqual({
       model: 'm',
       input: 'i',
@@ -118,9 +118,9 @@ describe('the AudioRequest wire contract', () => {
     });
   });
 
-  it('leaves a wrongly typed scalar at the Go zero value instead of failing', () => {
+  it('leaves a wrongly typed scalar at the zero value instead of failing', () => {
     // encoding/json records an UnmarshalTypeError that the host discards
-    // (relay/helper/valid_request.go), so the field keeps its zero value.
+    // so the field keeps its zero value.
     const request = parseAudioRequest({
       model: 42,
       input: true,
@@ -141,7 +141,7 @@ describe('AudioRequest.getTokenCountMeta', () => {
     ['gpt-4o-mini-tts', TokenType.Tokenizer],
     ['gpt-4.1-mini', TokenType.Tokenizer],
     ['azure-speech-gpt', TokenType.Tokenizer],
-    ['GPT-4O-TTS', TokenType.TextNumber], // case-sensitive substring test, audio.go:37
+    ['GPT-4O-TTS', TokenType.TextNumber], // case-sensitive substring test,
     ['tts-1', TokenType.TextNumber],
     ['tts-1-hd', TokenType.TextNumber],
     ['cosyvoice-v2', TokenType.TextNumber],
@@ -154,7 +154,7 @@ describe('AudioRequest.getTokenCountMeta', () => {
   });
 
   it('bills only the input text, not the instructions or voice', () => {
-    // audio.go:32-41 reads Model and Input alone.
+    // reads Model and Input alone.
     const request = parseAudioRequest({
       model: 'tts-1',
       input: 'hi',
@@ -172,14 +172,14 @@ describe('AudioRequest.isStream', () => {
     ['audio', false],
     ['', false],
   ])('treats stream_format %s as streaming=%s', (streamFormat, want) => {
-    // audio.go:44 compares against the literal "sse"; nothing else streams.
+    // compares against the literal "sse"; nothing else streams.
     const request = new AudioRequest();
     request.stream_format = streamFormat;
     expect(request.isStream()).toBe(want);
   });
 
   it('does not stream because another flag asks for it', () => {
-    // audio.go:28-29 leaves the raw `stream` member commented out, so a client
+    // leaves the raw `stream` member commented out, so a client
     // `stream: true` cannot reach the DTO and cannot flip the transport.
     const request = parseAudioRequest({ model: 'gpt-4o-mini-tts', input: 'hi', response_format: 'opus', stream: true });
     expect(request.stream_format).toBe('');
@@ -189,7 +189,7 @@ describe('AudioRequest.isStream', () => {
 
 describe('AudioRequest.setModelName', () => {
   it('ignores an empty mapping and otherwise replaces the client model', () => {
-    // audio.go:47-51: `if modelName != ""`.
+    // `if modelName!= ""`.
     const request = new AudioRequest();
     request.model = 'tts-1';
     request.setModelName('');
@@ -236,7 +236,7 @@ describe('the vLLM-Omni raw members', () => {
   });
 
   it('forwards a nested ref_audio object without filtering its undeclared members', () => {
-    // audio.go:23 declares json.RawMessage, not a struct type, so unlike a nested
+    // declares json.RawMessage, not a struct type, so unlike a nested
     // DTO this value is open-ended data and private provider keys survive.
     const request = parseAudioRequest({ ref_audio: { url: 'https://x/a.wav', private: 'keep-me' } });
     expect(request.ref_audio).toEqual({ url: 'https://x/a.wav', private: 'keep-me' });
@@ -245,7 +245,7 @@ describe('the vLLM-Omni raw members', () => {
 
 describe('MediaContent reading shared with the chat ports', () => {
   it('marshals a part read through the declared media type with only its non-optional keys', () => {
-    // openai_request.go:517-518: Type has no omitempty, Text does; every other
+    // Type has no omitempty, Text does; every other
     // member is `any`/RawMessage with omitempty and therefore drops when unset.
     expect(marshalDto(MEDIA_CONTENT_FIELDS, new MediaContent() as unknown as Record<string, unknown>)).toEqual({
       type: '',
@@ -253,7 +253,7 @@ describe('MediaContent reading shared with the chat ports', () => {
   });
 
   it('reads an inline data URL as base64 and an http(s) URL as a URL source', () => {
-    // types.NewFileSourceFromData (openai_request.go:599) decides how the media is
+    // types.NewFileSourceFromData decides how the media is
     // fetched, and embedding.ts relies on it for the files it bills.
     expect(newFileSourceFromData('https://x/c.png', '').isUrl()).toBe(true);
     expect(newFileSourceFromData('data:image/png;base64,AAAA', '').isUrl()).toBe(false);

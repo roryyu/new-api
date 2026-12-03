@@ -1,5 +1,5 @@
 /**
- * `relaykit/dto/legacy_dalle_image.go` — the retired DALL·E 2 / 3 request rules.
+ * The retired DALL·E 2 / 3 request rules.
  *
  * OpenAI removed both models from its API on 2026-05-12, so these are kept for
  * existing configurations and compatible upstreams only: they are the validation

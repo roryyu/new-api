@@ -108,10 +108,10 @@ function requestSignal(res: Response): AbortSignal {
 }
 
 /**
- * router/video-router.go's legacy group — `POST /v1/video/generations` and
+ * Legacy group — `POST /v1/video/generations` and
  * `GET /v1/video/generations/:task_id` before the OpenAI Videos API existed.
  * The submission reuses the task-plugin protocol path; the fetch answers the
- * generic TaskDto shape (relay_task.go videoFetchByIDRespBodyBuilder's
+ * generic TaskDto shape (videoFetchByIDRespBodyBuilder's
  * non-OpenAI-video branch) instead of the video object.
  */
 @Controller('v1/video')
@@ -146,7 +146,7 @@ function writeLegacyTaskError(res: Response, status: number, code: string): void
   res.status(status).json({ code, message: code, data: null });
 }
 
-/** Go presentTaskSubmission host_fallback body for unclaimed/remix submissions. */
+/** The original implementation presentTaskSubmission host_fallback body for unclaimed/remix submissions. */
 function hostFallbackVideo(outcome: TaskSubmissionOutcome): Record<string, unknown> {
   const createdAt = outcome.task.created_at === 0n ? outcome.task.submit_time : outcome.task.created_at;
   return {

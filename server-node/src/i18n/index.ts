@@ -1,7 +1,6 @@
 /**
- * Port of `i18n/i18n.go`.
  *
- * Two independent channels exist in the Go gateway and both are reproduced: the
+ * Two independent channels exist in the original implementation gateway and both are reproduced: the
  * message catalog below (text the backend translates itself — client errors,
  * emails, notifications) and server log lines, which go through
  * `common/log-text`. The web console's messages are deliberately NOT translated
@@ -84,8 +83,8 @@ export function parseAcceptLanguage(header: string | undefined): string {
 }
 
 /**
- * Render a go-i18n template. Placeholders are `{{.Name}}` and print with Go's
- * `fmt.Sprint` semantics; an absent name prints `<no value>`, as in Go.
+ * Render a go-i18n template. Placeholders are `{{.Name}}` and print with the original implementation's
+ * `fmt.Sprint` semantics; an absent name prints `<no value>`, as.
  */
 function renderTemplate(template: string, data?: Record<string, unknown>): string {
   if (!data) return template;
@@ -97,7 +96,7 @@ function renderTemplate(template: string, data?: Record<string, unknown>): strin
 /**
  * Translate `key` for `lang`. An empty language means the reader stated none and
  * gets `DEFAULT_LANGUAGE`. A missing key returns the key itself, exactly as the
- * Go localizer's error path does.
+ * The original implementation localizer's error path does.
  */
 export function translate(
   lang: string,
@@ -112,7 +111,7 @@ export function translate(
   return key;
 }
 
-/** What a request stated about language, gathered in the order Go checks them. */
+/** What a request stated about language, gathered in the order the original implementation checks them. */
 export interface LangContext {
   /** `ContextKeyUserSetting` was loaded, with or without a language. */
   userSettingLoaded: boolean;
@@ -125,7 +124,7 @@ export interface LangContext {
 
 let userLangLoader: ((userId: number) => string) | null = null;
 
-/** Set by the user layer to avoid a circular import, as in the Go gateway. */
+/** Set by the user layer to avoid a circular import, as in the original implementation gateway. */
 export function setUserLangLoader(loader: (userId: number) => string): void {
   userLangLoader = loader;
 }
@@ -141,7 +140,7 @@ export function setUserLangLoader(loader: (userId: number) => string): void {
 export function statedLang(c: LangContext | null): string {
   if (!c) return '';
 
-  // normalizeLang always lands on a supported code, so Go's IsSupported guard
+  // normalizeLang always lands on a supported code, so the original implementation's IsSupported guard
   // cannot reject anything it.
   if (c.userSettingLoaded) {
     if (c.userSettingLanguage) return normalizeLang(c.userSettingLanguage);

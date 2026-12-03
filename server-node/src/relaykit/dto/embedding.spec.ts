@@ -1,12 +1,12 @@
 /**
- * Tests for `embedding.ts` — the port of `relaykit/dto/embedding.go`.
+ * Tests for `embedding.ts` — the.
  *
- * `GetTokenCountMeta` (embedding.go:35-67) is the money path: an embedding input
- * may mix bare strings with chat-style parts, and Go counts a text part as text
+ * `GetTokenCountMeta` is the money path: an embedding input
+ * may mix bare strings with chat-style parts, and the original implementation counts a text part as text
  * and an image or video part as a file, in that order joined with `\n`. The rest
- * of the file is the tag contract of embedding.go:22-33, which decides what an
+ * of the file is the tag contract of which decides what an
  * OpenAI-compatible upstream sees after `ConvertEmbeddingRequest` returns the
- * request struct itself (relay/channel/siliconflow/adaptor.go:119).
+ * request struct itself.
  */
 
 import { Base64FileSource, UrlFileSource } from '../types/file-source';
@@ -17,7 +17,7 @@ import { decodeDto, marshalDto } from './marshal';
 
 /**
  * The two passes the relay makes: `common.Unmarshal` into `dto.EmbeddingRequest`,
- * then `kitutil.Marshal` of that struct back out. A field Go never filled keeps
+ * then `kitutil.Marshal` of that struct back out. A field the original implementation never filled keeps
  * its zero value, so an untagged `string` still serializes as "".
  */
 function roundTrip(body: Record<string, unknown>): Record<string, unknown> {
@@ -26,7 +26,7 @@ function roundTrip(body: Record<string, unknown>): Record<string, unknown> {
 
 describe('EmbeddingRequest.getTokenCountMeta', () => {
   // Transcribed from TestEmbeddingTokenCountMetaCountsChatStyleParts
-  // (token_count_meta_test.go:102-118): the exact combined text and file list.
+  // the exact combined text and file list.
   it('counts chat-style parts like chat message content', () => {
     const imageData = 'data:image/png;base64,iVBORw0KGgo=';
     const request = parseEmbeddingRequest({
@@ -48,7 +48,7 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it.each([
-    // embedding.go:79-96 ParseInput: only string members count, and a shape that
+    // ParseInput: only string members count, and a shape that
     // is neither a string nor a list yields nothing.
     ['a single string', 'hello', ['hello']],
     ['a list of strings', ['one', 'two'], ['one', 'two']],
@@ -64,21 +64,21 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it('has no text at all when input is absent', () => {
-    // embedding.go:80-82: a nil interface returns an empty slice, not ["null"].
+    // a nil interface returns an empty slice, not ["null"].
     const request = new EmbeddingRequest();
     expect(request.parseInput()).toEqual([]);
     expect(request.getTokenCountMeta()).toEqual({ combineText: '', files: [] });
   });
 
   it('collects a text part even when its neighbours are not objects', () => {
-    // embedding.go:42 skips anything that is not an object before Any2Type, while
-    // :89-93 has already taken every string member of the list.
+    // skips anything that is not an object before Any2Type, while
+    // has already taken every string member of the list.
     const request = parseEmbeddingRequest({ model: 'm', input: [{ type: 'text', text: 'on a mat' }, 7, ['nested']] });
     expect(request.getTokenCountMeta()).toEqual({ combineText: 'on a mat', files: [] });
   });
 
   it.each([
-    // embedding.go:49-60 has branches only for text, image_url and video_url.
+    // has branches only for text, image_url and video_url.
     ['an input_audio part', [{ type: 'input_audio', input_audio: { data: 'QUJD', format: 'mp3' } }]],
     ['a file part', [{ type: 'file', file: { file_data: 'QUJD' } }]],
     ['an unknown part type', [{ type: 'thing_with_no_branch' }]],
@@ -89,7 +89,7 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it.each([
-    // MediaContent.ToFileSource is nil for an empty url (openai_request.go:596,618),
+    // MediaContent.ToFileSource is nil for an empty url,
     // so neither text nor a file is recorded.
     ['image_url', [{ type: 'image_url', image_url: { url: '' } }]],
     ['video_url', [{ type: 'video_url', video_url: { url: '' } }]],
@@ -102,7 +102,7 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it('reads an http(s) image url as a URL source and inline data as base64', () => {
-    // types.NewFileSourceFromData (openai_request.go:599) decides how the file is
+    // types.NewFileSourceFromData decides how the file is
     // later fetched, so the kind recorded here is a billing-relevant fact.
     const request = parseEmbeddingRequest({
       model: 'm',
@@ -118,7 +118,7 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it('keeps the declared order of texts before files', () => {
-    // ParseInput runs first (embedding.go:36), then the part loop appends (:41-61),
+    // ParseInput runs first, then the part loop appends (:41-61),
     // so a trailing text part still lands after the leading bare strings.
     const request = parseEmbeddingRequest({
       model: 'm',
@@ -128,7 +128,7 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it('accepts a MediaContent instance, the shape the converters produce', () => {
-    // embedding.go:42 requires map[string]any, so a typed instance contributes
+    // requires map[string]any, so a typed instance contributes
     // nothing; only JSON-parsed members can become parts.
     const request = new EmbeddingRequest();
     request.input = [new MediaContent({ type: 'text', text: 'from a converter' })];
@@ -138,7 +138,7 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
 
 describe('the EmbeddingRequest wire contract', () => {
   it.each([
-    // Absent fields land on their Go zero values: untagged strings always write,
+    // Absent fields land on their the original implementation zero values: untagged strings always write,
     // `omitempty` scalars drop, and `input` has no omitempty, so it writes too.
     [{ model: 'text-embedding-3-small', input: 'hi' }, { model: 'text-embedding-3-small', input: 'hi' }],
     // An explicit zero/false-ish value must reach the provider.
@@ -181,7 +181,7 @@ describe('the EmbeddingRequest wire contract', () => {
   });
 
   it('writes the untagged model as an empty string when the client omitted it', () => {
-    // embedding.go:23 has no omitempty, unlike EncodingFormat/User at :25,:27.
+    // has no omitempty, unlike EncodingFormat/User at:25,:27.
     const result = roundTrip({ input: 'hi' });
     expect(result).toEqual({ model: '', input: 'hi' });
   });
@@ -202,8 +202,8 @@ describe('the EmbeddingRequest wire contract', () => {
     });
   });
 
-  it('does not filter inside the `any` input, which Go forwards untouched', () => {
-    // Input is `any` (embedding.go:24): whatever JSON.parse produced is what the
+  it('does not filter inside the `any` input, which the original implementation forwards untouched', () => {
+    // Input is `any`: whatever JSON.parse produced is what the
     // provider gets, private members included.
     const request = parseEmbeddingRequest({ model: 'm', input: [{ type: 'text', text: 'a', cache_control: { type: 'ephemeral' } }] });
     expect(marshalEmbeddingRequest(request).input).toEqual([
@@ -211,7 +211,7 @@ describe('the EmbeddingRequest wire contract', () => {
     ]);
   });
 
-  it('leaves a wrongly typed scalar at the Go zero value instead of failing', () => {
+  it('leaves a wrongly typed scalar at the zero value instead of failing', () => {
     // encoding/json records the type error and the host keeps decoding past it, so
     // Dimensions/Seed stay nil rather than throwing.
     const request = parseEmbeddingRequest({ model: 'm', input: 'i', dimensions: 'small', seed: 'abc', user: 7 });
@@ -223,13 +223,13 @@ describe('the EmbeddingRequest wire contract', () => {
 
 describe('EmbeddingRequest transport and model mapping', () => {
   it('never streams', () => {
-    // embedding.go:69-71 returns false regardless of the request.
+    // returns false regardless of the request.
     expect(new EmbeddingRequest().isStream()).toBe(false);
     expect(parseEmbeddingRequest({ model: 'm', input: 'i', stream: true }).isStream()).toBe(false);
   });
 
   it('keeps the client model when the mapping is empty', () => {
-    // embedding.go:73-77: `if modelName != ""`.
+    // `if modelName!= ""`.
     const request = parseEmbeddingRequest({ model: 'text-embedding-3-small', input: 'i' });
     request.setModelName('');
     expect(request.model).toBe('text-embedding-3-small');
@@ -248,7 +248,7 @@ describe('EmbeddingRequest transport and model mapping', () => {
 
 describe('MediaContent read through its declared keys', () => {
   it('drops members the media protocol does not declare', () => {
-    // openai_request.go:516-525 declares seven keys; Anything else is dropped by
+    // declares seven keys; Anything else is dropped by
     // the typed decode, which is what embedding.ts:109-130 mirrors.
     expect(
       decodeDto(MEDIA_CONTENT_FIELDS, {
@@ -264,7 +264,7 @@ describe('MediaContent read through its declared keys', () => {
     });
   });
 
-  it('marshals a parsed part with only the keys Go would send', () => {
+  it('marshals a parsed part with only the keys the original implementation would send', () => {
     // Type has no omitempty; Text/media members do, so an unset one vanishes.
     expect(
       marshalDto(

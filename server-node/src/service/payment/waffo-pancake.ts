@@ -1,8 +1,7 @@
 /**
- * Port of `controller/topup_waffo_pancake.go`'s helpers, `service/waffo_pancake.go`
- * and `model/topup.go`'s `RechargeWaffoPancake`.
+ * The Waffo Pancake payment helpers and `RechargeWaffoPancake`.
  *
- * The Go code drives `github.com/waffo-com/waffo-pancake-sdk-go`, which speaks a
+ * The original implementation code drives `github.com/waffo-com/waffo-pancake-sdk-go`, which speaks a
  * signed-JSON REST protocol. No Node SDK exists, so the client below implements
  * the SDK's wire format directly:
  *
@@ -50,7 +49,7 @@ import {
 
 const PANCAKE_API_BASE = 'https://api.waffo.ai';
 
-/** `setting/payment_waffo_pancake.go` package vars, from option rows. */
+/** Package vars, from option rows. */
 export interface WaffoPancakeSettings {
   merchantId: string;
   privateKey: string;
@@ -98,7 +97,7 @@ export async function loadWaffoPancakeSettings(executor: {
 }
 
 // ---------------------------------------------------------------------------
-// Availability (`controller/payment_webhook_availability.go`, Pancake half).
+// Availability (Pancake half).
 // ---------------------------------------------------------------------------
 
 export function isWaffoPancakeWebhookConfigured(settings: WaffoPancakeSettings): boolean {
@@ -127,7 +126,7 @@ export async function isWaffoPancakeWebhookEnabled(
 }
 
 // ---------------------------------------------------------------------------
-// Amount math (`controller/topup_waffo_pancake.go`).
+// Amount math.
 // ---------------------------------------------------------------------------
 
 /** `getWaffoPancakePayMoney`. */

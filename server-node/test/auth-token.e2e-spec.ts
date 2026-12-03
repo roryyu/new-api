@@ -1,5 +1,5 @@
 /**
- * `src/service/auth-token.ts` against its Go specification.
+ * `src/service/auth-token.ts` against its original specification.
  *
  * Two directions are checked, because a staged rollout has both:
  *
@@ -8,7 +8,7 @@
  *   claims — must verify here. That direction is proven by building the compact
  *   serialization with raw `node:crypto`, without touching this port's own
  *   signing code, so a shared bug cannot certify itself.
- * - A token this port issues must carry exactly the claims Go's parser reads, in
+ * - A token this port issues must carry exactly the claims the original parser reads, in
  *   the shapes it requires, and nothing else. Role, status and group are
  *   asserted absent on purpose: they belong to the session row, so revoking one
  *   takes effect immediately instead of waiting out a token's lifetime.
@@ -72,7 +72,7 @@ const binding: VerificationBinding = {
   contextHash: 'a'.repeat(64),
 };
 
-/** The claims Go puts in a token, at a chosen second, for a chosen purpose. */
+/** The claims the original gateway puts in a token, at a chosen second, for a chosen purpose. */
 function goClaims(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   const issuedAt = Math.floor(Date.now() / 1000);
   return {
@@ -92,7 +92,7 @@ function goClaims(overrides: Record<string, unknown> = {}): Record<string, unkno
 }
 
 /**
- * The signing key `service/auth_token.go` derives, computed here from the
+ * The signing key derivation, computed here from the
  * secret with `hmac.New(sha256.New, SessionSecret)` semantics: raw digest bytes,
  * not their hex spelling.
  */
@@ -157,7 +157,7 @@ function database(): NonNullable<typeof service>['main'] {
 }
 
 describe('the dashboard access token', () => {
-  it('carries the claims Go reads and nothing the session row owns', async () => {
+  it('carries the claims the original reads and nothing the session row owns', async () => {
     const { token, expiresAt } = await issueAccessToken(identity);
     const { header, claims } = decode(token);
     expect(header).toEqual({ alg: 'HS256', typ: 'JWT' });
@@ -174,7 +174,7 @@ describe('the dashboard access token', () => {
     expect(typeof claims.exp).toBe('number');
     expect(claims.exp).toBe(expiresAt);
     expect((claims.exp as number) - (claims.iat as number)).toBe(ACCESS_TOKEN_TTL_MS / 1000);
-    // Go writes `NotBefore` five seconds behind `IssuedAt` for clock skew.
+    // The gateway writes `NotBefore` five seconds behind `IssuedAt` for clock skew.
     expect((claims.iat as number) - (claims.nbf as number)).toBe(5);
     expect(claims.jti).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     // Privilege lives in the row, never in the token.
@@ -246,7 +246,7 @@ describe('the dashboard access token', () => {
     }
   });
 
-  it('requires every claim Go requires', async () => {
+  it('requires every claim the original requires', async () => {
     for (const missing of ['exp', 'iat', 'nbf', 'jti', 'sid', 'uv', 'sv', 'sub']) {
       const claims = goClaims();
       delete claims[missing];

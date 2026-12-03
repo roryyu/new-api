@@ -200,7 +200,7 @@ export function normalizeTaskAction(action: string): string {
 }
 
 /**
- * relay/relay_task.go `TaskModel2Dto` — the plain wire DTO served by the
+ * `TaskModel2Dto` — the plain wire DTO served by the
  * legacy `/v1/video/generations/:task_id` fetch, without the dashboard's admin
  * gating or fail-reason rewriting.
  */

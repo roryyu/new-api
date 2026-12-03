@@ -1,6 +1,6 @@
 /**
- * `common.InitEnv` and the environment part of `common/init.go`, as `loadEnv()`
- * reads it. A deployment starts the Go binary or this port with the same
+ * `common.InitEnv` and the environment part, as `loadEnv()`
+ * reads it. A deployment starts this port with the same
  * `docker-compose` file, so the defaults, the flag precedence, the unparseable
  * value fallback and the session-cookie refusals are asserted here.
  */
@@ -46,7 +46,7 @@ afterAll(() => {
 });
 
 describe('loadEnv defaults', () => {
-  it('matches the Go binary for the values a bare start relies on', () => {
+  it('matches the original implementation binary for the values a bare start relies on', () => {
     const env = withEnv({});
     expect(env.server.port).toBe(3000);
     expect(env.server.host).toBe('');
@@ -74,7 +74,7 @@ describe('loadEnv defaults', () => {
     expect(env.sync.httpTimeoutSeconds).toBe(10);
     expect(env.sync.httpTimeoutSecondsForFetch).toBe(15);
     expect(env.defaultLanguage).toBe('');
-    // Both are unset in Go's `os.LookupEnv` sense, which the port keeps distinct
+    // Both are unset in the original implementation's `os.LookupEnv` sense, which the port keeps distinct
     // from a zero value.
     expect(env.tasks.channelTestFrequency).toBeUndefined();
     expect(env.tasks.channelTestEnabled).toBeUndefined();
@@ -85,13 +85,13 @@ describe('loadEnv defaults', () => {
     expect(env.cache.syncFrequency).toBe(60);
     expect(env.database.sqlMaxIdleConns).toBe(100);
     expect(env.relay.timeout).toBe(30);
-    // Go names the variable and the default it chose, on the error writer.
+    // The original implementation names the variable and the default it chose, on the error writer.
     expect(written.join('')).toContain(
       'failed to parse SQL_MAX_IDLE_CONNS: strconv.Atoi: parsing "plenty": invalid syntax, using default value: 100',
     );
   });
 
-  it('reads the CLI flags Go reads, with PORT taking precedence', () => {
+  it('reads the CLI flags the original implementation reads, with PORT taking precedence', () => {
     expect(withEnv({}, ['--port', '9000', '--log-dir', '/var/log/new-api']).server.port).toBe(9000);
     expect(withEnv({}, ['--port=9001']).server.port).toBe(9001);
     expect(withEnv({ PORT: '8080' }, ['--port', '9000']).server.port).toBe(8080);
@@ -167,7 +167,7 @@ describe('loadEnv session cookie settings', () => {
     ]);
   });
 
-  it('refuses every combination Go refuses to start with', () => {
+  it('refuses every combination the original implementation refuses to start with', () => {
     const cases: [Record<string, string>, string][] = [
       [{ SESSION_COOKIE_TRUSTED_URL: 'https://a.example.com' }, 'SESSION_COOKIE_TRUSTED_URL requires SESSION_COOKIE_SECURE=true'],
       [{ SESSION_COOKIE_SECURE: 'false', SESSION_COOKIE_TRUSTED_URL: 'https://a.example.com' }, 'SESSION_COOKIE_TRUSTED_URL requires SESSION_COOKIE_SECURE=true'],

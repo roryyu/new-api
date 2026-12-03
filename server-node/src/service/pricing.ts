@@ -37,7 +37,7 @@ export const DEFAULT_ENDPOINT_INFO: Readonly<Record<string, { path: string; meth
   [EndpointType.Embeddings]: { path: '/v1/embeddings', method: 'POST' },
 };
 
-/** `model/pricing_default.go` — prefix rules sorted longest-first at match time. */
+/** Prefix rules sorted longest-first at match time. */
 const DEFAULT_VENDOR_RULES: Readonly<Record<string, string>> = {
   'gpt': 'OpenAI',
   'dall-e': 'OpenAI',
@@ -238,7 +238,7 @@ export class PricingService {
     this.builtAt = 0;
   }
 
-  /** `model/pricing.go:217` `updatePricing`. */
+  /** `updatePricing`. */
   private async updatePricing(): Promise<PricingSnapshot> {
     const db = this.database.main;
     const generation = this.runtime.currentGeneration();
@@ -294,8 +294,8 @@ export class PricingService {
       if (!claimed) ordinaryChannelModels.add(ability.model);
     }
 
-    // Go keeps raw endpoint strings here (`modelSupportEndpointsStr`); the
-    // EndpointType cast at the row matches Go's unchecked string conversion.
+    // The original implementation keeps raw endpoint strings here (`modelSupportEndpointsStr`); the
+    // EndpointType cast at the row matches the original implementation's unchecked string conversion.
     const modelSupportEndpoints = new Map<string, string[]>();
     for (const ability of abilities) {
       const channel = channelById.get(ability.channel_id);
@@ -491,7 +491,7 @@ function channelTypesOf(plugin: LoadedPlugin): number[] {
   return Array.isArray(raw) ? raw.filter((type): type is number => typeof type === 'number') : [];
 }
 
-/** `model/pricing.go:128` `getPricingEndpointTypesForAbility`. */
+/** `getPricingEndpointTypesForAbility`. */
 function endpointTypesForAbility(
   channel: PricingChannel,
   model: string,
@@ -511,7 +511,7 @@ function endpointTypesForAbility(
     }
   } else if (generation !== null) {
     // `channelRelayConfig` reads the `setting` column for the plugin key and the
-    // `settings` column for the stored plugin config, as Go does.
+    // `settings` column for the stored plugin config, as the original implementation does.
     const other = parseChannelOtherSettings(unmarshal(channel.settings));
     const setting = parseChannelSettings(unmarshal(channel.setting ?? '{}'));
     const plugin = generation.get(setting.task_plugin_key);
@@ -525,7 +525,7 @@ function endpointTypesForAbility(
   return nativeEndpointTypes(channel.type, model);
 }
 
-/** `model/model_meta.go:79` `resolveModelMetadata` — exact, then prefix, suffix, contains. */
+/** `resolveModelMetadata` — exact, then prefix, suffix, contains. */
 function resolveModelMetadata(records: ModelMetaRecord[], names: string[]): Map<string, ModelMetaRecord> {
   const resolved = new Map<string, ModelMetaRecord>();
   for (const record of records) {
@@ -556,7 +556,7 @@ function matchesModelRule(record: ModelMetaRecord, model: string): boolean {
   }
 }
 
-/** `model/pricing_default.go:73` `initDefaultVendorMapping`. */
+/** `initDefaultVendorMapping`. */
 function initDefaultVendorMapping(
   metaMap: Map<string, ModelMetaRecord>,
   vendorMap: Map<number, VendorRecord>,
@@ -600,7 +600,7 @@ function displayVendorId(vendorName: string, vendorMap: Map<number, VendorRecord
   return id;
 }
 
-/** `pkg/jsplugin/registry.go` `Meta.UsageForModels` — profile examples never inherit defaults. */
+/** `Meta.UsageForModels` — profile examples never inherit defaults. */
 function usageForModelWithExamples(plugin: LoadedPlugin, model: string): { schema: Record<string, unknown>; examples: unknown[] } {
   const profiles = plugin.meta['usageProfiles'];
   if (Array.isArray(profiles)) {

@@ -35,13 +35,13 @@ export function accessDenied(message: string, code = 'access_denied'): RelayErro
 }
 
 /**
- * Errors rendered with Go's dto.TaskError envelope ({code, message, data: null})
- * instead of the OpenAI envelope. Go task submission errors go through
- * respondTaskError (controller/relay.go), which serializes the TaskError struct.
+ * Errors rendered with the original implementation's dto.TaskError envelope ({code, message, data: null})
+ * instead of the OpenAI envelope. The original implementation task submission errors go through
+ * respondTaskError, which serializes the TaskError struct.
  */
 export class TaskSubmissionError extends RelayError {}
 
-/** Go taskErr(code, message, statusCode) for task submission paths. */
+/** The original implementation taskErr(code, message, statusCode) for task submission paths. */
 export function taskError(status: number, code: string, message: string, cause?: unknown): TaskSubmissionError {
   return new TaskSubmissionError(status, { message, type: 'new_api_error', param: '', code }, true, false, false, cause);
 }
@@ -51,7 +51,7 @@ export function invalidRequest(message: string, param = ''): RelayError {
 }
 
 /**
- * Go middleware abort bodies (gin.H) omit param/code entirely; the partial
+ * The original implementation middleware abort bodies (gin.H) omit param/code entirely; the partial
  * payload renders the exact middleware shape.
  */
 export function middlewareInvalidRequest(message: string): RelayError {

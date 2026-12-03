@@ -1,6 +1,6 @@
 /**
- * Port of the `tokenkit/` Go module: token counting and estimation for text and
- * images, without calling an upstream API.
+ * The tokenkit module: token counting and estimation for text and images,
+ * without calling an upstream API.
  *
  * Text is counted exactly with tiktoken for OpenAI GPT and o-series models and
  * estimated with per-tokenizer weights for Claude, Gemini, and other models.

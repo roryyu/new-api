@@ -1,5 +1,5 @@
 /**
- * `relaykit/types/file_source.go` — where a message's file content came from.
+ * Where a message's file content came from.
  *
  * An image, audio, file or video part of a request is either a URL the gateway
  * may fetch or inline base64 it already holds, and the same value travels
@@ -9,7 +9,7 @@
  * save memory (`clearRawData` keeps a short base64 string), and whether the data
  * lives on disk behind a cache file that has to be removed.
  *
- * Go guards the disk cache with a mutex; Node runs one request per turn of the
+ * The original implementation guards the disk cache with a mutex; Node runs one request per turn of the
  * event loop, so the `closed` flag alone reproduces the "disk cache already
  * closed" error.
  */
@@ -213,7 +213,7 @@ export class CachedFileData {
         this.statDecremented = true;
       }
     } catch {
-      // Go returns the removal error to its caller; the cache is closed either way.
+      // The original implementation returns the removal error to its caller; the cache is closed either way.
     }
   }
 }

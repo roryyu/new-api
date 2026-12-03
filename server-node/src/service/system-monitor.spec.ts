@@ -203,7 +203,7 @@ describe('overload detection', () => {
     }
   });
 
-  it('checks the sentinel the way Go does', () => {
+  it('checks the sentinel the way the original implementation does', () => {
     const now = BASE;
     const enabled = config;
     const cpuOverloaded: SystemStatus = { cpuUsage: 99.5, memoryUsage: 0, diskUsage: 0, sampledAt: now, cpuOverloaded: true, memoryOverloaded: false, diskOverloaded: false };

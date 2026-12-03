@@ -1,11 +1,11 @@
 /**
- * The dashboard authentication error funnel of `middleware/auth.go`
+ * The dashboard authentication error funnel of
  * (`writeDashboardAuthError`, `TryUserAuth`, `setDashboardAuthContext`), asserted at
  * the middleware boundary because the answer a rejected credential gets is part of
  * the authentication contract: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
  *
  * These cases exist because a lookup error that rejects instead of being recorded
- * escaped the map and answered 500 where Go answers 401, and because an optional
+ * escaped the map and answered 500 where the original implementation answers 401, and because an optional
  * (`TryUserAuth`) request must degrade to anonymous rather than fail.
  */
 
@@ -99,7 +99,7 @@ describe('dashboard authentication error funnel', () => {
     ['UserSessionNotFoundError', new UserSessionNotFoundError(), 401, 'AUTH_SESSION_REVOKED'],
     ['AuthTokenInvalidError', new AuthTokenInvalidError(), 401, 'AUTH_UNAUTHORIZED'],
     ['a database failure', new Error('connection reset by peer'), 500, 'AUTH_INTERNAL_ERROR'],
-  ])('maps %s to the Go status and code', (_name, error, status, code) => {
+  ])('maps %s to the expected status and code', (_name, error, status, code) => {
     const res = fakeRes();
     writeDashboardAuthError(res as unknown as Response, error);
     expect(res.statusCode).toBe(status);

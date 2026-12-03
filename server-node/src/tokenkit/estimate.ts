@@ -1,5 +1,5 @@
 /**
- * Port of the estimation half of `tokenkit/tokenkit.go`.
+ * The estimation half.
  *
  * Weights were calibrated against upstream usage on real agent traffic (Claude
  * Code and Codex sessions). `FamilyUnknown` keeps the earlier OpenAI weights

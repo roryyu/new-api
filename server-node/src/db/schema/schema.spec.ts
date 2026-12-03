@@ -3,8 +3,8 @@
  *
  * The point of generating three dialects from one definition is that they cannot
  * disagree, so what is asserted here is exactly that: the same columns and index
- * names in all three, the engine-specific spellings where GORM used them, and one
- * table per Go model in `model/main.go`'s migration list.
+ * names in all three, the engine-specific spellings where the ORM used them, and one
+ * table per model in the migration list.
  */
 
 import { describe, expect, it } from '@jest/globals';
@@ -22,7 +22,7 @@ describe('the table registry', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it('names every table the way GORM would, and indexes the soft-delete column', () => {
+  it('names every table the way the ORM would, and indexes the soft-delete column', () => {
     for (const table of mainTables) {
       const schema = emitSchema('postgres', [table]);
       expect(schema).toContain(`@@map("${table.table}")`);
@@ -44,7 +44,7 @@ describe('the table registry', () => {
     }
   });
 
-  it('spells a JSON column NULL exactly where its Go Valuer returns nil', () => {
+  it('spells a JSON column NULL exactly where its Valuer returns nil', () => {
     // A Valuer that returns `nil, nil` for the zero value is what makes the
     // column nullable; one that always marshals a string is not.
     const nullableByTable: Record<string, string[]> = {
@@ -64,7 +64,7 @@ describe('the table registry', () => {
 });
 
 describe('emitSchema', () => {
-  it('uses the dialect spellings GORM produced', () => {
+  it('uses the dialect spellings the ORM produced', () => {
     const plugin = mainTables.find((table) => table.table === 'task_plugins')!;
     expect(emitSchema('mysql', [plugin])).toContain('icon String @db.LongText');
     expect(emitSchema('postgres', [plugin])).toContain('icon String @db.Text');

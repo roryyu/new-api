@@ -1,8 +1,8 @@
 /**
- * `relaykit/dto/embedding.go` — the /v1/embeddings request and response.
+ * The /v1/embeddings request and response.
  *
  * `getTokenCountMeta` is the billing-critical part: an embedding input may mix
- * bare strings with chat-style parts, and Go counts a text part as text and an
+ * bare strings with chat-style parts, and the original implementation counts a text part as text and an
  * image or video part as a file, exactly like chat message content. The order of
  * the combined text and the `\n` join are therefore part of the number charged.
  *
@@ -30,7 +30,7 @@ export interface EmbeddingOptions {
 /** `dto.EmbeddingRequest`. */
 export class EmbeddingRequest {
   model = '';
-  /** `any` in Go: a string, a list of strings, or a list of chat-style parts. */
+  /** `any`: a string, a list of strings, or a list of chat-style parts. */
   input?: unknown;
   encoding_format = '';
   dimensions?: number;
@@ -42,14 +42,14 @@ export class EmbeddingRequest {
   presence_penalty?: number;
 
   /**
-   * `GetTokenCountMeta` (embedding.go:35-67): the bare strings first, then the
+   * `GetTokenCountMeta`: the bare strings first, then the
    * text of each chat-style part, with image and video parts collected as files.
    */
   getTokenCountMeta(): TokenCountMeta {
     const texts = this.parseInput();
     const files: FileMeta[] = [];
     for (const item of listInputItems(this.input)) {
-      // Go drops a member before Any2Type when it is not an object, and drops the
+      // The original implementation drops a member before Any2Type when it is not an object, and drops the
       // part too when the conversion itself fails, so only a member that reads
       // back as a MediaContent contributes anything.
       const part = decodeEmbeddingInputPart(item);
@@ -74,7 +74,7 @@ export class EmbeddingRequest {
     return { combineText: texts.join('\n'), files };
   }
 
-  /** Go's `IsStream(c *http.Request)` ignores its argument; embeddings are never streamed. */
+  /** The original implementation's `IsStream(c *http.Request)` ignores its argument; embeddings are never streamed. */
   isStream(): boolean {
     return false;
   }
@@ -96,28 +96,28 @@ export class EmbeddingRequest {
   }
 }
 
-/** The Go tags of embedding.go:23-32, in struct order. */
+/** The request fields in struct order. */
 const EMBEDDING_REQUEST_FIELDS: readonly DtoField[] = [
-  { key: 'model', field: 'model', omit: 'value' }, // :23 — string, no omitempty
-  // :24 — `any` with no omitempty, so a nil interface writes `"input": null`.
+  { key: 'model', field: 'model', omit: 'value' }, // string, no omitempty
+  // `any` with no omitempty, so a nil interface writes `"input": null`.
   { key: 'input', field: 'input', omit: 'required' },
-  { key: 'encoding_format', field: 'encoding_format', omit: 'zero' }, // :25
-  { key: 'dimensions', field: 'dimensions', omit: 'ptr' }, // :26 — *int
-  { key: 'user', field: 'user', omit: 'zero' }, // :27
-  { key: 'seed', field: 'seed', omit: 'ptr' }, // :28 — *float64
-  { key: 'temperature', field: 'temperature', omit: 'ptr' }, // :29
-  { key: 'top_p', field: 'top_p', omit: 'ptr' }, // :30
-  { key: 'frequency_penalty', field: 'frequency_penalty', omit: 'ptr' }, // :31
-  { key: 'presence_penalty', field: 'presence_penalty', omit: 'ptr' }, // :32
+  { key: 'encoding_format', field: 'encoding_format', omit: 'zero' },
+  { key: 'dimensions', field: 'dimensions', omit: 'ptr' }, // *int
+  { key: 'user', field: 'user', omit: 'zero' },
+  { key: 'seed', field: 'seed', omit: 'ptr' }, // *float64
+  { key: 'temperature', field: 'temperature', omit: 'ptr' },
+  { key: 'top_p', field: 'top_p', omit: 'ptr' },
+  { key: 'frequency_penalty', field: 'frequency_penalty', omit: 'ptr' },
+  { key: 'presence_penalty', field: 'presence_penalty', omit: 'ptr' },
 ];
 
 /**
  * `common.Unmarshal` into `dto.EmbeddingRequest`.
  *
- * A declared member whose JSON kind cannot reach its field type is left at the Go
- * zero value, the same leniency the other request ports apply: Go saves the
+ * A declared member whose JSON kind cannot reach its field type is left at the original implementation
+ * zero value, the same leniency the other request ports apply: the original implementation saves the
  * `UnmarshalTypeError` and reports it after the body is read, and
- * `relay/helper/valid_request.go` is the layer that turns it into a 400.
+ * is the layer that turns it into a 400.
  */
 export function parseEmbeddingRequest(body: unknown): EmbeddingRequest {
   const request = new EmbeddingRequest();
@@ -148,13 +148,13 @@ function listInputItems(input: unknown): unknown[] {
 }
 
 /**
- * `kitutil.Any2Type[MediaContent]`: Go marshals the member and reads it back into
+ * `kitutil.Any2Type[MediaContent]`: the original implementation marshals the member and reads it back into
  * `MediaContent`, which succeeds only for an object. That round trip writes every
  * declared key, so a JSON `null` in a media sub-object becomes that struct's zero
  * value instead of staying absent, and a non-string scalar becomes "".
  */
 function decodeEmbeddingInputPart(value: unknown): MediaContent | null {
-  // embedding.go:42 asserts `item.(map[string]any)` first, so only a decoded JSON
+  // asserts `item.(map[string]any)` first, so only a decoded JSON
   // object is a part. A MediaContent built in memory by a converter is a struct
   // value and contributes nothing, which is why this is not a plain isRecord test.
   if (!isDecodedObject(value)) return null;
@@ -188,8 +188,8 @@ const INT64_MAX = 9223372036854775807;
 
 /**
  * `*int`: absent or `null` leaves the pointer nil, and so does any other kind —
- * Go reads the literal through `strconv.ParseInt`, so `1.5` and `"5"` both fail
- * (`encoding/json` decode.go:1013) without reaching the field. A literal outside
+ * The original implementation reads the literal through `strconv.ParseInt`, so `1.5` and `"5"` both fail
+ * (`encoding/json`) without reaching the field. A literal outside
  * the int64 range fails the conversion the same way.
  */
 function readIntPointer(value: unknown): number | undefined {
@@ -216,7 +216,7 @@ export interface EmbeddingResponseItem {
   embedding: number[];
 }
 
-/** `dto.EmbeddingResponse` — Go embeds `Usage`, which TypeScript has no analogue for. */
+/** `dto.EmbeddingResponse` — the original implementation embeds `Usage`, which TypeScript has no analogue for. */
 export interface EmbeddingResponse {
   object: string;
   data: EmbeddingResponseItem[];

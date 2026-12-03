@@ -1,6 +1,6 @@
 import { ipIsV4Representable, isIpInCidrList, parseIp } from '../relaykit/kit/net-ip';
 
-/** `net.ParseIP(...).String()`, including Go's IPv4-mapped IPv6 rendering. */
+/** `net.ParseIP.String`, including the original implementation's IPv4-mapped IPv6 rendering. */
 export function clientIpForLog(ip: string | undefined): string {
   if (ip === undefined || parseIp(ip) === null) return '';
   if (!ip.includes(':')) return ip;

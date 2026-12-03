@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of the self-service half of `controller/user.go` — the `selfRoute`
- * entries of `router/api-router.go` that no other Node controller owns (the
+ * The self-service half of — the `selfRoute`
+ * entries of that no other Node controller owns (the
  * session, passkey, 2FA, access-token, check-in and OAuth-binding routes live
  * with their own controllers), plus the anonymous `GET /api/user/groups`.
  *
- * The gates themselves are mounted in `src/user.module.ts`, the way Go attaches
+ * The gates themselves are mounted in `src/user.module.ts`, the way the original implementation attaches
  * them where the route is declared. What stays here is the response contract:
  * the fixed English sentences the console translates, the `data` shapes it reads
  * after a login or a password change, and the step-up verification scopes.
@@ -75,15 +75,15 @@ import { isPaymentComplianceConfirmed } from '../setting/operation-setting/payme
 import { authRotationData, writeSecurityOperationError } from './auth-response';
 import { buildSelfUserData } from './self-user';
 
-/** `controller/user.go` requirePaymentCompliance's fixed sentence. */
+/** RequirePaymentCompliance's fixed sentence. */
 const PAYMENT_DISABLED_MESSAGE =
   'Payment, redemption, subscription, and invitation reward features are disabled. The administrator must confirm compliance terms before enabling them.';
 
-/** `dto.NotifyType*` (`relaykit/dto/user_settings.go:23`). */
+/** `dto.NotifyType*`. */
 const NOTIFY_TYPES = new Set(['email', 'webhook', 'bark', 'gotify']);
 
 /**
- * `controller/user.go:1276` `getTopUpLock` — one in-flight redemption per user.
+ * `getTopUpLock` — one in-flight redemption per user.
  * A `Set` is the whole of it in a single-process runtime: the second request for
  * the same user id is refused instead of racing the redemption row.
  */
@@ -128,7 +128,7 @@ export class UserSelfController {
   @Get('self')
   async getSelf(@Res() res: Response): Promise<void> {
     const userId = res.locals[CONTEXT_KEY_USER_ID] as number;
-    // Go derives the sidebar permissions and capabilities from the role that
+    // The original implementation derives the sidebar permissions and capabilities from the role that
     // authorized this request (`c.GetInt("role")`), not from the row.
     const role = res.locals['role'] as number;
     try {
@@ -171,7 +171,7 @@ export class UserSelfController {
     }
     const userId = res.locals[CONTEXT_KEY_USER_ID] as number;
     const body = (req.body ?? {}) as { quota?: unknown };
-    // Go binds `quota` as an `int`, so an absent field is 0 and the model's
+    // The original implementation binds `quota` as an `int`, so an absent field is 0 and the model's
     // minimum-transfer check answers it; a non-number is a bind failure.
     if (body.quota !== undefined && typeof body.quota !== 'number') {
       apiErrorT(res, 'Invalid parameters');
@@ -183,7 +183,7 @@ export class UserSelfController {
     try {
       await this.users.transferAffQuota(userId, quota);
     } catch (error) {
-      // `controller/user.go:433` — a translated message passes through, anything
+      // A translated message passes through; anything
       // else becomes the generic transfer failure.
       if (error instanceof Error) {
         apiErrorT(res, 'Transfer failed {{error}}', { error: error.message });
@@ -270,7 +270,7 @@ export class UserSelfController {
     const values = body as Record<string, unknown>;
     const userId = res.locals[CONTEXT_KEY_USER_ID] as number;
     const passwordValue = values['password'];
-    // Go treats any non-nil, non-empty-string `password` key as a password write.
+    // The original implementation treats any non-nil, non-empty-string `password` key as a password write.
     const passwordRequested =
       'password' in values &&
       passwordValue !== null &&
@@ -359,7 +359,7 @@ export class UserSelfController {
       return;
     }
     const values = body as Record<string, unknown>;
-    // Go binds this form into a struct, so a field present with the wrong JSON
+    // The original implementation binds this form into a struct, so a field present with the wrong JSON
     // type is a bind failure, not a silent default.
     const kinds: Record<string, 'string' | 'number' | 'integer' | 'boolean'> = {
       notify_type: 'string',
@@ -587,7 +587,7 @@ export class UserSelfController {
         },
       });
     } finally {
-      // Go records this audit row with a defer, so a refused or failed change is
+      // The original implementation records this audit row with a defer, so a refused or failed change is
       // recorded too. No password ever reaches the row.
       await this.auditLog.recordUserSecurityAudit(req, res, userId, 'user.password_change', {
         success: succeeded,

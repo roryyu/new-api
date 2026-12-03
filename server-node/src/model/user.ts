@@ -1,13 +1,12 @@
 /**
- * The authentication-facing slice of `model/user.go`, `model/user_cache.go` and
- * `model/user_auth_cache.go`.
+ * The authentication-facing slice of the user model.
  *
  * Only what the session layer reads is ported here: the identity fields a
  * ceremony decides on, and the compare-and-swap that raises a user's
  * `auth_version` when a security factor changes. Wallet, profile and admin
  * queries belong to their own files and are not duplicated here.
  *
- * The Redis user cache (`model/user_cache.go`'s `cacheGetUserBase`,
+ * The Redis user cache (`cacheGetUserBase`,
  * `populateUserCache`, the auth-version floor and `authCacheMAC`) lives in
  * `service/user-cache.ts` because it needs a connection and a lifecycle. The
  * model reaches it through `model/auth-cache-port.ts`; with nothing registered —
@@ -24,7 +23,7 @@ import type { DatabaseEngine } from '../db/dsn';
 import { authCachePort } from './auth-cache-port';
 import { lockForUpdate } from './sql-lock';
 
-/** `model/user_auth_cache.go:25` `ErrUserAuthVersionConflict`. */
+/** `ErrUserAuthVersionConflict`. */
 export class UserAuthVersionConflictError extends Error {
   constructor() {
     super('user authentication version update conflicted');
@@ -33,7 +32,7 @@ export class UserAuthVersionConflictError extends Error {
 }
 
 /**
- * The `gorm.ErrRecordNotFound` that every read here reports. The session layer
+ * The a not-found error that every read here reports. The session layer
  * distinguishes it from a dead row because the console maps them differently:
  * a missing user is a server-side inconsistency, a disabled one is an
  * authentication failure.
@@ -46,7 +45,7 @@ export class UserNotFoundError extends Error {
 }
 
 /**
- * `model/user_cache.go:16` `UserBase` — the fields the gateway authorizes and
+ * `UserBase` — the fields the gateway authorizes and
  * prices with, minus anything a credential or a secret. `CacheSchema`,
  * `CacheExpiresAt` and `CacheMAC` exist only to sign a Redis hash and stay out.
  */
@@ -63,9 +62,9 @@ export interface UserBase {
 }
 
 /**
- * `model/user_cache.go:100` `GetUserCache`: the authorization read every hot
+ * `GetUserCache`: the authorization read every hot
  * path uses. With a registered cache this is cache-first; otherwise it is the
- * database projection below, which is Go's `common.RedisEnabled == false` branch.
+ * database projection below, which is the original implementation's `common.RedisEnabled == false` branch.
  */
 export async function getUserCache(
   executor: Prisma.TransactionClient,
@@ -80,16 +79,16 @@ export async function getUserCache(
  * The database half of `GetUserCache`, which without Redis is exactly
  * `GetUserById` mapped through `ToBaseUser`.
  *
- * Two Go behaviours are kept because later callers depend on them: the password
+ * Two the original implementation behaviours are kept because later callers depend on them: the password
  * and the legacy `access_token` columns are never selected, and a soft-deleted
- * user is not readable, because GORM's default scope excludes `deleted_at`
+ * user is not readable, because the ORM's default scope excludes `deleted_at`
  * rows and Prisma has no such scope to inherit.
  */
 export async function readUserBaseFromDb(
   executor: Prisma.TransactionClient,
   userId: number,
 ): Promise<UserBase> {
-  // `model/user.go:506` refuses the zero id before it reaches the database.
+  // refuses the zero id before it reaches the database.
   if (userId === 0) throw new Error('ID is empty!');
   const row = await executor.user.findFirst({
     where: { id: userId, deleted_at: null },
@@ -119,12 +118,12 @@ export async function readUserBaseFromDb(
   };
 }
 
-/** `model/user.go`'s enablement test, spelled once for the auth paths. */
+/** Enablement test, spelled once for the auth paths. */
 export function isUserEnabled(user: Pick<UserBase, 'status'>): boolean {
   return user.status === USER_STATUS_ENABLED;
 }
 
-/** The credential-bearing projection `model/user.go:ValidateAndFill` reads. */
+/** The credential-bearing projection `ValidateAndFill` reads. */
 export interface PasswordLoginUser {
   id: number;
   username: string;
@@ -134,9 +133,9 @@ export interface PasswordLoginUser {
 }
 
 /**
- * `model/user.go:ValidateAndFill`: username or email identifies an account, but
+ * `ValidateAndFill`: username or email identifies an account, but
  * the password is verified by the caller and is never included in a response.
- * Soft-deleted rows are invisible, and the primary-key order matches GORM's
+ * Soft-deleted rows are invisible, and the primary-key order matches the ORM's
  * `First` when a legacy database contains duplicate email values.
  */
 export async function getPasswordLoginUser(
@@ -168,7 +167,7 @@ export async function getPasswordLoginUser(
   };
 }
 
-/** `common.PasswordLoginEnabled`: an absent option keeps Go's enabled default. */
+/** `common.PasswordLoginEnabled`: an absent option keeps the original implementation's enabled default. */
 export async function isPasswordLoginEnabled(executor: Prisma.TransactionClient): Promise<boolean> {
   const option = await executor.option.findUnique({
     where: { key: 'PasswordLoginEnabled' },
@@ -230,7 +229,7 @@ export async function getUserVerificationState(
   };
 }
 
-/** `model/user.go:UpdateUserLastLoginAt`; the caller treats this as best effort. */
+/** `UpdateUserLastLoginAt`; the caller treats this as best effort. */
 export async function updateUserLastLoginAt(
   executor: Prisma.TransactionClient,
   userId: number,
@@ -243,10 +242,10 @@ export async function updateUserLastLoginAt(
 }
 
 /**
- * `model/user.go:523` `GetSelfUserById` — the row a signed-in user is allowed to
- * see about themselves, which is the Go projection column for column.
+ * `GetSelfUserById` — the row a signed-in user is allowed to
+ * see about themselves, which is the original implementation projection column for column.
  *
- * `has_password` is Go's `CASE WHEN password <> ''` expression. Prisma cannot
+ * `has_password` is the original implementation's `CASE WHEN password <> ''` expression. Prisma cannot
  * project a computed column portably across the three dialects, so the `password`
  * column is read and reduced to that boolean here; it never leaves this function,
  * which keeps the projection's actual guarantee — a self-read returns no secret —
@@ -329,14 +328,14 @@ export async function getSelfUserById(
 }
 
 /**
- * `model/user_auth_cache.go:188` `IncrementUserAuthVersionWithTx`: lock the
+ * `IncrementUserAuthVersionWithTx`: lock the
  * row, publish the deny fence for the next version, then write that version only
  * if the row still holds the locked value.
  *
  * The compare target is the stored column, while the next value is derived from
  * `max(stored, 1)` — so a user row written with `auth_version` 0 moves to 2, not
  * 1, and a row that keeps changing underneath the loop fails after three
- * attempts instead of livelocking. Soft-deleted users are included, as Go's
+ * attempts instead of livelocking. Soft-deleted users are included, as the original implementation's
  * `Unscoped()` does, because the same fail-closed path must also cover hard
  * deletion of an already soft-deleted user.
  *
@@ -373,9 +372,9 @@ export async function incrementUserAuthVersionWithTx(
 }
 
 /**
- * `model/user_auth_cache.go:216` `BumpUserAuthVersion`, the transaction-owning
+ * `BumpUserAuthVersion`, the transaction-owning
  * variant used by password, role, status and security-factor changes that are
- * not already inside another transaction. After the commit it runs Go's
+ * not already inside another transaction. After the commit it runs the original implementation's
  * `PublishUserAuthCache` through the cache port so the next reader sees the new
  * version without waiting for the fence to expire; with no registered cache the
  * commit itself is the whole job.

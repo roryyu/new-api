@@ -1,5 +1,5 @@
 /**
- * `relaykit/dto/openai_responses_compaction_request.go` — the /responses/compact
+ * The /responses/compact
  * request.
  *
  * Codex compact request parity (openai/codex commits 53d5972 and 5d6f23a): every
@@ -28,7 +28,7 @@ export class OpenAIResponsesCompactionRequest {
   prompt_cache_retention?: unknown;
   text?: unknown;
 
-  /** `GetTokenCountMeta`: Go appends each present member's raw JSON bytes. */
+  /** `GetTokenCountMeta`: the original implementation appends each present member's raw JSON bytes. */
   getTokenCountMeta(): TokenCountMeta {
     const parts: string[] = [];
     for (const value of [this.instructions, this.input]) {
@@ -38,7 +38,7 @@ export class OpenAIResponsesCompactionRequest {
     return { combineText: parts.join('\n') };
   }
 
-  /** Go's `IsStream(c *http.Request)` ignores its argument; compaction is never streamed. */
+  /** The original implementation's `IsStream(c *http.Request)` ignores its argument; compaction is never streamed. */
   isStream(): boolean {
     return false;
   }
@@ -77,7 +77,7 @@ export function marshalOpenAIResponsesCompactionRequest(
 }
 
 /**
- * `OpenAIResponsesCompactionRequest` as Go's decoder leaves it. A `json.RawMessage`
+ * `OpenAIResponsesCompactionRequest` as the original implementation's decoder leaves it. A `json.RawMessage`
  * member keeps its bytes whatever their shape, so `null` stays four bytes and still
  * counts toward the estimate; the struct-typed fields fall back to their zero value
  * when the JSON kind cannot reach them, since nothing in relaykit reports the decode
@@ -91,7 +91,7 @@ export function parseOpenAIResponsesCompactionRequest(
   if (typeof body.model === 'string') request.model = body.model;
   if (typeof body.previous_response_id === 'string') request.previous_response_id = body.previous_response_id;
   if (typeof body.service_tier === 'string') request.service_tier = body.service_tier;
-  // Go decodes *Reasoning lazily, so an array or scalar leaves the pointer nil.
+  // The original implementation decodes *Reasoning lazily, so an array or scalar leaves the pointer nil.
   if (isRecord(body.reasoning)) request.reasoning = decodeReasoning(body.reasoning);
   for (const key of COMPACTION_RAW_KEYS) {
     if (body[key] !== undefined) request[key] = body[key];
@@ -109,7 +109,7 @@ function decodeReasoning(source: Record<string, unknown>): Reasoning {
   return reasoning;
 }
 
-/** `json.RawMessage` length as Go measures it: only an absent member has no bytes. */
+/** `json.RawMessage` length as the original implementation measures it: only an absent member has no bytes. */
 function hasRawBytes(value: unknown): boolean {
   return value !== undefined;
 }

@@ -1,5 +1,5 @@
 /**
- * `relaykit/dto/claude.go` — the Anthropic Messages protocol DTOs.
+ * The Anthropic Messages protocol DTOs.
  *
  * Two shapes drive everything here: `ClaudeRequest.system` and message content
  * are each either a plain string or a list of media blocks, which is why the
@@ -8,7 +8,7 @@
  * billing-critical one: it flattens system, messages and tools into a single text
  * joined with `\n`, and that exact order is the number a customer is billed.
  *
- * Go keeps unmodelled JSON in `json.RawMessage` bytes so it can be re-emitted
+ * The original implementation keeps unmodelled JSON in `json.RawMessage` bytes so it can be re-emitted
  * verbatim; a parsed document cannot preserve literal spelling or member order,
  * so those fields hold the parsed value here (the divergence class already
  * accepted in `dto/values.ts`). The one place order is load-bearing for money is
@@ -30,7 +30,7 @@ import { newFileSourceFromData, type FileSource } from '../types/file-source';
 import { marshalBillingUsage, type BillingUsage } from './billing-usage';
 import { marshalDto, registerDtoFields, type DtoField } from './marshal';
 
-/** `dto.ContentTypeText` (`relaykit/dto/openai_request.go:654`). */
+/** `dto.ContentTypeText`. */
 export const CONTENT_TYPE_TEXT = 'text';
 
 /** `dto.ClaudeMetadata`. */
@@ -40,15 +40,15 @@ export interface ClaudeMetadata {
 
 /** `dto.ClaudeMessageSource`. */
 export interface ClaudeMessageSource {
-  /** Required in Go (`json:"type"`, no `omitempty`). */
+  /** Required (`json:"type"`, no `omitempty`). */
   type: string;
   mediaType?: string;
-  /** `any` in Go. */
+  /** `any`. */
   data?: unknown;
   url?: string;
 }
 
-/** `dto.Tool`. `inputSchema` has no `omitempty` in Go, so an absent member still reaches the provider as null. */
+/** `dto.Tool`. `inputSchema` has no `omitempty`, so an absent member still reaches the provider as null. */
 export interface Tool {
   name: string;
   description?: string;
@@ -59,9 +59,9 @@ export interface Tool {
 /** `dto.InputSchema`. */
 export interface InputSchema {
   type: string;
-  /** `any` in Go. */
+  /** `any`. */
   properties?: unknown;
-  /** `any` in Go. */
+  /** `any`. */
   required?: unknown;
 }
 
@@ -132,9 +132,9 @@ export class ClaudeMediaMessage {
   // Tool-use and tool-result blocks.
   id = '';
   name = '';
-  /** `any` in Go. */
+  /** `any`. */
   input?: any;
-  /** `any` in Go: a string or a list of media blocks. */
+  /** `any`: a string or a list of media blocks. */
   content?: any;
   toolUseId = '';
 
@@ -180,7 +180,7 @@ export class ClaudeMediaMessage {
   }
 
   /**
-   * The block as Go's encoder would write it: only the members carrying a value.
+   * The block as the original implementation's encoder would write it: only the members carrying a value.
    * `getTokenCountMeta` bills the JSON text of a tool_result part whose type it
    * does not recognise, and a parsed block carries nothing beyond what arrived.
    */
@@ -220,7 +220,7 @@ export class ClaudeMediaMessage {
  */
 export class ClaudeMessage {
   role = '';
-  /** `any` in Go: a string or a list of media blocks. */
+  /** `any`: a string or a list of media blocks. */
   content?: any;
   outputConfig?: unknown;
 
@@ -260,7 +260,7 @@ export class Thinking {
   display = '';
   blockBinding?: unknown;
   /**
-   * `Extra` is `json:"-"` in Go: in-memory state holding the fields this struct
+   * `Extra` is `json:"-"`: in-memory state holding the fields this struct
    * does not model, so a native Claude request forwards them instead of silently
    * dropping them.
    */
@@ -342,7 +342,7 @@ export class ClaudeUsage {
   }
 
   /**
-   * The usage as Go's encoder writes it: every non-omitempty count is present,
+   * The usage as the original implementation's encoder writes it: every non-omitempty count is present,
    * so a zero token total still reaches the provider as `"input_tokens": 0`.
    * The nested sidecar serialises through its own registered table.
    */
@@ -364,7 +364,7 @@ export class ClaudeResponse {
   completion = '';
   stopReason = '';
   model = '';
-  /** `any` in Go: a Claude error body, a map, or a bare string. */
+  /** `any`: a Claude error body, a map, or a bare string. */
   error?: any;
   usage?: ClaudeUsage;
   index?: number;
@@ -392,7 +392,7 @@ export class ClaudeResponse {
       if (typeof error.message === 'string') result.message = error.message;
       return result;
     }
-    // Unknown kind: Go formats it with `%v`, which is its text for a scalar.
+    // Unknown kind: the original implementation formats it with `%v`, which is its text for a scalar.
     return { type: 'unknown_upstream_error', message: `unknown_error: ${interface2String(error)}` };
   }
 }
@@ -414,8 +414,8 @@ export class ClaudeErrorBody {
 }
 
 /**
- * `dto.ClaudeErrorWithStatusCode`. Go has no constructor for it, so nothing here
- * decodes one; `localError` is untagged in Go and never serialises.
+ * `dto.ClaudeErrorWithStatusCode`. The original implementation has no constructor for it, so nothing here
+ * decodes one; `localError` is untagged and never serialises.
  */
 export class ClaudeErrorWithStatusCode {
   error: ClaudeError = {};
@@ -425,7 +425,7 @@ export class ClaudeErrorWithStatusCode {
 }
 
 /**
- * `dto.ClaudeRequest`. `system`, `tools` and `toolChoice` are `any` in Go, and
+ * `dto.ClaudeRequest`. `system`, `tools` and `toolChoice` are `any`, and
  * `tools` deliberately keeps whatever it was given: client tools stay raw so
  * Claude's strict-mode schema property order survives, while decoded values stay
  * decoded. `prompt` is completion-style only.
@@ -433,7 +433,7 @@ export class ClaudeErrorWithStatusCode {
 export class ClaudeRequest {
   model = '';
   prompt = '';
-  /** `any` in Go: a string or a list of media blocks. */
+  /** `any`: a string or a list of media blocks. */
   system?: any;
   messages: ClaudeMessage[] = [];
   cacheControl?: unknown;
@@ -446,14 +446,14 @@ export class ClaudeRequest {
   topP?: number;
   topK?: number;
   stream?: boolean;
-  /** `any` in Go: raw client JSON or a decoded/constructed list. */
+  /** `any`: raw client JSON or a decoded/constructed list. */
   tools?: any;
   safeguards?: unknown;
   contextManagement?: unknown;
   outputConfig?: unknown;
   outputFormat?: unknown;
   container?: unknown;
-  /** `any` in Go. */
+  /** `any`. */
   toolChoice?: any;
   thinking?: Thinking;
   mcpServers?: unknown;
@@ -481,7 +481,7 @@ export class ClaudeRequest {
     return decodeMediaContent(this.system);
   }
 
-  /** Go takes the request pointer only and never reads `ctx`, so the flag alone decides. */
+  /** The original implementation takes the request pointer only and never reads `ctx`, so the flag alone decides. */
   isStream(): boolean {
     return this.stream === true;
   }
@@ -499,7 +499,7 @@ export class ClaudeRequest {
       this.tools = [...this.tools, tool];
       return;
     }
-    // Not a list (Go also matches a raw JSON array here, which a parsed body cannot be).
+    // Not a list (also matches a raw JSON array here, which a parsed body cannot be).
     this.tools = [tool];
   }
 
@@ -511,7 +511,7 @@ export class ClaudeRequest {
 
   getEfforts(): string {
     if (!isObjectRecord(this.outputConfig)) return '';
-    // Go unmarshals into a struct whose Effort is a string, so a non-string
+    // The original implementation unmarshals into a struct whose Effort is a string, so a non-string
     // member fails the whole decode and the answer is "".
     const effort = this.outputConfig.effort;
     return typeof effort === 'string' ? effort : '';
@@ -641,14 +641,14 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * These readers mirror what `encoding/json` stores in a plain Go field: a value of
+ * These readers mirror what `encoding/json` stores in a plain the original implementation field: a value of
  * another kind is a type error the decoder records without touching the field, so
  * the field keeps the zero value the struct already has. The lenient
- * `dto.StringValue`/`IntValue`/`BoolValue` converters (values.go) apply only to the
- * fields actually typed that way — `openai_response.go:365` and
- * `openai_compaction.go:12` — and no Anthropic field is. A number literal that is
+ * `dto.StringValue`/`IntValue`/`BoolValue` converters apply only to the
+ * fields actually typed that way — and
+ * and no Anthropic field is. A number literal that is
  * not written as an integer (`12.0`, `1e3`) is a divergence shared with the other
- * request ports: `JSON.parse` has already lost the literal text Go would reject.
+ * request ports: `JSON.parse` has already lost the literal text the original implementation would reject.
  */
 function readOptionalString(value: Record<string, unknown>, key: string): string | undefined {
   const member = value[key];
@@ -674,7 +674,7 @@ function readOptionalNumber(value: Record<string, unknown>, key: string): number
   return typeof member === 'number' && Number.isFinite(member) ? member : undefined;
 }
 
-/** `*uint`: Go rejects a negative number for an unsigned target, leaving the field nil. */
+/** `*uint`: the original implementation rejects a negative number for an unsigned target, leaving the field nil. */
 function readOptionalUint(value: Record<string, unknown>, key: string): number | undefined {
   const parsed = readOptionalInt(value, key);
   if (parsed === undefined || parsed < 0) return undefined;
@@ -873,7 +873,7 @@ export function decodeClaudeResponse(value: unknown): ClaudeResponse {
 }
 
 /**
- * `ClaudeRequest.UnmarshalJSON` (Go lines 267-281): every field is decoded
+ * `ClaudeRequest.UnmarshalJSON` (lines 267-281): every field is decoded
  * normally except `tools`, which is kept exactly as received unless it is null,
  * so a strict-mode schema reaches Claude with its original property order.
  */

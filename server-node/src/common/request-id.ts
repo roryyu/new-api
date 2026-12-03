@@ -1,5 +1,5 @@
 /**
- * Port of the request-id pieces of `common/utils.go` and `common/str.go`.
+ * The request-id pieces.
  *
  * The id format is load-bearing for support: operators paste it into issues and
  * it must sort chronologically, so it stays `timestamp + prefix + random`.
@@ -14,11 +14,11 @@ export const UPSTREAM_REQUEST_ID_KEY = 'X-Upstream-Request-Id';
 
 /**
  * `lo.AlphanumericCharset`: upper case, lower case, digits. Order matters
- * because the Go generator indexes into it.
+ * because the original implementation generator indexes into it.
  */
 const ALPHANUMERIC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
-/** The process prefix: `sha256(module path)[:4]` in hex, as in a released Go build. */
+/** The process prefix: `sha256(module path)[:4]` in hex, as in a released the original implementation build. */
 const requestIdPrefix = createHash('sha256')
   .update('github.com/QuantumNous/new-api')
   .digest('hex')

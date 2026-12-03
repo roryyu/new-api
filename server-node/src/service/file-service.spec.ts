@@ -173,7 +173,7 @@ function protection(fields: Partial<ConstructorParameters<typeof SsrfProtection>
 }
 
 describe('ssrf policy', () => {
-  it('expands port ranges and rejects malformed configuration with Go text', () => {
+  it('expands port ranges and rejects malformed configuration with the original implementation text', () => {
     expect(parsePortRanges(['80', ' 443 ', '', '8000-8002'])).toEqual([80, 443, 8000, 8001, 8002]);
     expect(() => parsePortRanges(['1-2-3'])).toThrow('invalid port range format: 1-2-3');
     expect(() => parsePortRanges(['9000-8000'])).toThrow('invalid port range 9000-8000: start port cannot be greater than end port');
@@ -210,7 +210,7 @@ describe('ssrf policy', () => {
     expect(() => protection().validateNetworkTarget('127.0.0.1', 80)).toThrow('private IP address not allowed: 127.0.0.1');
     expect(() => protection({ allowPrivateIp: true }).validateNetworkTarget('127.0.0.1', 80)).not.toThrow();
     expect(() => protection({ ipList: ['93.184.216.34'] }).validateNetworkTarget('93.184.216.34', 80)).toThrow('ip in blacklist: 93.184.216.34');
-    // The private-range check precedes the configured filter, as in Go.
+    // The private-range check precedes the configured filter, as.
     expect(() => protection({ ipList: ['10.0.0.0/8'] }).validateNetworkTarget('10.0.0.1', 80)).toThrow('private IP address not allowed: 10.0.0.1');
     expect(() => protection({ ipFilterMode: true, ipList: ['10.0.0.0/8'] }).validateNetworkTarget('8.8.8.8', 80)).toThrow('ip not in whitelist: 8.8.8.8');
     expect(() => protection({ domainList: ['*.evil.com'] }).validateNetworkTarget('sub.evil.com', 80)).toThrow('domain in blacklist: sub.evil.com');
@@ -220,12 +220,12 @@ describe('ssrf policy', () => {
     expect(isDomainListed('EXAMPLE.com', ['example.com'])).toBe(true);
   });
 
-  it('parses a URL the way Go answers the http/https check', () => {
+  it('parses a URL the way the original implementation answers the http/https check', () => {
     expect(parseRequestUrl('https://example.com/a/b?c=1')).toEqual({ hostname: 'example.com', port: 443, pathWithQuery: '/a/b?c=1', isHttps: true });
     expect(parseRequestUrl('http://example.com:8080')).toEqual({ hostname: 'example.com', port: 8080, pathWithQuery: '/', isHttps: false });
     expect(parseRequestUrl('HTTP://example.com/x')).toEqual({ hostname: 'example.com', port: 80, pathWithQuery: '/x', isHttps: false });
     expect(parseRequestUrl('http://[::1]:9000/x')).toEqual({ hostname: '::1', port: 9000, pathWithQuery: '/x', isHttps: false });
-    // Go's `u.Host` is empty for an opaque URL, which reads as `invalid host`.
+    // The original implementation's `u.Host` is empty for an opaque URL, which reads as `invalid host`.
     expect(parseRequestUrl('http:x')).toEqual({ hostname: '', port: 80, pathWithQuery: '/', isHttps: false });
     expect(() => parseRequestUrl('ftp://example.com/x')).toThrow('unsupported protocol: ftp (only http/https allowed)');
     expect(() => parseRequestUrl('FTP://example.com/x')).toThrow('unsupported protocol: ftp (only http/https allowed)');
@@ -324,7 +324,7 @@ describe('file service', () => {
         expect(await loadFileSource(req, second)).toBe(cached);
         expect(stub.hits()).toBe(1);
 
-        // Concurrent loads of one source await the same download, as Go's mutex does.
+        // Concurrent loads of one source await the same download, as the original implementation's mutex does.
         const third = newUrlFileSource(stub.url('/truncated'));
         const [a, b] = await Promise.all([loadFileSource(req, third), loadFileSource(req, third)]);
         expect(a).toBe(b);
@@ -374,7 +374,7 @@ describe('file service', () => {
   });
 
   it('decides a file type at the first sniffing checkpoint that answers', async () => {
-    // Text for 512 bytes, a control byte afterwards: Go commits at the 512-byte checkpoint.
+    // Text for 512 bytes, a control byte afterwards: the original implementation commits at the 512-byte checkpoint.
     const stub = await serve((_req, res) => {
       res.writeHead(200, { 'content-type': 'application/octet-stream' });
       res.end(Buffer.concat([Buffer.alloc(512, 0x61), Buffer.alloc(1024, 0x01)]));
@@ -432,7 +432,7 @@ describe('file service', () => {
     expect(fromPrefix.mimeType).toBe('image/jpeg');
     expect(fromPrefix.imageConfig).toEqual({ width: 1024, height: 768, format: 'jpeg' });
 
-    // An explicit type wins over the prefix, as in Go.
+    // An explicit type wins over the prefix, as.
     const provided = await loadFileSource(null, newBase64FileSource(dataUrl, 'image/png'));
     expect(provided.mimeType).toBe('image/png');
 
@@ -494,7 +494,7 @@ describe('mime and image detection', () => {
     expect(() => decodeImageConfig(Buffer.alloc(64, 0x8f))).toThrow('failed to decode image config: unsupported format');
   });
 
-  it('matches the Go content-sniffing table', () => {
+  it('matches the original implementation content-sniffing table', () => {
     const cases: [Buffer, string][] = [
       [pngBytes(1, 1), 'image/png'],
       [gifBytes(1, 1), 'image/gif'],
@@ -508,7 +508,7 @@ describe('mime and image detection', () => {
       [Buffer.from([0x1f, 0x8b, 0x08, 0x00]), 'application/x-gzip'],
       [Buffer.from([0x50, 0x4b, 0x03, 0x04]), 'application/zip'],
       [Buffer.from('name,value\n1,2\n'), 'text/plain; charset=utf-8'],
-      // A forbidden control byte is what makes Go give up on text.
+      // A forbidden control byte is what makes the original implementation give up on text.
       [Buffer.concat([Buffer.alloc(1, 0x01), Buffer.alloc(511, 0x41)]), 'application/octet-stream'],
     ];
     for (const [data, want] of cases) {
@@ -516,12 +516,12 @@ describe('mime and image detection', () => {
     }
   });
 
-  it('decodes Go StdEncoding base64 including its newline tolerance', () => {
+  it('decodes StdEncoding base64 including its newline tolerance', () => {
     expect(encodeStdBase64(Buffer.from([0, 1, 2, 253, 254, 255]))).toBe('AAEC/f7/');
     expect(decodeStdBase64('AAEC/f7/').toString('hex')).toBe('000102fdfeff');
     expect(decodeStdBase64('aGVs\nbG8=\r\n').toString()).toBe('hello');
     expect(decodeStdBase64('').length).toBe(0);
-    // Go reports the start of the broken quantum: an illegal byte at si-1, a
+    // The original implementation reports the start of the broken quantum: an illegal byte at si-1, a
     // truncated quantum at si-j (decodeQuantum in encoding/base64).
     for (const [value, byte] of [['=', 0], ['!!', 0], ['a', 0], ['QQ', 0], ['aGVs bG8=', 4]] as [string, number][]) {
       expect(() => decodeStdBase64(value)).toThrow(`illegal base64 data at input byte ${byte}`);

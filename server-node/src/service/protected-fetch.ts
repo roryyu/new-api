@@ -1,19 +1,19 @@
 /**
- * `service/protected_fetch_client.go` + `service/download.go` — the outbound
+ * The outbound
  * HTTP client for user-controlled URLs, with the fetch_setting policy applied
  * at request time and again at dial time.
  *
- * Node has no dialer hook, so Go's `protectedFetchDialer.DialContext` becomes
+ * Node has no dialer hook, so the original implementation's `protectedFetchDialer.DialContext` becomes
  * a pre-resolution step whose validated candidates are handed to
  * `http.request` as a custom `lookup`: the socket connects only to addresses
- * that passed the policy, which is the guarantee the Go dialer gives. The
- * RoundTrip-level check is `SsrfProtection.validateUrl`, including Go's own
+ * that passed the policy, which is the guarantee the original implementation dialer gives. The
+ * RoundTrip-level check is `SsrfProtection.validateUrl`, including the original implementation's own
  * DNS pass.
  *
  * Not ported, because both default to what is implemented here:
  * - Worker relay (`system_setting.EnableWorker`, `WorkerUrl`/`WorkerValidKey`):
- *   unset in Go, where the direct path is the default too.
- * - Environment-proxy transports: Go routes those through RoundTrip validation
+ * unset, where the direct path is the default too.
+ * - Environment-proxy transports: the original implementation routes those through RoundTrip validation
  *   only; without a proxy the Node path is the stricter direct dial.
  */
 
@@ -41,7 +41,7 @@ const env = loadEnv();
 /** `net.Dialer{Timeout: 30 * time.Second}` of the protected transport. */
 const CONNECT_TIMEOUT_MS = 30_000;
 
-/** The statuses Go's `http.Client` follows; 303 keeps the GET method we use. */
+/** The statuses the original implementation's `http.Client` follows; 303 keeps the GET method we use. */
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 function errorMessage(error: unknown): string {
@@ -77,7 +77,7 @@ interface RequestDeadline {
 }
 
 /**
- * The lookup Go's protected dialer installs when `apply_ip_filter_for_domain`
+ * The lookup the original implementation's protected dialer installs when `apply_ip_filter_for_domain`
  * resolves and validates every candidate address before connecting. IP
  * literals and unfiltered domains dial through Node's default resolution, as
  * `protectedFetchDialer.DialContext` does.
@@ -141,7 +141,7 @@ async function rawGet(
         resolve(response);
       },
     );
-    // Go bounds the TCP dial at 30s and leaves the header wait open; this timer
+    // The original implementation bounds the TCP dial at 30s and leaves the header wait open; this timer
     // covers dial plus handshake, which Node does not expose separately.
     const connectTimer = setTimeout(() => {
       req.destroy(new Error(`dial ${parsed.hostname} timed out`));
@@ -195,7 +195,7 @@ async function protectedGet(urlStr: string, protection: SsrfProtection | null): 
       return response;
     }
 
-    // The redirected-away body is discarded, as Go's client closes it.
+    // The redirected-away body is discarded, as the original implementation's client closes it.
     response.on('error', () => undefined);
     response.resume();
 
@@ -221,7 +221,7 @@ async function protectedGet(urlStr: string, protection: SsrfProtection | null): 
   }
 }
 
-/** `DoDownloadRequest` — the direct (non-worker) path Go takes by default. */
+/** `DoDownloadRequest` — the direct (non-worker) path the original implementation takes by default. */
 export async function doDownloadRequest(originUrl: string, ...reason: string[]): Promise<IncomingMessage> {
   try {
     await validateSsrfProtectedFetchUrl(originUrl);

@@ -1,16 +1,16 @@
 /**
- * `relaykit/dto/pricing.go` — the three model-list entry shapes, pinned through
+ * The three model-list entry shapes, pinned through
  * the JSON a client actually receives.
  *
- * `OpenAIModels` (go:6-12) carries no `omitempty` anywhere, so `owned_by` is
+ * `OpenAIModels` carries no `omitempty` anywhere, so `owned_by` is
  * written even when empty and an unpopulated `supported_endpoint_types` reaches
  * the client as `null` rather than disappearing with an `undefined`. The plaza
  * page reads that list to decide which protocol buttons a model offers.
  *
  * `GeminiModel` declares all thirteen fields `any` with no `omitempty`
- * (go:21-35), so every key is present in the response even though
- * `controller/model.go:313-318` fills only two of them. `AnthropicModel`
- * (go:14-19) is filled from the OpenAI entry at `controller/model.go:291-298`,
+ *, so every key is present in the response even though
+ * fills only two of them. `AnthropicModel`
+ * is filled from the OpenAI entry at,
  * where `created_at` is the same Unix seconds rendered as RFC3339 UTC.
  */
 
@@ -25,8 +25,8 @@ import {
 import { EndpointType } from '../types/endpoint-type';
 
 describe('the OpenAI-shaped model list entry', () => {
-  // controller/model.go:183-187 builds a custom-model entry with these four values,
-  // and :192 fills the endpoint types from the ability table.
+  // builds a custom-model entry with these four values,
+  // and:192 fills the endpoint types from the ability table.
   const entries: Array<{ name: string; model: OpenAiModel; expected: Record<string, unknown> }> = [
     {
       name: 'a reachable model lists its endpoint types',
@@ -64,8 +64,8 @@ describe('the OpenAI-shaped model list entry', () => {
     },
     {
       name: 'a nil endpoint list marshals as null rather than disappearing',
-      // controller/model.go:192 assigns whatever GetModelSupportEndpointTypes returns;
-      // an unpopulated entry leaves it at Go's nil slice.
+      // assigns whatever GetModelSupportEndpointTypes returns;
+      // an unpopulated entry leaves it at the original implementation's nil slice.
       model: { id: 'unknown-model', object: 'model', created: 0, ownedBy: '' } as OpenAiModel,
       expected: {
         id: 'unknown-model',
@@ -83,8 +83,8 @@ describe('the OpenAI-shaped model list entry', () => {
 });
 
 describe('the Anthropic-shaped model list entry', () => {
-  // controller/model.go:293-298 maps the OpenAI entry onto these four keys, where
-  // created_at is Go's time.Unix(created, 0).UTC().Format(time.RFC3339).
+  // maps the OpenAI entry onto these four keys, where
+  // created_at is the original implementation's time.Unix(created, 0).UTC.Format(time.RFC3339).
   it('renames created into an RFC3339 created_at', () => {
     const createdAt = new Date(1626777600 * 1000).toISOString().replace('.000Z', 'Z');
     const entry: AnthropicModel = {
@@ -103,9 +103,9 @@ describe('the Anthropic-shaped model list entry', () => {
 });
 
 describe('the Gemini-shaped model list entry', () => {
-  // controller/model.go:315-318 sets only Name and DisplayName; the other eleven
+  // sets only Name and DisplayName; the other eleven
   // stay nil interfaces, which encoding/json writes as null because the tags carry
-  // no omitempty (pricing.go:21-35).
+  // no omitempty.
   it('writes all thirteen declared keys for a gateway-built entry', () => {
     const entry: GeminiModel = { name: 'gemini-2.5-pro', displayName: 'gemini-2.5-pro' };
     expect(marshalGeminiModel(entry)).toEqual({

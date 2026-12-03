@@ -1,12 +1,9 @@
 /**
- * The accounting, subscription and system tables: `model/log.go`,
- * `model/usedata.go`, `model/topup.go`, `model/subscription.go`,
- * `model/casbin_rule.go`, `model/authz_role.go`, `model/perf_metric.go`,
- * `model/system_instance.go` and `model/system_task.go`.
+ * The accounting, subscription and system tables.
  *
- * Column widths follow the gateway rather than the JSON around it: a Go `int`
+ * Column widths follow the gateway rather than the JSON around it: an `int`
  * is 64 bits, so an untagged integer field is `BigInt` here and `type:int` is
- * `Int`. That is what GORM created, and a usage row's quota figure is genuinely
+ * `Int`. That is what the ORM created, and a usage row's quota figure is genuinely
  * outside int32 range — `.agents/rules/billing.md` bounds only the *request*
  * fields at int32, not the ledger.
  *
@@ -17,12 +14,12 @@
 import type { Table } from '../columns';
 import { bigId, id, int64, optional, required, string, text, varchar } from '../columns';
 
-/** `model/log.go`: one request or account event, in either database. */
+/** One request or account event, in either database. */
 export const logTable: Table = {
   model: 'Log',
   table: 'logs',
   columns: [
-    // GORM makes the field named `Id` the primary key without a tag.
+    // The ORM makes the field named `Id` the primary key without a tag.
     int64('id', { primaryKey: true, autoIncrement: true }),
     int64('user_id'),
     int64('created_at'),
@@ -38,7 +35,7 @@ export const logTable: Table = {
     required('is_stream', { kind: 'bool' }),
     int64('channel_id'),
     optional('channel_name', { kind: 'string' }, {
-      note: 'read-only in Go (`gorm:"->"`): a joined display value, never written',
+      note: 'read-only: a joined display value, never written',
     }),
     int64('token_id', { default: { type: 'int', value: 0 } }),
     string('group'),
@@ -66,9 +63,9 @@ export const logTable: Table = {
 };
 
 /**
- * `model/usedata.go`: the hourly rollup the dashboards read.
+ * The hourly rollup the dashboards read.
  *
- * `idx_qdt_created_at` is tagged only at `priority:2` in Go, so the shared
+ * `idx_qdt_created_at` is tagged only at `priority:2`, so the shared
  * index holds `created_at` alone; reproducing that keeps the two schemas equal.
  */
 export const quotaDataTable: Table = {
@@ -101,7 +98,7 @@ export const quotaDataTable: Table = {
   ],
 };
 
-/** `model/topup.go`: one wallet recharge order and its provider result. */
+/** One wallet recharge order and its provider result. */
 export const topUpTable: Table = {
   model: 'TopUp',
   table: 'top_ups',
@@ -125,7 +122,7 @@ export const topUpTable: Table = {
   ],
 };
 
-/** `model/subscription.go`'s `SubscriptionPlan`: a purchasable plan. */
+/** `SubscriptionPlan`: a purchasable plan. */
 export const subscriptionPlanTable: Table = {
   model: 'SubscriptionPlan',
   table: 'subscription_plans',
@@ -158,7 +155,7 @@ export const subscriptionPlanTable: Table = {
   ],
 };
 
-/** `model/subscription.go`'s `SubscriptionOrder`: the payment side of a plan. */
+/** `SubscriptionOrder`: the payment side of a plan. */
 export const subscriptionOrderTable: Table = {
   model: 'SubscriptionOrder',
   table: 'subscription_orders',
@@ -183,7 +180,7 @@ export const subscriptionOrderTable: Table = {
   ],
 };
 
-/** `model/subscription.go`'s `UserSubscription`: what a user holds now. */
+/** `UserSubscription`: what a user holds now. */
 export const userSubscriptionTable: Table = {
   model: 'UserSubscription',
   table: 'user_subscriptions',
@@ -216,7 +213,7 @@ export const userSubscriptionTable: Table = {
   ],
 };
 
-/** `model/subscription.go`'s `SubscriptionPreConsumeRecord`: a reservation. */
+/** `SubscriptionPreConsumeRecord`: a reservation. */
 export const subscriptionPreConsumeRecordTable: Table = {
   model: 'SubscriptionPreConsumeRecord',
   table: 'subscription_pre_consume_records',
@@ -245,7 +242,7 @@ export const subscriptionPreConsumeRecordTable: Table = {
   ],
 };
 
-/** `model/casbin_rule.go`: the authorization rows Casbin reads. */
+/** The authorization rows Casbin reads. */
 export const casbinRuleTable: Table = {
   model: 'CasbinRule',
   table: 'casbin_rule',
@@ -265,7 +262,7 @@ export const casbinRuleTable: Table = {
   ],
 };
 
-/** `model/authz_role.go`: a role an administrator can grant. */
+/** A role an administrator can grant. */
 export const authzRoleTable: Table = {
   model: 'AuthzRole',
   table: 'authz_roles',
@@ -277,14 +274,14 @@ export const authzRoleTable: Table = {
     required('built_in', { kind: 'bool' }),
     required('enabled', { kind: 'bool' }),
     int64('sort'),
-    // `autoCreateTime` / `autoUpdateTime` in Go, so the repository sets them.
+    // `autoCreateTime` / `autoUpdateTime`, so the repository sets them.
     int64('created_at'),
     int64('updated_at'),
   ],
   indexes: [{ name: 'uni_authz_roles_key', columns: ['key'], unique: true }],
 };
 
-/** `model/perf_metric.go`: per-minute relay latency counters. */
+/** Per-minute relay latency counters. */
 export const perfMetricTable: Table = {
   model: 'PerfMetric',
   table: 'perf_metrics',
@@ -307,7 +304,7 @@ export const perfMetricTable: Table = {
   ],
 };
 
-/** `model/system_instance.go`: a node the cluster page lists. */
+/** A node the cluster page lists. */
 export const systemInstanceTable: Table = {
   model: 'SystemInstance',
   table: 'system_instances',
@@ -327,7 +324,7 @@ export const systemInstanceTable: Table = {
   ],
 };
 
-/** `model/system_task.go`'s `SystemTask`: a background job with its history. */
+/** `SystemTask`: a background job with its history. */
 export const systemTaskTable: Table = {
   model: 'SystemTask',
   table: 'system_tasks',
@@ -358,7 +355,7 @@ export const systemTaskTable: Table = {
   ],
 };
 
-/** `model/system_task.go`'s `SystemTaskLock`: the lease a worker holds. */
+/** `SystemTaskLock`: the lease a worker holds. */
 export const systemTaskLockTable: Table = {
   model: 'SystemTaskLock',
   table: 'system_task_locks',
@@ -394,7 +391,7 @@ export const billingTables: Table[] = [
   authzRoleTable,
 ];
 
-/** A field whose Go tag is `type:int` with `default:0`. */
+/** A field whose the original implementation tag is `type:int` with `default:0`. */
 function int32Default(name: string) {
   return required(name, { kind: 'int' }, { default: { type: 'int', value: 0 } });
 }

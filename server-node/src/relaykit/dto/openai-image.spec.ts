@@ -1,8 +1,8 @@
 /**
  * Tests for `openai-image.ts`, `legacy-dalle-image.ts` and `openai-video.ts`.
  *
- * The cases come from the Go behaviour those files specify: the zero-value
- * round trip pinned by `openai_request_zero_value_test.go:332`, the `ImageCount`
+ * The cases come from the behaviour those files specify: the zero-value
+ * round trip, the `ImageCount`
  * bounds, the retired DALL·E validation sentences and price ratios, and
  * `SetProgressStr`'s `%`-trimmed `strconv.Atoi`.
  */
@@ -27,7 +27,7 @@ describe('parseImageRequest', () => {
     expect(marshalImageRequest(requestFrom(raw))).toEqual(JSON.parse(raw));
   });
 
-  it('keeps an explicit zero and false that Go marshals back to upstream', () => {
+  it('keeps an explicit zero and false that the original implementation marshals back to upstream', () => {
     const request = requestFrom(`{"model":"gpt-image-1","prompt":"p","n":0,"stream":false,"watermark":false}`);
     expect(request.n).toBe(0);
     expect(request.stream).toBe(false);
@@ -51,12 +51,12 @@ describe('parseImageRequest', () => {
     ['1.5', 'json: cannot unmarshal number 1.5 into Go value of type uint'],
     ['"42"', 'json: cannot unmarshal string into Go value of type uint'],
     ['true', 'json: cannot unmarshal bool into Go value of type uint'],
-  ])('rejects an n that Go cannot read as uint: %s', (literal, message) => {
+  ])('rejects an n that cannot be read as uint: %s', (literal, message) => {
     expect(() => requestFrom(`{"model":"m","prompt":"p","n":${literal}}`)).toThrow(TypeError);
     expect(() => requestFrom(`{"model":"m","prompt":"p","n":${literal}}`)).toThrow(message);
   });
 
-  it('treats a null n as the nil pointer Go leaves behind', () => {
+  it('treats a null n as the nil pointer the original implementation leaves behind', () => {
     expect(requestFrom(`{"model":"m","prompt":"p","n":null}`).n).toBeUndefined();
   });
 

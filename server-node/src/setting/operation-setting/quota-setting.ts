@@ -1,5 +1,5 @@
 /**
- * `setting/operation_setting/quota_setting.go` — the knobs that decide how much
+ * The knobs that decide how much
  * quota a request reserves before it runs.
  *
  * These three fields feed pre-consume, so a value that is not a finite

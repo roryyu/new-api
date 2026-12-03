@@ -282,7 +282,7 @@ async function readPdf(bytes: Buffer, maxChars: number, signal: AbortSignal): Pr
   try {
     // pdfjs exposes no encryption flag on the document; files that need a real
     // password reject `loading.promise` with a PasswordException and fall into
-    // the catch below, which is how Go's checkPDF encrypted case maps here.
+    // the catch below, which is how the original implementation's checkPDF encrypted case maps here.
     const document = await loading.promise;
     const pages = document.numPages;
     if (pages > MAX_PDF_PAGES) truncated = true;

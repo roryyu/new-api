@@ -1,12 +1,12 @@
 /**
- * `relaykit/relayconvert/kitutil/json.go` Marshal for a DTO described by a field
- * table. Go decides per field from its type and tag, which is why this port
+ * Marshal for a DTO described by a field
+ * table. The original implementation decides per field from its type and tag, which is why this port
  * carries an explicit table instead of relying on `JSON.stringify`: a plain
  * stringify drops every key whose value is `undefined`, so an optional field a
  * client sent as `null` or `0` would vanish before it reached the provider.
  *
  * The inverse for parsing is deliberately small: a body read as text is only
- * `JSON.parse`, and a `json.RawMessage` member holds the parsed value. Go keeps
+ * `JSON.parse`, and a `json.RawMessage` member holds the parsed value. The original implementation keeps
  * the bytes it saw, so a literal like `1.76848816E9` comes back from here
  * normalised as `1768488160`. Same value, different spelling — the divergence
  * class already accepted in `dto/values.ts`.
@@ -14,7 +14,7 @@
 
 /**
  * One serialized field of a DTO. `key` is the wire name from the struct tag,
- * `field` the property on the TS object, and `rule` stands for the Go tag plus
+ * `field` the property on the TS object, and `rule` stands for the original tag plus
  * the field's declared type:
  *
  * - `nil` — `json.RawMessage` with `omitempty`: emitted when present, and a
@@ -23,7 +23,7 @@
  *   and an explicit `0`, `0.0`, `false` or `""` is still present. A JSON `null`
  *   decodes into a nil pointer or interface, so it leaves no trace.
  * - `required` — a pointer or `json.RawMessage` without `omitempty`: always
- *   emitted, `null` when absent, since Go marshals a nil pointer that way.
+ * emitted, `null` when absent, since the original implementation marshals a nil pointer that way.
  * - `zero` — a value-type scalar (`string`, `int`, `uint`, `float64`, `bool`)
  *   with `omitempty`: omitted at the zero value.
  * - `value` — a value type (a scalar or a nested struct) without `omitempty`:
@@ -31,7 +31,7 @@
  * - `empty` — a slice, map or struct-slice with `omitempty`: omitted when
  *   absent, `null` or empty.
  * - `list` — a slice without `omitempty`: `null` when absent, `[]` when empty.
- * - `never` — `json:"-"`, or an unexported field Go's encoder cannot reach:
+ * - `never` — `json:"-"`, or an unexported field the original implementation's encoder cannot reach:
  *   never serialized.
  */
 export type DtoOmitRule = 'nil' | 'ptr' | 'required' | 'zero' | 'value' | 'empty' | 'list' | 'never';
@@ -43,7 +43,7 @@ export interface DtoField {
   /**
    * The table of the field's declared nested struct type, element-wise when the
    * value is a slice of them. It is what lets a decode drop members the protocol
-   * does not declare and a re-encode drop the nested zero values, as a typed Go
+   * does not declare and a re-encode drop the nested zero values, as a typed the original implementation
    * struct does; a field without it holds open-ended data.
    */
   dto?: readonly DtoField[];
@@ -69,7 +69,7 @@ export function dtoFieldsFor(value: unknown): readonly DtoField[] | undefined {
 }
 
 /**
- * Go marshals a nested struct value that is declared but never set as its zero
+ * The original implementation marshals a nested struct value that is declared but never set as its zero
  * value, which no longer has anything to do with the pointer it was read
  * through. An absent nested DTO is therefore tagged before serialization.
  */
@@ -84,7 +84,7 @@ function isTaggedZero(value: unknown): boolean {
 }
 
 export function marshalDto(table: readonly DtoField[], value: Record<string, unknown>): Record<string, unknown> {
-  // Go marshals the zero value of every field of a struct value that is itself
+  // The original implementation marshals the zero value of every field of a struct value that is itself
   // present, so an unset nested struct still has to be written out whole.
   const zeroFilled = isTaggedZero(value);
   const result: Record<string, unknown> = {};
@@ -98,7 +98,7 @@ export function marshalDto(table: readonly DtoField[], value: Record<string, unk
 }
 
 /**
- * Go's `Unmarshal` into a struct: only the declared wire keys survive, a JSON
+ * The original implementation's `Unmarshal` into a struct: only the declared wire keys survive, a JSON
  * `null` leaves a pointer, interface, map or value-type field at its zero value,
  * and a nested struct is filtered the same way. `json.RawMessage` is the
  * exception — it keeps the bytes it saw, `null` included.
@@ -115,7 +115,7 @@ export function decodeDto(table: readonly DtoField[], value: unknown): Record<st
       member = undefined;
     }
     if (member === undefined) continue;
-    // Only the members the declared nested struct type has survive, as in Go.
+    // Only the members the declared nested struct type has survive, as.
     if (entry.dto !== undefined) member = decodeNested(entry.dto, member);
     result[entry.key] = member;
   }
@@ -128,7 +128,7 @@ function decodeNested(table: readonly DtoField[], member: unknown): unknown {
   return decodeDto(table, member as Record<string, unknown>);
 }
 
-/** The Go zero value of one field, used only inside a present-but-unset struct. */
+/** The zero value of one field, used only inside a present-but-unset struct. */
 function zeroOf(entry: DtoField): unknown {
   switch (entry.omit) {
     case 'nil':
@@ -158,7 +158,7 @@ function emitValue(entry: DtoField, value: unknown): unknown {
 function marshalMember(table: readonly DtoField[], value: unknown): unknown {
   if (typeof value !== 'object' || value === null) return value;
   // Reached through a declared struct type, so this object IS a struct value:
-  // the keys it leaves out are their zero values, which Go still serializes.
+  // the keys it leaves out are their zero values, which the original implementation still serializes.
   return marshalDto(table, withZeroValue(value as Record<string, unknown>));
 }
 
@@ -186,7 +186,7 @@ function isEmitted(omit: DtoOmitRule, current: unknown): boolean {
   }
 }
 
-/** Go's `omitempty` for a slice or map: nil, or a length of zero. */
+/** The original implementation's `omitempty` for a slice or map: nil, or a length of zero. */
 function isNonEmpty(current: unknown): boolean {
   if (current === undefined || current === null) return false;
   if (Array.isArray(current)) return current.length > 0;
@@ -200,7 +200,7 @@ function normalize(omit: DtoOmitRule, current: unknown): unknown {
   return current;
 }
 
-/** Go's zero value for the kinds an `omitempty` value-type field can hold. */
+/** The original implementation's zero value for the kinds an `omitempty` value-type field can hold. */
 function isGoZeroValue(current: unknown): boolean {
   return current === '' || current === 0 || current === false || current === null;
 }

@@ -1,7 +1,7 @@
 /**
  * RFC 6455 framing for the relay's WebSocket sessions, both directions.
  *
- * The Go gateway uses `gorilla/websocket`; this port keeps the same behaviour
+ * The original implementation gateway uses `gorilla/websocket`; this port keeps the same behaviour
  * without a dependency: the server side completes an upgrade of an existing
  * socket, the client side performs the handshake over a socket the channel
  * transport already opened through the proxy. Data frames are reassembled,

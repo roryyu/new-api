@@ -1,5 +1,4 @@
 /**
- * Port of `pkg/billingexpr/types.go`.
  */
 
 import { createHash } from 'node:crypto';
@@ -135,7 +134,7 @@ export interface TieredResult {
   clamp: QuotaClamp | null;
 }
 
-/** SHA-256 hex digest of an expression string, matching the Go gateway. */
+/** SHA-256 hex digest of an expression string, matching the original implementation gateway. */
 export function exprHashString(expr: string): string {
   return createHash('sha256').update(expr, 'utf8').digest('hex');
 }

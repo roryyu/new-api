@@ -1,10 +1,10 @@
 /**
- * The environment surface of the gateway, ported from `common/init.go`
- * (`InitEnv`), `main.go`, and the per-setting `GetEnvOrDefault*` call sites.
+ * The environment surface of the gateway: `InitEnv` and the per-setting
+ * `GetEnvOrDefault*` call sites.
  *
- * Every default here matches the Go binary, because the same `docker-compose`
+ * Every default here matches the original implementation binary, because the same `docker-compose`
  * and Kubernetes manifests are expected to start either implementation. Values
- * the Go gateway reads with `os.LookupEnv` (so "set to false" differs from
+ * the gateway reads with `os.LookupEnv` (so "set to false" differs from
  * "unset") are exposed as `undefined` rather than a default.
  */
 
@@ -34,8 +34,8 @@ export interface ServerEnv {
     trustedProxies: string;
     frontendBaseUrl: string;
     /**
-     * Where the frontend build is read from. Go carries `web/dist` inside the
-     * binary (`main.go`'s `//go:embed`); this port reads the same directory from
+     * Where the frontend build is read from. The original carries `web/dist` inside the
+     * binary; this port reads the same directory from
      * disk, and `FRONTEND_PATH` relocates it for a deployment without the tree.
      */
     frontendPath: string;
@@ -43,7 +43,7 @@ export interface ServerEnv {
     logDir: string;
   };
   database: {
-    /** Empty means SQLite, as in the Go gateway. */
+    /** Empty means SQLite, as in the original implementation gateway. */
     sqlDsn: string;
     /** Empty means the primary database; the only place ClickHouse is allowed. */
     logSqlDsn: string;
@@ -72,11 +72,11 @@ export interface ServerEnv {
   };
   security: {
     sessionSecret: string;
-    /** Falls back to `sessionSecret` when unset, exactly as Go does. */
+    /** Falls back to `sessionSecret` when unset, exactly as the original implementation does. */
     cryptoSecret: string;
     /**
-     * `ACCOUNT_PASSWORD_HASH_ALGORITHM` verbatim, including Go's empty default.
-     * The hashing layer owns the switch (`common/account_password.go`): empty
+     * `ACCOUNT_PASSWORD_HASH_ALGORITHM` verbatim, including the original implementation's empty default.
+     * The hashing layer owns the switch: empty
      * or `argon2id` selects argon2id, `bcrypt` selects bcrypt, and any other
      * value makes password hashing fail rather than fall back.
      */
@@ -173,7 +173,7 @@ export interface ServerEnv {
   };
   sync: {
     upstreamBase: string;
-    /** Go uses 10 in one path and 15 in another; both are kept distinct. */
+    /** The original implementation uses 10 in one path and 15 in another; both are kept distinct. */
     httpTimeoutSeconds: number;
     httpTimeoutSecondsForFetch: number;
     httpRetry: number;
@@ -203,7 +203,7 @@ export interface ServerEnv {
   defaultLanguage: string;
 }
 
-/** `--port` and `--log-dir` are Go CLI flags; `PORT`/`LOG_DIR` win when both are present. */
+/** `--port` and `--log-dir` are CLI flags; `PORT`/`LOG_DIR` win when both are present. */
 function cliFlag(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
   if (index >= 0) return process.argv[index + 1];
@@ -216,7 +216,7 @@ function cliFlag(name: string): string | undefined {
  * whether the session cookie travels only over TLS and which origins the
  * refresh and logout endpoints accept.
  *
- * Go answers a wrong combination with a startup failure rather than a default,
+ * The original implementation answers a wrong combination with a startup failure rather than a default,
  * because the choice determines which cross-origin requests may renew a session
  * cookie. The rules it enforces are reproduced exactly: a non-secure mode may
  * not name any trusted URL, a secure mode must name at least one, every entry
@@ -255,7 +255,7 @@ function initSessionCookieSettings(): { secure: boolean; trustedUrl: string[] } 
   return { secure: true, trustedUrl };
 }
 
-/** `common.DefaultUserSession*` (`common/constants.go:46-50`). */
+/** `common.DefaultUserSession*`. */
 const USER_SESSION_DEFAULTS = {
   activeLimit: 50,
   issuanceLimit: 100,
@@ -267,13 +267,13 @@ const USER_SESSION_DEFAULTS = {
 const SECONDS_PER_DAY = 24 * 60 * 60;
 
 /**
- * `common.initUserSessionSettings` (`common/init.go:149`).
+ * `common.initUserSessionSettings`.
  *
  * Both adjustments are load-bearing, so they are ported rather than left to the
  * caller:
  *
  * - A limit of `0` or less is not "unlimited" but a misconfiguration: every
- *   session would be refused and no issued session would ever be cleaned up. Go
+ * session would be refused and no issued session would ever be cleaned up. The original implementation
  *   reports the variable by name and falls back to the default; the port does the
  *   same, because a console that cannot renew a session is otherwise silent.
  * - The issuance window may never exceed the revoked-row retention, because the
@@ -312,7 +312,7 @@ function initUserSessionSettings(): {
     USER_SESSION_DEFAULTS.hourlyAlertThreshold,
   );
 
-  // Go guards the multiplication against int64 overflow; a Number loses integer
+  // The original implementation guards the multiplication against int64 overflow; a Number loses integer
   // precision past 2^53 long before that, and the same refusal keeps the derived
   // retention seconds exact.
   if (revokedRetentionDays > Number.MAX_SAFE_INTEGER / SECONDS_PER_DAY) {
@@ -345,7 +345,7 @@ function initUserSessionSettings(): {
 export function loadEnv(): ServerEnv {
   const sessionSecretRaw = envString('SESSION_SECRET', '');
   if (sessionSecretRaw === 'random_string') {
-    // Go refuses to start with the documented placeholder: a secret everyone
+    // The original implementation refuses to start with the documented placeholder: a secret everyone
     // knows makes every session cookie forgeable. `common.InitEnv` prints the
     // warning through the standard logger and answers `log.Fatal`, so the port
     // reports both texts and lets its caller stop the process.

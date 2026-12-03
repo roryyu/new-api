@@ -1,5 +1,5 @@
 /**
- * `setting/operation_setting/log_setting.go` — how far a regular user may reach
+ * How far a regular user may reach
  * into their own usage logs, and whether they may export them.
  *
  * Administrators are not limited by `user_export_enabled`; that rule lives in

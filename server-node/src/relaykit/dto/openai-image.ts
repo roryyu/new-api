@@ -1,8 +1,8 @@
 /**
- * `relaykit/dto/openai_image.go` — the image generation request and response.
+ * The image generation request and response.
  *
  * Two things make this DTO more than a data bag. `n` is a billing multiplier,
- * so its bound is a money invariant: Go reads it as `*uint`, which rejects a
+ * so its bound is a money invariant: the original implementation reads it as `*uint`, which rejects a
  * negative or fractional literal during decoding, and `imageCount` then caps the
  * resolved value at `MaxImageN`. And the unknown-members rule (`UnmarshalJSON`
  * collects what the struct does not declare into `Extra`) is what lets a caller
@@ -19,7 +19,7 @@ import { legacyDallePriceRatio } from './legacy-dalle-image';
 /** `MaxImageN`: without this bound a huge `n` overflows quota into a negative charge. */
 export const MAX_IMAGE_N = 128;
 
-/** Go's `uint` ceiling; `imageCount` caps far below it, the decoder stops at this. */
+/** The original implementation's `uint` ceiling; `imageCount` caps far below it, the decoder stops at this. */
 const MAX_UINT = 18446744073709551615;
 
 /** `dto.ImageBillingParameters` — only the provider scalars request validation reads. */
@@ -95,7 +95,7 @@ export class ImageRequest {
     };
   }
 
-  /** `IsStream`: Go reads the request argument for no purpose, so this port takes none. */
+  /** `IsStream`: the original implementation reads the request argument for no purpose, so this port takes none. */
   isStream(): boolean {
     return this.stream === true;
   }
@@ -107,7 +107,7 @@ export class ImageRequest {
 }
 
 /**
- * The `json.RawMessage` members in Go's struct order, split where the `*bool`
+ * The `json.RawMessage` members in the original implementation's struct order, split where the `*bool`
  * fields sit between them so the table below keeps that order.
  */
 const IMAGE_RAW_BEFORE_STREAM = [
@@ -157,13 +157,13 @@ const IMAGE_REQUEST_FIELDS: readonly DtoField[] = [
 ];
 
 /**
- * `UnmarshalJSON`, split into the two passes Go makes: the declared members are
+ * `UnmarshalJSON`, split into the two passes the original implementation makes: the declared members are
  * decoded into the struct, and everything else lands in `Extra`.
  *
- * A declared member whose type disagrees with its field is left at the Go zero
- * value here, where Go's decoder saves an `UnmarshalTypeError` and fails the
+ * A declared member whose type disagrees with its field is left at the original implementation zero
+ * value here, where the original implementation's decoder saves an `UnmarshalTypeError` and fails the
  * whole request. `n` and the two `*bool` fields are the exception because they
- * are charged and streamed respectively, so they keep Go's rejection of a value
+ * are charged and streamed respectively, so they keep the original implementation's rejection of a value
  * its `uint` and `bool` cannot hold.
  */
 export function parseImageRequest(body: unknown): ImageRequest {
@@ -197,9 +197,9 @@ function readText(source: Record<string, unknown>, key: string): string {
 }
 
 /**
- * `*uint`: absent or `null` is a nil pointer, and nothing else decodes. Go's
+ * `*uint`: absent or `null` is a nil pointer, and nothing else decodes. The original implementation's
  * `literalStore` reports a numeric literal that `strconv.ParseUint` rejects with
- * the literal in the text (decode.go:1013), and any other kind by its own name.
+ * the literal in the text, and any other kind by its own name.
  */
 function readCount(value: unknown): number | undefined {
   if (value === undefined || value === null) return undefined;
@@ -212,7 +212,7 @@ function readCount(value: unknown): number | undefined {
 
 /**
  * `*bool`: only a JSON `true`/`false` decodes. A number or a string reaches
- * Go's `default` branch and is an error, so `"stream": "true"` is rejected
+ * The original implementation's `default` branch and is an error, so `"stream": "true"` is rejected
  * rather than read leniently the way `dto.BoolValue` would read it.
  */
 function readFlag(value: unknown): boolean | undefined {
@@ -235,7 +235,7 @@ export interface ImageData {
 
 /** `dto.ImageResponse`. */
 export interface ImageResponse {
-  /** A nil slice in Go is `data: null` on the wire, hence the optional field. */
+  /** A nil slice is `data: null` on the wire, hence the optional field. */
   data?: ImageData[];
   created: number;
   /** `json.RawMessage`: the parsed value. */

@@ -1,6 +1,5 @@
 /**
- * Port of `controller/vendor_meta.go`, `model/vendor_meta.go` and
- * `model/vendor_management.go` (vendor catalog CRUD and the assign / merge /
+ * (vendor catalog CRUD and the assign / merge /
  * delete vendor operations).
  */
 
@@ -51,7 +50,7 @@ function atoi(text: string): number | null {
   return Number(text);
 }
 
-/** The JSON shape of Go's `model.Vendor` struct, optionally version-stamped. */
+/** The JSON shape of the original implementation's `model.Vendor` struct, optionally version-stamped. */
 function vendorJson(vendor: VendorMetaRow): Record<string, unknown> {
   const out: Record<string, unknown> = { model_count: vendor.model_count ?? 0 };
   if (vendor.version !== undefined && vendor.version !== '') out['version'] = vendor.version;
@@ -117,7 +116,7 @@ interface VendorBody {
   version?: unknown;
 }
 
-/** Bind a vendor payload the way Go's struct decode does (absent → zero). */
+/** Bind a vendor payload the way the original implementation's struct decode does (absent → zero). */
 function bindVendor(body: unknown): VendorMetaRow {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) throw new Error('EOF');
   const object = body as VendorBody;
@@ -192,7 +191,7 @@ async function updateVendor(
 }
 
 // ---------------------------------------------------------------------------
-// Vendor operations (`model/vendor_management.go`)
+// Vendor operations
 // ---------------------------------------------------------------------------
 
 interface VendorOperation {
@@ -333,7 +332,7 @@ async function buildVendorOperationPreview(
     throw new VendorReferenceError(counts);
   }
   preview.sources.sort((a, b) => a.id - b.id);
-  // Go marshals the preview before stamping `version`, so the hash input
+  // The original implementation marshals the preview before stamping `version`, so the hash input
   // carries `version: ""`.
   const encoded = marshal([
     {

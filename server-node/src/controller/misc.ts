@@ -1,11 +1,9 @@
 /**
- * The public console endpoints of `controller/misc.go` and
- * `controller/uptime_kuma.go`, plus `DashboardListModels` from
- * `controller/model.go`.
+ * The public console endpoints, including `DashboardListModels`.
  *
- * `GET /api/status` is the console's bootstrap contract: every key Go emits is
+ * `GET /api/status` is the console's bootstrap contract: every key the gateway emits is
  * emitted here, with the value from the Node settings modules where one exists
- * and Go's own default where that setting has not been ported yet.
+ * and the legacy default where that setting has not been ported yet.
  */
 
 import { createHash } from 'node:crypto';
@@ -31,15 +29,15 @@ import { paymentSettingOld } from '../setting/operation-setting/payment-setting-
 import { operationSetting } from '../setting/operation-setting/operation-setting';
 import { resolveSetupFlag } from './setup';
 
-/** `common.Version` — replaced at build time in Go, the environment here. */
+/** `common.Version` — replaced at build time, the environment here. */
 const VERSION = process.env['VERSION'] ?? 'v0.0.0';
 /** `common.StartTime` — process start, in seconds. */
 const START_TIME = Math.floor(Date.now() / 1000);
 /** `common.QuotaPerUnit` — $0.002 / 1K tokens. */
 const QUOTA_PER_UNIT = 500 * 1000.0;
-/** `setting.StripeUnitPrice` (`setting/payment_stripe.go`). */
+/** `setting.StripeUnitPrice`. */
 const STRIPE_UNIT_PRICE = 8.0;
-/** The default `setting.Chats` (`setting/chat.go`). */
+/** The default `setting.Chats`. */
 const DEFAULT_CHATS: Record<string, string>[] = [
   { 'Cherry Studio': 'cherrystudio://providers/api-keys?v=1&data={cherryConfig}' },
   { 'AionUI': 'aionui://provider/add?v=1&data={aionuiConfig}' },
@@ -59,14 +57,14 @@ const DEFAULT_CHATS: Record<string, string>[] = [
   { 'OpenCat': 'opencat://team/join?domain={address}&token={key}' },
 ];
 
-/** `controller/uptime_kuma.go`'s constants. */
+/** constants. */
 const UPTIME_REQUEST_TIMEOUT_MS = 30_000;
 const UPTIME_HTTP_TIMEOUT_MS = 10_000;
 const UPTIME_KEY_SUFFIX = '_24';
 const UPTIME_API_STATUS_PATH = '/api/status-page/';
 const UPTIME_API_HEARTBEAT_PATH = '/api/status-page/heartbeat/';
 
-/** `controller/uptime_kuma.go` `Monitor`. `group` is omitted when empty, as Go's tag does. */
+/** `Monitor`. `group` is omitted when empty, as the original implementation's tag does. */
 export interface UptimeMonitor {
   name: string;
   uptime: number;
@@ -80,8 +78,8 @@ export interface UptimeGroupResult {
 }
 
 /**
- * `common.ETagFor` (`common/etag.go`). The seed is the SHA-256 of the digest
- * anchor's Go package path, so a validator computed here matches the Go
+ * `common.ETagFor`. The seed is the SHA-256 of the digest
+ * anchor's the original implementation package path, so a validator computed here matches the original implementation
  * gateway's byte for byte.
  */
 function etagFor(namespace: string, content: string): string {
@@ -365,7 +363,7 @@ export class MiscController {
 
   /**
    * `DashboardListModels` (`GET /api/models`) — the channel-type to model-names
-   * map the channel editor fills its model list from. Go builds it from every
+   * map the channel editor fills its model list from. The original implementation builds it from every
    * adaptor's static catalog; the Node relay has not ported those catalogs yet,
    * so only the envelope and shape are served.
    */
@@ -376,7 +374,7 @@ export class MiscController {
   }
 
   /**
-   * `serveRevalidatedJSON` (`controller/revalidated_response.go`) — the JSON
+   * `serveRevalidatedJSON` — the JSON
    * envelope with a weak content ETag, answered 304 on a matching
    * If-None-Match.
    */
@@ -415,7 +413,7 @@ async function fetchGroupData(groupConfig: unknown): Promise<UptimeGroupResult> 
   if (url === '' || slug === '') return result;
 
   const baseURL = url.replace(/\/+$/, '');
-  // Go bounds each request at 10 seconds and the whole group at 30.
+  // The original implementation bounds each request at 10 seconds and the whole group at 30.
   const overall = AbortSignal.timeout(UPTIME_REQUEST_TIMEOUT_MS);
   try {
     const [statusData, heartbeatData] = await Promise.all([
@@ -437,7 +435,7 @@ async function fetchGroupData(groupConfig: unknown): Promise<UptimeGroupResult> 
       }
     }
   } catch {
-    // Go returns the empty result for the group when either request fails.
+    // The original implementation returns the empty result for the group when either request fails.
   }
   return result;
 }

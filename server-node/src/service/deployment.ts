@@ -1,17 +1,17 @@
 /**
- * Port of `pkg/ionet` — the io.net CaaS client the model-deployment console
+ * `pkg/ionet` — the io.net CaaS client the model-deployment console
  * talks through — together with the `model_deployment.ionet.*` option keys the
- * Go controller reads out of `common.OptionMap`.
+ * The original implementation controller reads out of `common.OptionMap`.
  *
  * The request/response shapes, endpoint paths, error-wrap prefixes and the
- * 30-second timeout are Go's, because the shipped console is written against
+ * 30-second timeout are the original implementation's, because the shipped console is written against
  * them. Two porting notes:
  *
- * - Go's client re-marshals decoded structs, so the JSON a request carries
+ * - the original implementation's client re-marshals decoded structs, so the JSON a request carries
  *   depends on each field's `omitempty` tag and on nil-versus-empty
  *   slices/maps. The request builders below reproduce that field presence.
  * - Upstream timestamps that omit a timezone are normalised to UTC by
- *   `pkg/ionet/jsonutil.go` for the detail/containers endpoints, while the
+ * for the detail/containers endpoints, while the
  *   deployments list endpoint uses the strict decoder and fails on them; both
  *   behaviours are kept.
  */
@@ -26,7 +26,7 @@ import { protectedFetch, type OutboundRequest, type OutboundResponse } from './o
 export const modelDeploymentEnabledOptionKey = 'model_deployment.ionet.enabled';
 export const modelDeploymentApiKeyOptionKey = 'model_deployment.ionet.api_key';
 
-/** The live settings the option rows write; Go reads the same keys from OptionMap. */
+/** The live settings the option rows write; the original implementation reads the same keys from OptionMap. */
 export interface ModelDeploymentSettings {
   ionetEnabled: boolean;
   ionetApiKey: string;
@@ -51,7 +51,7 @@ const PUBLIC_BASE_URL = 'https://api.io.solutions/v1/io-cloud/caas';
 /** `ionet.DefaultTimeout`. */
 const DEFAULT_TIMEOUT_MS = 30_000;
 
-/** What Go's zero `time.Time` answers to `.Unix()`. */
+/** What the original implementation's zero `time.Time` answers to `.Unix`. */
 export const GO_ZERO_TIME_UNIX = -62135596800;
 
 type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -113,7 +113,7 @@ function decodeBody(text: string): unknown {
   }
 }
 
-/** A body that Go unmarshals directly into a struct; `null` decodes to zero. */
+/** A body that the original implementation unmarshals directly into a struct; `null` decodes to zero. */
 function decodeDirect(text: string): Record<string, unknown> {
   const parsed = decodeBody(text);
   if (parsed === null) return {};
@@ -121,7 +121,7 @@ function decodeDirect(text: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
-/** `decodeData` — the `{"data": …}` wrapper; a missing or null data is Go's zero value. */
+/** `decodeData` — the `{"data": …}` wrapper; a missing or null data is the original implementation's zero value. */
 function decodeDataBody(text: string): { data: unknown } {
   const parsed = decodeBody(text);
   if (parsed === null) return { data: undefined };
@@ -135,7 +135,7 @@ const RFC3339_NO_ZONE = /^(\d{4}-\d{2}-\d{2})[Tt](\d{2}:\d{2}:\d{2})(\.\d{1,9})?
 /**
  * An upstream timestamp as Unix seconds. `flexible` reproduces
  * `normalizeTimeString`: a timezone-less timestamp counts as UTC, which only
- * the detail and container decoders accept. Missing JSON decodes to Go's zero
+ * the detail and container decoders accept. Missing JSON decodes to the original implementation's zero
  * time, signalled as `null`.
  */
 export function parseUpstreamTime(value: unknown, flexible: boolean): number | null {
@@ -190,7 +190,7 @@ function goQueryEscape(text: string): string {
   return out;
 }
 
-/** `buildQueryParams` — `url.Values.Encode` over Go's typed switch. */
+/** `buildQueryParams` — `url.Values.Encode` over the original implementation's typed switch. */
 function buildQueryParams(params: Record<string, unknown>): string {
   const values: Array<[string, string]> = [];
   for (const key of Object.keys(params)) {
@@ -219,7 +219,7 @@ function buildQueryParams(params: Record<string, unknown>): string {
   return '?' + values.map(([key, value]) => `${goQueryEscape(key)}=${goQueryEscape(value)}`).join('&');
 }
 
-/** The decoded `ionet.Deployment` list item, with Go's zero values for missing fields. */
+/** The decoded `ionet.Deployment` list item, with the original implementation's zero values for missing fields. */
 export interface IonetDeployment {
   id: string;
   status: string;
@@ -230,7 +230,7 @@ export interface IonetDeployment {
   hardwareName: string;
   computeMinutesServed: number;
   computeMinutesRemaining: number;
-  /** Unix seconds, or `null` for Go's zero `CreatedAt`. */
+  /** Unix seconds, or `null` for the original implementation's zero `CreatedAt`. */
   createdAtUnix: number | null;
 }
 
@@ -355,7 +355,7 @@ export interface IonetDeploymentRequestBody {
   };
 }
 
-/** `ionet.UpdateDeploymentRequest`; `trafficPort: null` is Go's nil `*int`. */
+/** `ionet.UpdateDeploymentRequest`; `trafficPort: null` is the original implementation's nil `*int`. */
 export interface IonetUpdateDeploymentRequestBody {
   envVariables: Record<string, string> | null;
   secretEnvVariables: Record<string, string> | null;
@@ -557,7 +557,7 @@ async function ionetRequest(
     const bodyText = response.body.toString('utf8');
     const fallback = `API request failed with status ${response.status}`;
     if (bodyText !== '') {
-      // Go first tries the `{"detail": "message"}` error format and falls back
+      // The original implementation first tries the `{"detail": "message"}` error format and falls back
       // to using the raw body as the details.
       let detail = '';
       try {
@@ -583,7 +583,7 @@ export class DeploymentService {
 
   /**
    * The two `model_deployment.ionet.*` option rows, applied to the registered
-   * settings. Go reads them out of OptionMap, which survives a database fault,
+   * settings. The original implementation reads them out of OptionMap, which survives a database fault,
    * so a failed read keeps the last known values instead of failing the request.
    */
   async getSettings(): Promise<ModelDeploymentSettings> {

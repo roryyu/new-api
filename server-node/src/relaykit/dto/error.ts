@@ -1,14 +1,14 @@
 /**
- * `relaykit/dto/error.go` — reading an upstream error body of unknown shape.
+ * Reading an upstream error body of unknown shape.
  *
  * Providers disagree on where the sentence goes: OpenAI puts an object in
  * `error`, some put a bare string there, Mistral-style bodies use `message`,
  * others `msg`, `err`, `error_msg`, `detail`, `header.message`, or
  * `response.error.message`. `generalErrorMessage` walks that chain in exactly
- * Go's priority order, so the text a client sees from a given upstream does not
+ * The original implementation's priority order, so the text a client sees from a given upstream does not
  * change between the gateway implementations.
  *
- * Go decodes this shape into a struct whose fields are typed, so a body with
+ * The original implementation decodes this shape into a struct whose fields are typed, so a body with
  * `"message": 123` fails the whole unmarshal and the caller reports a decode
  * error. Here a field of the wrong type reads as absent and the next link in the
  * chain is tried; when the relay error paths are ported, that difference is the
@@ -18,7 +18,7 @@
 import { jsonText, memberJsonType } from '../kit/json';
 import type { OpenAiError } from '../types/error';
 
-/** The string fields Go's struct declares, read leniently as described above. */
+/** The string fields the original implementation's struct declares, read leniently as described above. */
 function readString(body: unknown, ...path: string[]): string {
   let current: unknown = body;
   for (const key of path) {
@@ -29,7 +29,7 @@ function readString(body: unknown, ...path: string[]): string {
 }
 
 /**
- * `types.OpenAIError` decoded from a member, or `null` where Go's unmarshal
+ * `types.OpenAIError` decoded from a member, or `null` where the original implementation's unmarshal
  * fails: the value must be an object, and `message`, `type`, and `param` must be
  * strings. `code` is `any`, and `metadata` is kept as the parsed value.
  */
@@ -60,7 +60,7 @@ export function tryToOpenAiError(body: unknown): OpenAiError | null {
 }
 
 /**
- * `GeneralErrorResponse.ToMessage`: the message a client should see, in Go's
+ * `GeneralErrorResponse.ToMessage`: the message a client should see, in the original implementation's
  * priority order, or an empty string when the body says nothing.
  */
 export function generalErrorMessage(body: unknown): string {

@@ -1,12 +1,12 @@
 /**
  * The seam between the relay transports and a type-61 channel's provider plugin.
  *
- * Go wraps the Advanced Custom adaptor with `relay/channel/providerplugin`; the
+ * The original implementation wraps the Advanced Custom adaptor with `relay/channel/providerplugin`; the
  * Node transports are per-protocol services, so the wrap happens here: the route
  * comes from the plugin's declared relay routes, and the request the transport
  * built goes through the plugin's hooks instead of a plain `fetch`. Everything
  * else — protocol conversion, observers, billing — stays the transport's, exactly
- * as in Go, where the plugin's output is handed to the client untouched.
+ * as, where the plugin's output is handed to the client untouched.
  */
 
 import type { Channel } from '../../../generated/sqlite';

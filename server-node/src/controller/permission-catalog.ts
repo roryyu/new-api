@@ -1,5 +1,5 @@
 /**
- * `controller/authz.go` `GetPermissionCatalog` — the permission schema the
+ * `GetPermissionCatalog` — the permission schema the
  * console's permission editor renders: the resource registry with their
  * actions and display label keys, plus the roles with their baseline grant
  * matrices.
@@ -44,7 +44,7 @@ function roleGrants(roleKey: string, superuser: boolean): Record<string, Record<
 @Controller('api/authz')
 @UseGuards(AdminAuthGuard)
 export class PermissionCatalogController {
-  /** `GET /api/authz/catalog` — mounted under `middleware.AdminAuth()` in Go. */
+  /** `GET /api/authz/catalog` — mounted under `middleware.AdminAuth`. */
   @Get('catalog')
   catalog(@Res() res: Response): void {
     const resources: ResourceWire[] = AUTHORIZATION_CATALOG.map((resource) => ({

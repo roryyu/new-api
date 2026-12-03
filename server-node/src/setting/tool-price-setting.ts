@@ -118,7 +118,7 @@ export function validateToolPricesJSON(value: string): void {
   decodeToolPricesJSON(value, false);
 }
 
-/** The live index matches Go's process-wide tool-price setting. */
+/** The live index matches the original implementation's process-wide tool-price setting. */
 export class ToolPriceSetting {
   private index = buildToolPriceIndex(new Map<string, number>());
 

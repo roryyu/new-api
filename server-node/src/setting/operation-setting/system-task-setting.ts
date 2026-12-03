@@ -1,5 +1,5 @@
 /**
- * `setting/operation_setting/system_task_setting.go` — how long the history of
+ * How long the history of
  * finished system tasks is kept.
  */
 
@@ -32,7 +32,7 @@ export function getSystemTaskSetting(): SystemTaskSetting {
 
 /**
  * `ValidateSystemTaskRetentionDays` — the check an option write passes before
- * it is stored. Go returns a translatable message; this port throws the same
+ * it is stored. The original implementation returns a translatable message; this port throws the same
  * English text, which is the key the console translates.
  */
 export function validateSystemTaskRetentionDays(value: string): void {

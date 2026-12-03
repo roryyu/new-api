@@ -1,9 +1,9 @@
 /**
- * `relaykit/relayconvert/kitutil/value.go` — the small value helpers.
+ * The small value helpers.
  *
  * `interface2String` is what the protocol readers call when a provider sent a
  * scalar where a string was expected, so its answer per JSON kind is the text
- * that ends up in an upstream request. Go's `%v` fallback for a map or slice
+ * that ends up in an upstream request. The original implementation's `%v` fallback for a map or slice
  * prints `{k:v}` / `[a b]`, which no client expects; that branch is left as
  * JavaScript's own text and is only reachable for a body that put an object or
  * array in a scalar slot.
@@ -15,7 +15,7 @@ export function interface2String(value: unknown): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'boolean') return value ? 'true' : 'false';
   if (typeof value === 'number') {
-    // Go decodes every JSON number into float64, and `FormatFloat('f', -1, 64)`
+    // The original implementation decodes every JSON number into float64, and `FormatFloat('f', -1, 64)`
     // is the shortest form that round-trips without exponent notation.
     return toGoFloatText(value);
   }
@@ -28,7 +28,7 @@ export function toGoFloatText(value: number): string {
   const shortest = String(value);
   // An exponent form still round-trips; expand it the way 'f' does.
   if (!shortest.includes('e') && !shortest.includes('.')) {
-    // Go prints a whole float64 with `FormatFloat` as `1e+09` only above 1e21;
+    // The original implementation prints a whole float64 with `FormatFloat` as `1e+09` only above 1e21;
     // below that the plain digits are already the shortest 'f' form.
     return Math.abs(value) < 1e21 ? shortest : value.toFixed(0);
   }
@@ -56,7 +56,7 @@ function expandExponential(value: number): string {
 }
 
 /**
- * `String2Int`: Go calls `strconv.Atoi` and returns zero when it reports any
+ * `String2Int`: the original implementation calls `strconv.Atoi` and returns zero when it reports any
  * error, so a value outside int64 is zero here too, not a clamped number.
  */
 export function string2Int(value: string): number {

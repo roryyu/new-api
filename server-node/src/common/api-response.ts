@@ -17,10 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of the web-console response helpers in `common/gin.go`.
+ * The web-console response helpers.
  *
  * The console reads `success`, `message`, `data` and, for a translatable line,
- * `message_key`/`message_params`. Every field name and default is Go's, because
+ * `message_key`/`message_params`. Every field name and default is the original implementation's, because
  * the shipped browser is written against it: an error that loses `message_key`
  * renders English text in every language, and a success that omits `data: null`
  * breaks the callers that read the property unconditionally.
@@ -30,7 +30,7 @@ import { Response } from 'express';
 
 import { messageFields, messageText, newMessage, type Message } from './message';
 
-/** `common.ApiErrorStatus`, with the extra fields Go passes as `gin.H`. */
+/** `common.ApiErrorStatus`, with the extra fields the original implementation passes as `gin.H`. */
 export function apiErrorStatus(
   res: Response,
   status: number,

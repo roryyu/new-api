@@ -78,7 +78,7 @@ describe('validateConsoleSettings', () => {
     expect(message.params).toEqual({ error: 'json is not an array of objects' });
   });
 
-  it('counts characters the way Go does, by UTF-16 code units', () => {
+  it('counts characters the way the original implementation does, by UTF-16 code units', () => {
     // 101 astral characters are 202 units, past the 200-unit FAQ question cap.
     const value = JSON.stringify([{ question: '😀'.repeat(101), answer: 'a' }]);
     expect(messageText(capture(() => validateConsoleSettings(value, 'FAQ'))!)).toBe('FAQ #1 question cannot exceed 200 characters');

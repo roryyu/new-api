@@ -1,7 +1,7 @@
 /**
- * The DSN rules of `model/main.go:chooseDB`, checked as a table.
+ * The DSN rules of `chooseDB`, checked as a table.
  *
- * These cases are the deployment contract: the same `SQL_DSN` that put the Go
+ * These cases are the deployment contract: the same `SQL_DSN` that put the original implementation
  * gateway on PostgreSQL or SQLite must put this one on the same engine.
  */
 

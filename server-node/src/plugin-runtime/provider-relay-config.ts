@@ -1,5 +1,4 @@
 /**
- * `pkg/jsplugin/registry.go:144-225` and `pkg/jsplugin/config_schema.go:248-297` —
  * how a task plugin's declared relay routes (`meta.relay`) become the Advanced
  * Custom configuration a type-61 channel serves for ordinary AI relay.
  *

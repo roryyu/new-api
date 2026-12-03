@@ -26,7 +26,7 @@ export function applyTaskOtherRatiosHeader(res: Response, ratios: unknown): void
 }
 
 /**
- * Go presentTaskSubmission: a pinned openai_video/create endpoint renders the
+ * The original implementation presentTaskSubmission: a pinned openai_video/create endpoint renders the
  * OpenAI video object; every other task submission renders the host fallback
  * body built from the task row.
  */
@@ -424,7 +424,7 @@ export class TaskProtocolService {
 
   async submitVideo(req: Request, access: RelayAccess, operation: 'create' | 'remix', defaultModel = '', originTaskIds?: string[]): Promise<SubmittedVideo> {
     if (operation === 'remix') {
-      // Go remix is never pinned: the origin task locks the channel and the
+      // The original implementation remix is never pinned: the origin task locks the channel and the
       // platform resolves from its channel type via taskPluginKeys.
       return { outcome: await this.submitGenericVideo(req, access, operation, defaultModel, originTaskIds), pinned: false };
     }
@@ -434,20 +434,20 @@ export class TaskProtocolService {
   }
 
   /**
-   * Go RelayTaskSubmit for unclaimed video traffic: no plugin is pinned up
+   * RelayTaskSubmit for unclaimed video traffic: no plugin is pinned up
    * front, Distribute picks any channel serving the model, and the platform
    * is derived from the channel type afterwards. The response presenter is
    * the host fallback body, not the OpenAI video object.
    */
   private async submitGenericVideo(req: Request, access: RelayAccess, operation: 'create' | 'remix', defaultModel: string, originTaskIds?: string[]): Promise<TaskSubmissionOutcome> {
     const decoded = await decodeTaskBody(req);
-    // Go's generic path validates with UnmarshalBodyReusable: JSON bodies only,
+    // The original implementation's generic path validates with UnmarshalBodyReusable: JSON bodies only,
     // multipart traffic is rejected. Claimed uploads go through prepare() above.
     if (decoded.body['kind'] !== 'json') {
       throw taskError(400, 'invalid_request', 'Request body must be JSON');
     }
     const videoId = operation === 'remix' ? stringValue(req.params['video_id']).trim() : '';
-    // Go overwrites info.Action to "image_to_video" for generic submissions
+    // The original implementation overwrites info.Action to "image_to_video" for generic submissions
     // via storeTaskRequest, which would break plugins checking
     // ctx.action === "remix"; keep the remix action instead.
     const request = { ...object(decoded.body['value']) };

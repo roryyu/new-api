@@ -21,7 +21,7 @@ export function convertSiliconFlowImageRequest(
       const value = source[field];
       if (value === undefined || value === null) continue;
       if (!validImageField(field, value)) {
-        // Go discards every provider extra when any known field fails to decode.
+        // The original implementation discards every provider extra when any known field fails to decode.
         extras = {};
         break;
       }

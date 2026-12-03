@@ -1,13 +1,11 @@
 /**
- * The media-shaped DTO ports in one suite: `embedding.go`, `audio.go`,
- * `rerank.go`, `realtime.go`, `openai_compaction.go` and
- * `openai_responses_compaction_request.go`.
+ * The media-shaped DTO ports in one suite.
  *
  * What is under test is the money path these files own — the text each request
  * hands to token counting (`getTokenCountMeta`) and the counts a response carries
  * back — plus the decoding rules that decide whether a field reaches that text at
  * all. `TestEmbeddingTokenCountMetaCountsChatStyleParts` from
- * `token_count_meta_test.go` is transcribed as-is; the chat, Claude and Gemini
+ * is transcribed as-is; the chat, Claude and Gemini
  * cases of the sibling suite belong to `openai-request.ts`, `claude.ts` and
  * `gemini.ts`, whose specs already cover them.
  */
@@ -25,7 +23,6 @@ import type { Usage } from './openai-response';
 
 describe('EmbeddingRequest.getTokenCountMeta', () => {
   // Transcribed from TestEmbeddingTokenCountMetaCountsChatStyleParts
-  // (token_count_meta_test.go:104-117).
   it('counts chat-style parts like chat message content', () => {
     const imageData = 'data:image/png;base64,iVBORw0KGgo=';
     const request = parseEmbeddingRequestFromJson(
@@ -49,7 +46,7 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it('skips a non-string member of a list input', () => {
-    // embedding.go:89-93 only appends members that are strings.
+    // only appends members that are strings.
     const request = parseEmbeddingRequestFromJson(`{"model":"m","input":["a",7,null,"b"]}`);
     expect(request.parseInput()).toEqual(['a', 'b']);
     expect(request.getTokenCountMeta().combineText).toBe('a\nb');
@@ -63,7 +60,7 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it('drops an image or video part whose url is empty', () => {
-    // MediaContent.ToFileSource returns nil for "" (openai_request.go), so the
+    // MediaContent.ToFileSource returns nil for "", so the
     // part contributes neither text nor a file.
     const request = parseEmbeddingRequestFromJson(
       `{"model":"m","input":[{"type":"image_url","image_url":{"url":""}},{"type":"video_url","video_url":{"url":""}}]}`,
@@ -72,7 +69,7 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it('keeps a part of another content type out of both texts and files', () => {
-    // embedding.go:49-60 has no branch for input_audio or file.
+    // has no branch for input_audio or file.
     const request = parseEmbeddingRequestFromJson(
       `{"model":"m","input":[{"type":"input_audio","input_audio":{"data":"QUJD","format":"mp3"}}]}`,
     );
@@ -80,14 +77,14 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it('counts a bare string member even when a neighbouring member is not an object', () => {
-    // embedding.go:89-93 appends every string member of the list, so "oops" is
+    // appends every string member of the list, so "oops" is
     // billed text; the non-object members are only skipped by the part loop at :42.
     const request = parseEmbeddingRequestFromJson(`{"model":"m","input":["a cat","oops",["nested"],7]}`);
     expect(request.getTokenCountMeta()).toEqual({ combineText: 'a cat\noops', files: [] });
   });
 
   it('skips a part member that is not an object', () => {
-    // embedding.go:42 skips anything that is not map[string]any before Any2Type,
+    // skips anything that is not map[string]any before Any2Type,
     // so a list member cannot contribute a file unless it is an object.
     const request = parseEmbeddingRequestFromJson(
       `{"model":"m","input":[{"type":"text","text":"on a mat"},7,["nested"]]}`,
@@ -120,9 +117,9 @@ describe('EmbeddingRequest.getTokenCountMeta', () => {
   });
 
   it('counts nothing for a MediaContent instance in the input list', () => {
-    // embedding.go:42 asserts `item.(map[string]any)`, and a value a converter
+    // asserts `item.(map[string]any)`, and a value a converter
     // built in memory is not one, so its text is not counted — which is also what
-    // Go does for an `Input` holding []MediaContent rather than []any.
+    // The original implementation does for an `Input` holding []MediaContent rather than []any.
     const request = new EmbeddingRequest();
     request.input = [new MediaContent({ type: 'text', text: 'from a converter' })];
     expect(request.getTokenCountMeta()).toEqual({ combineText: '', files: [] });
@@ -135,7 +132,7 @@ describe('AudioRequest', () => {
     ['tts-1-hd', TokenType.TextNumber],
     ['azure-speech-gpt', TokenType.Tokenizer],
   ])('prices %s through the %s counter', (model, tokenType) => {
-    // audio.go:37 — only a model name containing "gpt" goes to the tokenizer.
+    // only a model name containing "gpt" goes to the tokenizer.
     const request = new AudioRequest();
     request.model = model;
     request.input = 'say this';
@@ -164,12 +161,12 @@ describe('AudioRequest', () => {
     expect(request.task_type).toBe('voice_clone');
     expect(request.ref_text).toBeNull();
     expect(request.max_new_tokens).toBe(0);
-    // Go leaves an absent json.RawMessage empty, so x_vector_only_mode stays unset.
+    // The original implementation leaves an absent json.RawMessage empty, so x_vector_only_mode stays unset.
     expect(request.x_vector_only_mode).toBeUndefined();
     expect(request.initial_codec_chunk_frames).toBeUndefined();
   });
 
-  it('leaves a wrongly typed scalar at the Go zero value instead of failing', () => {
+  it('leaves a wrongly typed scalar at the zero value instead of failing', () => {
     const request = parseAudioRequest({ model: 42, input: true, voice: {}, speed: 'fast' });
     expect(request.model).toBe('');
     expect(request.input).toBe('');
@@ -188,8 +185,8 @@ describe('AudioRequest', () => {
 });
 
 describe('RerankRequest', () => {
-  it('joins every document with its query using Go value text', () => {
-    // rerank.go:28-38 uses fmt.Sprintf("%v"), so a map prints map[k:v] sorted by
+  it('joins every document with its query using the original implementation value text', () => {
+    // uses fmt.Sprintf("%v"), so a map prints map[k:v] sorted by
     // key and a slice prints inside brackets without commas.
     const request = new RerankRequest();
     request.documents = [{ text: 'cats sleep', title: 'a' }, ['one', 'two']];
@@ -203,7 +200,7 @@ describe('RerankRequest', () => {
     expect(request.getTokenCountMeta().combineText).toBe('doc');
   });
 
-  it('renders a scalar document the way Go prints it', () => {
+  it('renders a scalar document the way the original implementation prints it', () => {
     const request = new RerankRequest();
     request.documents = [null, 2, true];
     expect(request.getTokenCountMeta().combineText).toBe('<nil>\n2\ntrue');
@@ -215,7 +212,7 @@ describe('RerankRequest', () => {
     expect(parseRerankRequest({ query: 'q', documents: ['d'], return_documents: true }).getReturnDocuments()).toBe(true);
   });
 
-  it('leaves a count Go cannot read as int unset rather than clamping it', () => {
+  it('leaves a count the original implementation cannot read as int unset rather than clamping it', () => {
     const request = parseRerankRequest({
       query: 'q',
       documents: ['d'],
@@ -224,7 +221,7 @@ describe('RerankRequest', () => {
       overlap_tokens: '99999999999999999999',
     });
     expect(request.top_n).toBe(3);
-    // A fractional number and an out-of-range decimal string both fail Go's int64
+    // A fractional number and an out-of-range decimal string both fail the original implementation's int64
     // path, which leaves the pointer nil instead of clamping.
     expect(request.max_chunk_per_doc).toBeUndefined();
     expect(request.overlap_tokens).toBeUndefined();
@@ -259,7 +256,7 @@ describe('realtime event types', () => {
     expect(RealtimeResponseEventType.ConversationItemCreated).toBe('conversation.item.created');
   });
 
-  it('reads a session.update frame and its tools the way relay_realtime.go does', () => {
+  it('reads a session.update frame and its tools the way the original implementation does', () => {
     const frame = decodeRealtimeEvent(`{"event_id":"evt_1","type":"session.update","session":{
       "modalities":["text","audio"],"instructions":"Be brief.","voice":"alloy",
       "input_audio_format":"pcm16","output_audio_format":"pcm16",
@@ -289,8 +286,8 @@ describe('realtime event types', () => {
   it('reads a conversation.item.created message frame for input_text counting', () => {
     const frame = decodeRealtimeEvent(`{"type":"conversation.item.created","item":{
       "id":"msg_1","type":"message","role":"user","content":[
-        {"type":"input_text","text":"show main.go"},{"type":"input_audio","audio":"QUJD"}]}}`);
-    expect(frame.item?.content[0].text).toBe('show main.go');
+        {"type":"input_text","text":"show main.ts"},{"type":"input_audio","audio":"QUJD"}]}}`);
+    expect(frame.item?.content[0].text).toBe('show main.ts');
     expect(frame.item?.content[1].audio).toBe('QUJD');
     expect(frame.item?.name).toBeUndefined();
   });
@@ -341,9 +338,9 @@ describe('OpenAIResponsesCompactionRequest', () => {
     const request = parseOpenAIResponsesCompactionRequest({
       model: 'gpt-5.1-codex-mini',
       instructions: 'Be brief.',
-      input: [{ type: 'message', role: 'user', content: 'show main.go' }],
+      input: [{ type: 'message', role: 'user', content: 'show main.ts' }],
     });
-    expect(request.getTokenCountMeta().combineText).toBe('"Be brief."\n[{"type":"message","role":"user","content":"show main.go"}]');
+    expect(request.getTokenCountMeta().combineText).toBe('"Be brief."\n[{"type":"message","role":"user","content":"show main.ts"}]');
   });
 
   it('counts a JSON string instruction as its raw quoted bytes', () => {
@@ -355,7 +352,7 @@ describe('OpenAIResponsesCompactionRequest', () => {
     expect(parseOpenAIResponsesCompactionRequest({ model: 'm' }).getTokenCountMeta().combineText).toBe('');
   });
 
-  it('keeps the four raw bytes of an explicit null, which Go still counts', () => {
+  it('keeps the four raw bytes of an explicit null, which the original implementation still counts', () => {
     // A json.RawMessage member holds `null` as four bytes, so len() > 0 and the
     // estimate covers them; only an absent member contributes nothing.
     const request = parseOpenAIResponsesCompactionRequest({ model: 'm', input: null });
@@ -400,7 +397,7 @@ describe('OpenAIResponsesCompactionRequest', () => {
 
 describe('response DTO shapes', () => {
   it('describes an embeddings response the way an adaptor rebuilds it', () => {
-    // relay/channel/ali/embedding.go builds Object/Data/Model plus the embedded Usage.
+    // builds Object/Data/Model plus the embedded Usage.
     const usage: Usage = { promptTokens: 7, totalTokens: 7 } as Usage;
     const response: EmbeddingResponse = {
       object: 'list',

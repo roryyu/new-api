@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 /**
  * End-to-end verification of the ported session routes as served traffic.
  *
- * Nothing is stubbed: the application `src/app.ts` builds, the `main.go`
+ * Nothing is stubbed: the application `src/app.ts` builds, the gateway
  * middleware chain, a socket on 127.0.0.1, a real database behind Prisma, and
  * `fetch` are all the ones a browser would meet. Password login is exercised over
  * HTTP, including Argon2id and historical bcrypt rows, the v1/v2 browser password
@@ -123,7 +123,7 @@ let argonHash: string;
 /** The browser-side facts a session is issued from, as the login controller passes them. */
 const LOGIN_CONTEXT = { ip: '203.0.113.9', userAgent: 'E2E-Agent' };
 
-/** `service/auth_token.go:24-27`: the issuer and audience a Go-issued token carries. */
+/** The issuer and audience a gateway-issued token carries. */
 const ISSUER = 'new-api';
 const AUDIENCE = 'new-api-dashboard';
 
@@ -831,7 +831,7 @@ function describeSessionHttp(label: string, getFixture: () => Fixture | null): v
       expect(JSON.stringify(reply.body)).not.toContain('revoked');
 
       // A refresh answers with the client that made it, but the row keeps the
-      // address the sign-in came from: Go restamps the response, not the record,
+      // address the sign-in came from: the gateway restamps the response, not the record,
       // so the account page reports where each session started.
       const refreshed = await request(fx(), 'POST', '/api/user/auth/refresh', {
         refresh: second.refresh,
@@ -2232,8 +2232,8 @@ describe('the session cookie origin guard with SESSION_COOKIE_SECURE=true', () =
     });
     expect(listed.status).toBe(200);
 
-    // Without `SESSION_COOKIE_SECURE` the guard does not run, which is Go's
-    // documented choice for a local gateway on a changing port. The port keeps it
+    // Without `SESSION_COOKIE_SECURE` the guard does not run, which is a documented
+    // choice for a local gateway on a changing port. The port keeps it
     // and records it as a real difference between the two modes.
     const insecure = await signedInPlain();
     const foreignOnInsecure = await request(plain(), 'POST', '/api/user/auth/refresh', {

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `middleware/disable_cache.go`, and of the one-header variant the
+ * And of the one-header variant the
  * session endpoints write themselves.
  *
  * A cached console document would replay an access token or a session list that

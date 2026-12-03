@@ -17,13 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of the display half of `model/model_pricing_conversion.go`
- * (`ModelPricingDescription` lines 29-35, `LegacyBillingDetails` lines 47-122,
- * `CacheWriteMode` lines 124-148), of `model/legacy_dalle_pricing.go:14-37` and
- * of `setting/operation_setting/tools.go:301-333`.
+ * The display half of the pricing description: `ModelPricingDescription`,
+ * `LegacyBillingDetails` and `CacheWriteMode`.
  *
  * The arithmetic mirrors `shopspring/decimal`: prices are carried as exact
- * scaled integers so the generated expression strings match Go byte for byte.
+ * scaled integers so the generated expression strings match the original implementation byte for byte.
  * This module is shared by the snapshot builder (`model-pricing-config.ts`,
  * which fills `billing_details` / `cache_write_mode` on every entry) and the
  * conversion preview (`model-pricing-conversion.ts`), so neither imports the
@@ -149,7 +147,7 @@ export function legacyInputPricePerMillion(ratio: number): Decimal {
   return Decimal.fromFloat(ratio).mul(Decimal.fromInt(1_000_000)).div(Decimal.fromFloat(unit));
 }
 
-/** `model.legacyDallePricingRules` (`model/legacy_dalle_pricing.go:14`). */
+/** `model.legacyDallePricingRules`. */
 export function legacyDallePricingRules(name: string): LegacyPricingRule[] {
   if (!name.startsWith('dall-e')) return [];
   const ratio = (model: string, size: string, quality = ''): number => {
@@ -182,7 +180,7 @@ export function legacyDallePricingRules(name: string): LegacyPricingRule[] {
   return rules;
 }
 
-/** `operation_setting.GetGeminiInputAudioPricePerMillionTokens` (tools.go:311). */
+/** `operation_setting.GetGeminiInputAudioPricePerMillionTokens`. */
 export function getGeminiInputAudioPricePerMillionTokens(modelName: string): number {
   if (modelName.startsWith('gemini-2.5-flash-preview-native-audio')) return 3.0;
   if (modelName.startsWith('gemini-2.5-flash-preview-lite')) return 0.5;
@@ -201,7 +199,7 @@ export function isImageGenerationModelName(name: string): boolean {
   return endpointTypesForChannel(1, '', name).includes(EndpointType.ImageGeneration);
 }
 
-/** The wire form of `LegacyBillingDetails`, with Go's `omitempty` rules. */
+/** The wire form of `LegacyBillingDetails`, with the original implementation's `omitempty` rules. */
 export function billingDetailsJson(details: LegacyBillingDetails): Record<string, unknown> {
   const json: Record<string, unknown> = {};
   if (details.audioInputPrice !== undefined) json['audio_input_price'] = details.audioInputPrice;
@@ -214,7 +212,7 @@ export function billingDetailsJson(details: LegacyBillingDetails): Record<string
 
 /**
  * The slice of `shopspring/decimal` this port needs: exact multiplication,
- * 16-place half-up division and the shortest decimal rendering Go prints.
+ * 16-place half-up division and the shortest decimal rendering the original implementation prints.
  */
 export class Decimal {
   private constructor(

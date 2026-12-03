@@ -1,5 +1,5 @@
 /**
- * `relaykit/dto/deepseek_tools_request.go` — a DeepSeek Search or Fetch API
+ * A DeepSeek Search or Fetch API
  * request (`/v1/tools/search`, `/v1/tools/fetch`).
  *
  * The body names no model, so `model` is only the routing name, and the whole
@@ -17,20 +17,19 @@ export class DeepSeekToolsRequest {
    * only the routing name filled by `SetModelName`. */
   model = '';
   /**
-   * The original body bytes, forwarded to `/v1/tools/*` as they arrived. Go
-   * tags this `json:"-"` (`deepseek_tools_request.go:16`); the validator fills
-   * it from the request storage and rejects an empty one before that
-   * (`relay/helper/valid_request.go:182-193`).
+   * The original body bytes, forwarded to `/v1/tools/*` as they arrived. The original
+   * tags this `json:"-"`; the validator fills it from the request storage and
+   * rejects an empty one before that.
    */
   rawBody = '';
 
   getTokenCountMeta(): TokenCountMeta {
-    // Go: deepseek_tools_request.go:19-24 — string(RawBody) with no length
+    // The original implementation: — string(RawBody) with no length
     // check, unlike the alpha search request.
     return { combineText: this.rawBody, tokenType: TokenType.Tokenizer };
   }
 
-  /** Go's `IsStream(c *http.Request)` ignores its argument. */
+  /** The original implementation's `IsStream(c *http.Request)` ignores its argument. */
   isStream(): boolean {
     return false;
   }
@@ -41,8 +40,8 @@ export class DeepSeekToolsRequest {
 }
 
 /**
- * `DeepSeekToolsRequest` as Go's decoder and the validator leave it
- * (`relay/helper/valid_request.go:177-195`): a `model` of the wrong kind is
+ * `DeepSeekToolsRequest` as the original implementation's decoder and the validator leave it
+ * a `model` of the wrong kind is
  * dropped because encoding/json skips it, and `rawBody` is the whole original
  * JSON so fields the gateway never models still reach DeepSeek. An empty body
  * is the case the validator turns into `request body is empty`; here it simply

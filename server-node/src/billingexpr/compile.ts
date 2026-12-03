@@ -1,5 +1,5 @@
 /**
- * Port of `pkg/billingexpr/compile.go`, `fixed.go` and the compile-time half of
+ * And the compile-time half of
  * `pkg/billingexpr/expr.md`.
  *
  * Validation runs on the original tree before any trace instrumentation, so an

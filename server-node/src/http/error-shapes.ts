@@ -1,6 +1,5 @@
 /**
- * The HTTP shapes the gateway owes clients, ported from
- * `relaykit/types/error.go` and `controller/relay.go`.
+ * The HTTP shapes the gateway owes clients.
  */
 
 import { Response } from 'express';
@@ -63,7 +62,7 @@ export function relayNotFound(res: Response, method: string, path: string): Resp
 
 /** `middleware.PanicRecover` — Gin's CustomRecoveryWithWriter JSON body. */
 export function panicBody(message: string): { error: { message: string; type: string } } {
-  // The issue URL is verbatim from middleware/recover.go; changing it would
+  // The issue URL is verbatim from; changing it would
   // send reporters somewhere the maintainers do not watch.
   return {
     error: {

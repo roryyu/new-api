@@ -1,5 +1,5 @@
 /**
- * controller/channel_inference.go — the vLLM/SGLang channel status endpoint.
+ * The vLLM/SGLang channel status endpoint.
  * Reads only fixed paths on an operator-configured channel; each endpoint can
  * fail independently and upstream errors never echo credentials.
  */
@@ -243,7 +243,7 @@ function decodeModels(body: Buffer): InferenceModel[] | null {
 }
 
 /**
- * `controller/channel_inference.go parseInferenceMetrics` — a Prometheus text
+ * ` parseInferenceMetrics` — a Prometheus text
  * exposition parser; keeps families whose name starts with `prefix` (or
  * `process_start_time_seconds`) and drops bucket/NaN/Inf/negative samples.
  */

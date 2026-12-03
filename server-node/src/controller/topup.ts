@@ -17,24 +17,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * The wallet top-up HTTP surface, ported from the Go controllers:
+ * The wallet top-up HTTP surface:
  *
- * - `controller/topup.go` — `GetTopUpInfo`, `RequestEpay`, `RequestAmount`,
+ * - `GetTopUpInfo`, `RequestEpay`, `RequestAmount`,
  *   `EpayNotify` and the shared money/quota validators
- * - `controller/topup_stripe.go` — `RequestStripeAmount`, `RequestStripePay`,
+ * - `RequestStripeAmount`, `RequestStripePay`,
  *   `StripeWebhook` and its event handlers
- * - `controller/topup_creem.go` — `RequestCreemPay`, `CreemWebhook`
- * - `controller/topup_waffo.go` — `RequestWaffoAmount`, `RequestWaffoPay`,
- *   `WaffoWebhook`
- * - `controller/topup_waffo_pancake.go` — `RequestWaffoPancakeAmount`,
+ * - `RequestCreemPay`, `CreemWebhook`
+ * - `RequestWaffoAmount`, `RequestWaffoPay`, `WaffoWebhook`
+ * - `RequestWaffoPancakeAmount`,
  *   `RequestWaffoPancakePay`, `WaffoPancakeWebhook`
- * - `controller/payment_webhook_availability.go` — the enable/disable gates the
- *   order and callback routes share
- * - `controller/return_path.go` (`paymentReturnPath`) and
- *   `service.GetCallbackAddress`
+ * - the enable/disable gates the order and callback routes share
+ * - `paymentReturnPath` and `GetCallbackAddress`
  *
  * Route middleware (auth, rate limits, body parsing) lives in
- * `UserModule.configure()`, mirroring `router/api-router.go:66-135`.
+ * `UserModule.configure()`.
  *
  * Two invariants drive the shape of this file:
  *
@@ -49,9 +46,9 @@ For commercial licensing, please contact support@quantumnous.com
  *    status check and the status transition. A replayed or concurrent callback
  *    therefore finds a non-`pending` row and credits nothing.
  *
- * Deliberate divergence from Go: log lines omit signature and key material that
- * Go prints verbatim (`sign`, `signature=`, signed parameter maps). Every other
- * field Go logs is logged here with the same names.
+ * Deliberate divergence from the original implementation: log lines omit signature and key material that
+ * The original implementation prints verbatim (`sign`, `signature=`, signed parameter maps). Every other
+ * field the original implementation logs is logged here with the same names.
  */
 
 import { Controller, Get, Param, Post, Req, Res } from '@nestjs/common';
@@ -185,17 +182,17 @@ import {
   type WaffoPancakeWebhookEvent,
 } from '../service/payment/waffo-pancake';
 
-/** `model/topup.go:28` — the payment-method name Stripe orders store. */
+/** The payment-method name Stripe orders store. */
 const EPAY_TRADE_STATUS_SUCCESS = 'TRADE_SUCCESS';
 /** `core.EventPayment` — the only Waffo webhook event the gateway acts on. */
 const WAFFO_EVENT_PAYMENT = 'PAYMENT_NOTIFICATION';
 /** `core.Event...` statuses the Waffo handler branches on. */
 const WAFFO_ORDER_STATUS_SUCCESS = 'PAY_SUCCESS';
-/** `controller/topup_stripe.go` — the hard per-request cap of the Stripe lane. */
+/** The hard per-request cap of the Stripe lane. */
 const STRIPE_MAX_AMOUNT = 10000;
 /** `service.WaffoPancakeSubscriptionTradeNoPrefix`. */
 const WAFFO_PANCAKE_SUBSCRIPTION_PREFIX = 'WAFFO_PANCAKE_SUB-';
-/** `model/topup.go`'s `Recharge` guard for a `session.expired` event. */
+/** `Recharge` guard for a `session.expired` event. */
 const CREEM_EVENT_CHECKOUT_COMPLETED = 'checkout.completed';
 const WAFFO_PANCAKE_EVENT_ORDER_COMPLETED = 'order.completed';
 
@@ -207,7 +204,7 @@ function randomString(length: number): string {
   return out;
 }
 
-/** `common.Sha1` of the checkout reference, matching Go's `ref_<hex>` ids. */
+/** `common.Sha1` of the checkout reference, matching the original implementation's `ref_<hex>` ids. */
 function sha1Hex(value: string): string {
   return createHash('sha1').update(value, 'utf8').digest('hex');
 }
@@ -221,7 +218,7 @@ function rawBodyOf(req: Request): Buffer {
   return Buffer.alloc(0);
 }
 
-/** `c.ShouldBindJSON` for an `int64` field: absent is Go's zero value, a wrong type fails the bind. */
+/** `c.ShouldBindJSON` for an `int64` field: absent is the original implementation's zero value, a wrong type fails the bind. */
 function bindInt64(body: Record<string, unknown>, key: string): number | null {
   const value = body[key];
   if (value === undefined || value === null) return 0;
@@ -262,7 +259,7 @@ export class TopupController {
 
   constructor(private readonly database: DatabaseService) {}
 
-  // ---- Shared validators (`controller/topup.go`) --------------------------
+  // --- Shared validators --------------------------
 
   /** `rejectInvalidTopUpQuota` — answers and returns true when the amount is unusable. */
   private async rejectTopUpQuota(res: Response, userId: number, amount: number): Promise<boolean> {
@@ -291,7 +288,7 @@ export class TopupController {
     return true;
   }
 
-  /** `model.GetUserGroup(id, true)`; a failure is the Go error message. */
+  /** `model.GetUserGroup(id, true)`; a failure is the original implementation error message. */
   private async payMoneyFor(userId: number, amount: number, options: PaymentOptions): Promise<number | null> {
     const group = await getUserGroup(this.database.main, userId);
     const ratio = await getTopupGroupRatio(this.database.main, group);
@@ -302,7 +299,7 @@ export class TopupController {
     return { db: this.database.main, engine: this.database.mainSource.engine };
   }
 
-  /** `model/main.go:186` — receipts go to the log database when `LOG_SQL_DSN` separates it. */
+  /** Receipts go to the log database when `LOG_SQL_DSN` separates it. */
   private logWriter(): TopUpLogWriter | undefined {
     const log = this.database.log;
     if (log === null || !this.database.separateLogDatabase) return undefined;
@@ -327,7 +324,7 @@ export class TopupController {
     const waffoEnabled = await isWaffoTopUpEnabled(executor);
     const creemEnabled = await isCreemTopUpEnabled(executor);
 
-    // Go starts from `operation_setting.PayMethods` and empties it when the
+    // The original implementation starts from `operation_setting.PayMethods` and empties it when the
     // compliance terms are not confirmed, then appends each enabled provider.
     const payMethods: Record<string, string>[] = complianceConfirmed ? parsePayMethods(options.payMethodsRaw) : [];
     if (stripeEnabled && !payMethods.some((method) => method['type'] === PAYMENT_METHOD_STRIPE)) {
@@ -577,7 +574,7 @@ export class TopupController {
           verifyInfo.serviceTradeNo, verifyInfo.type, req.ip ?? '',
         ));
       } catch (error) {
-        // Go branches on the sentinel errors so an operator can tell a replay of
+        // The original implementation branches on the sentinel errors so an operator can tell a replay of
         // a finished order from a callback for an order that was never created.
         if (isTopUpNotFound(error)) {
           this.logger.warn(logText(

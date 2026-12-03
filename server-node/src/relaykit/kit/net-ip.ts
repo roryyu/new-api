@@ -1,18 +1,17 @@
 /**
  * `net.ParseIP`, `net.ParseCIDR` and Gin's `prepareTrustedCIDRs` validation,
- * ported from the Go 1.26 standard library (`net/netip` parseIPv4/parseIPv6)
- * and `gin@v1.9.1/gin.go`.
+ * ported from the original implementation 1.26 standard library (`net/netip` parseIPv4/parseIPv6)
  *
  * Two gateway behaviours depend on this exact acceptance set:
  *
  * - `TRUSTED_PROXIES` is refused at startup with Gin's own error text, so an
- *   operator sees the same line in the Node port as in the Go gateway. Gin
+ * operator sees the same line in the Node port as in the original implementation gateway. Gin
  *   parses an entry as CIDR when it holds a `/`, otherwise as a bare address,
  *   and a bare address that fails `net.ParseIP` yields
  *   `net.ParseError{Type: "IP address", Text: entry}`.
  * - `kitutil.MaskSensitiveInfo` decides whether a bracketed token in an error
  *   message is an address worth masking. `netip.parseIPv6` rejects `1:2` as an
- *   address string too short, which is why `mask_test.go` expects
+ * address string too short, which is why expects
  *   `items[0] and [1:2] stay` unmasked; a looser regex would instead mask text
  *   that is not an address at all.
  *
@@ -43,7 +42,7 @@ function parseIpv4Octets(text: string): number[] | null {
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index];
     if (char >= '0' && char <= '9') {
-      // An octet with a leading zero is ambiguous notation, and Go refuses it.
+      // An octet with a leading zero is ambiguous notation, and the original implementation refuses it.
       if (digits === 1 && value === 0) return null;
       value = value * 10 + (char.charCodeAt(0) - 48);
       digits += 1;
@@ -67,7 +66,7 @@ const HEX_DIGITS = '0123456789abcdefABCDEF';
 
 /**
  * `netip.parseIPv6`, written into the 16 bytes of an address. The zone is split
- * off first, as Go does, so a caller that rejects zones can still tell an
+ * off first, as the original implementation does, so a caller that rejects zones can still tell an
  * invalid address from a valid one that carries a zone.
  */
 function parseIpv6Bytes(input: string): { bytes: number[]; zone: string } | null {
@@ -80,7 +79,7 @@ function parseIpv6Bytes(input: string): { bytes: number[]; zone: string } | null
     // An explicitly written zone must not be empty.
     if (zone === '') return null;
   }
-  // The address body without the zone, which is where `in` ends for Go.
+  // The address body without the zone, which is where `in` ends for the original implementation.
   const bodyEnd = zone === '' ? input.length : input.length - zone.length - 1;
 
   const bytes = new Array<number>(16).fill(0);
@@ -278,7 +277,7 @@ function parseError(typeName: string, text: string): string {
 
 /**
  * Gin v1.9.1 `prepareTrustedCIDRs` for one `TRUSTED_PROXIES` entry: the error
- * text Go would return, or null when the entry is usable.
+ * text the original implementation would return, or null when the entry is usable.
  */
 export function trustedProxyError(entry: string): string | null {
   if (entry.includes('/')) {

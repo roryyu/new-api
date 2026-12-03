@@ -1,7 +1,7 @@
 /**
- * Port of `controller/deployment.go` — the `/api/deployments` console routes
+ * The `/api/deployments` console routes
  * over the io.net CaaS client. The response field names, the status-string
- * normalisation and the time-remaining phrasing are Go's, because the shipped
+ * normalisation and the time-remaining phrasing are the original implementation's, because the shipped
  * console reads exactly those keys.
  */
 
@@ -111,7 +111,7 @@ function getPageQuery(query: Record<string, unknown>): { page: number; pageSize:
   const pageSizeParsed = parseGoInt(queryValue(query, 'page_size'));
   let pageSize = pageSizeParsed ?? 0;
   if (page < 1) {
-    // Go re-reads `p`: a parsed non-zero value wins, otherwise the default.
+    // The original implementation re-reads `p`: a parsed non-zero value wins, otherwise the default.
     page = pParsed !== null && pParsed !== 0 ? pParsed : 1;
   }
   if (pageSize === 0) {
@@ -127,7 +127,7 @@ function getPageQuery(query: Record<string, unknown>): { page: number; pageSize:
   return { page, pageSize };
 }
 
-/** Go's `fmt.Errorf("…: %w")` for the two prefixes this controller adds. */
+/** The original implementation's `fmt.Errorf("…: %w")` for the two prefixes this controller adds. */
 function withPrefix(prefix: string, error: unknown): Error {
   return new Error(`${prefix}: ${error instanceof Error ? error.message : String(error)}`);
 }
@@ -175,7 +175,7 @@ export class DeploymentController {
     setAuthNoStore(res);
     let apiKey = '';
     if (body !== undefined && body !== null) {
-      // Go reads the raw body, skips blank bodies and rejects the rest that is
+      // The original implementation reads the raw body, skips blank bodies and rejects the rest that is
       // not an object carrying a string `api_key`.
       if (typeof body !== 'object' || Array.isArray(body)) {
         apiErrorMsg(res, 'invalid request payload');
@@ -205,7 +205,7 @@ export class DeploymentController {
       }
       apiSuccess(res, { hardware_count: result.hardware.length, total_available: totalAvailable });
     } catch (error) {
-      // Go's `*ionet.APIError` branch here is dead code — the client wraps the
+      // The original implementation's `*ionet.APIError` branch here is dead code — the client wraps the
       // error before it returns — so every failure surfaces through ApiError.
       apiError(res, error as Error);
     }
@@ -462,7 +462,7 @@ export class DeploymentController {
     @Res() res: Response,
   ): Promise<void> {
     setAuthNoStore(res);
-    // Go uses the public-API client here, but the credential gate is the same.
+    // The original implementation uses the public-API client here, but the credential gate is the same.
     const apiKey = await this.requireApiKey(res);
     if (apiKey === null) return;
     const deploymentId = id.trim();
@@ -551,7 +551,7 @@ export class DeploymentController {
     }
     try {
       const details = await this.deployments.getContainerDetails(apiKey, deploymentId, containerId);
-      // Go's `details == nil` branch is unreachable: the decoder always yields a struct.
+      // The original implementation's `details == nil` branch is unreachable: the decoder always yields a struct.
       apiSuccess(res, {
         deployment_id: deploymentId,
         container_id: details.containerId,
@@ -651,7 +651,7 @@ export class DeploymentController {
     try {
       const durationHours = parseExtendDurationRequestBody(body);
       const details = await this.deployments.extendDeployment(apiKey, deploymentId, durationHours);
-      // Go rebuilds a list-shaped deployment from the detail response.
+      // The original implementation rebuilds a list-shaped deployment from the detail response.
       const summary: IonetDeployment = {
         id: details.id,
         status: details.status,

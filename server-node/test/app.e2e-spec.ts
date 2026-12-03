@@ -2,11 +2,11 @@
  * End-to-end verification of the gateway as a running process.
  *
  * Everything here goes through the real path: the Nest application `src/app.ts`
- * builds, the `main.go` middleware chain, a socket on 127.0.0.1, and the log file
+ * builds, the gateway middleware chain, a socket on 127.0.0.1, and the log file
  * `setupLogger()` opened. No handler is stubbed and no request is proxied, so what
  * a client and an operator see is what this port actually does.
  *
- * The assertions are written from the Go source, then checked against the running
+ * The assertions are written from the reference implementation, then checked against the running
  * server; where the two disagreed the test failed and the code was corrected.
  *
  * Run with `npm run test:e2e`. The gateway's own log lines and banner are written
@@ -79,7 +79,7 @@ afterAll(() => {
 /**
  * A SQLite file this gateway owns, as the environment that selects it.
  *
- * `main.go:338` opens the databases before the socket does, so every gateway
+ * Startup opens the databases before the socket does, so every gateway
  * under test really opens one. Left at the default it would be `one-api.db` in
  * the working directory; pointing `SQLITE_PATH` into a directory the test removes
  * keeps the run hermetic while the engine and the pragmas stay what a deployment
@@ -108,7 +108,7 @@ async function startGateway(overrides: Record<string, string> = {}): Promise<Gat
   const env = loadEnv();
 
   applyLanguage(env.defaultLanguage);
-  // `main.go:56`, before any resource exists.
+  // Startup: before any resource exists.
   setLogging(sysLog, (message) => logError(null, message));
   setSystemErrorLogging(sysError);
   setKitDebug(env.server.debug);
@@ -220,10 +220,10 @@ describe('the gateway serving HTTP with a trusted loopback proxy', () => {
     await gateway.close();
   });
 
-  it('serves the ported route groups and answers the rest as Go does', async () => {
+  it('serves the ported route groups and answers the rest the same way', async () => {
     // These paths used to answer 501 while their controllers were being ported,
-    // which is exactly the fallback that has to disappear for the Go tree to be
-    // deletable. Each is now Go's own answer: the console bootstrap document, two
+    // which is exactly the fallback that has to disappear for the legacy tree to be
+    // deletable. Each is now the gateway's own answer: the console bootstrap document, two
     // token-authenticated relay entry points that reject an anonymous client, and
     // the `NoRoute` JSON 404 for a method/path combination `router/` never
     // registers. The SPA fallbacks (`/pg`, `/dashboard`) are covered by the
@@ -308,7 +308,7 @@ describe('the gateway serving HTTP with a trusted loopback proxy', () => {
     const chain = await probe(gateway, 'GET', '/api/status', {
       headers: { 'x-forwarded-for': '203.0.113.7, 198.51.100.9' },
     });
-    // gin-gonic/gin v1.9.1 gin.go validateHeader: `for i := len(items) - 1; i >=
+    // gin-gonic/gin v1.9.1 validateHeader: `for i := len(items) - 1; i >=
     // 0; i--` returns the first entry that is not a trusted proxy, so the
     // right-hand address of a chain is the one believed.
     expect(chain.accessLine).toContain(`| ${'198.51.100.9'.padStart(15)} |`);
@@ -321,8 +321,8 @@ describe('the gateway serving HTTP with a trusted loopback proxy', () => {
     expect(trustedChain.accessLine).toContain(`| ${'203.0.113.7'.padStart(15)} |`);
 
     const direct = await probe(gateway, 'GET', '/api/status');
-    // middleware/logger.go: time | tag | id | status | latency | ip | method path,
-    // with the Go widths `%13v`, `%15s` and `%7s` producing the padding.
+    // time | tag | id | status | latency | ip | method path,
+    // with the fixed widths `%13v`, `%15s` and `%7s` producing the padding.
     // `middleware.RouteTag("web")` is what the `NoRoute` chain sets.
     expect(direct.accessLine).toMatch(
       /^\[GIN\] \d{4}-\d{2}-\d{2} - \d{2}:\d{2}:\d{2} \| web \| \d{23}[0-9a-f]{8}[0-9a-zA-Z]{8} \| 200 \|\s+[\d.]+(µs|ms|s) \|\s+127\.0\.0\.1 \|\s+GET \/api\/status\n$/,
@@ -419,12 +419,12 @@ describe('the gateway serving its frontend build', () => {
   it('keeps a credential that arrived in a query string out of the access log', async () => {
     const secret = 'sk-live-abcdef123456';
     const result = await probe(gateway, 'GET', `/v1/realtime?key=${secret}`);
-    // Go registers `/v1/realtime` under `TokenAuth`, so an anonymous request is
+    // The gateway registers `/v1/realtime` under `TokenAuth`, so an anonymous request is
     // rejected by the guard before the upgrade handler is reached.
     expect(result.status).toBe(401);
     expect(result.accessLine).not.toContain(secret);
-    // `middleware/logger.go` rebuilds the query with Go's `url.Values.Encode`,
-    // and Go's `shouldEscape` escapes `*` in a query value (`%2A`), so the mask
+    // rebuilds the query with `url.Values.Encode`,
+    // and `shouldEscape` escapes `*` in a query value (`%2A`), so the mask
     // is written that way rather than as literal asterisks.
     expect(result.accessLine).toContain('key=%2A%2A%2Amasked%2A%2A%2A');
   });
@@ -516,7 +516,7 @@ describe('the process startup of main.ts with DEFAULT_LANGUAGE=zh-CN', () => {
       expect(debugEnabled.value).toBe(true);
 
       // A real client request over the socket the process opened must reach relay
-      // authentication rather than an unported-route answer or a Go proxy.
+      // authentication rather than an unported-route answer or a legacy proxy.
       const response = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer sk-e2e-not-a-real-key' },
@@ -539,7 +539,7 @@ describe('the process startup of main.ts with DEFAULT_LANGUAGE=zh-CN', () => {
       // one of these went through the tee that setupLogger installed.
       expect(written).toContain(`New API ${VERSION} 已启动`);
       expect(written).toContain('调试模式已开启');
-      // `model/main.go:163` prints which engine the DSN chose through
+      // The startup prints which engine the DSN chose through
       // `common.SysLog`, so the line is in the log file in the operator's language
       // rather than only in a framework console prefix.
       expect(written).toContain('未设置 SQL_DSN，数据库使用 SQLite');

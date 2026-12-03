@@ -17,7 +17,7 @@ const AUTH_ARTIFACT_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const ISSUANCE_WINDOW_SECONDS = 60 * 60;
 
 /**
- * `service/auth_cleanup.go`: the master node alone removes expired dashboard
+ * The master node alone removes expired dashboard
  * sessions, old revoked sessions, spent one-time authentication flows and
  * access tokens past the revoked-session retention, and alerts when the
  * hourly session issuance burst exceeds the threshold.

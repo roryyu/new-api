@@ -1,13 +1,13 @@
 /**
  * `controller/verification.ts` — the anonymous account-entry routes of
- * `router/api-router.go:46-48` and `:79`:
+ * and `:79`:
  *
  * - `GET /api/verification` → `controller.SendEmailVerification`
  * - `GET /api/reset_password` → `controller.SendPasswordResetEmail`
  * - `POST /api/user/reset` → `controller.ResetPassword`
  * - `POST /api/user/register` → `controller.Register`
  *
- * The rate limiting and Turnstile checks that Go attaches to each of these
+ * The rate limiting and Turnstile checks that the original implementation attaches to each of these
  * routes are mounted in `verification.module.ts`, so this file stays about the
  * request contract. No handler here reveals whether an address is registered:
  * both mail endpoints answer `success: true` either way.
@@ -52,7 +52,7 @@ export class VerificationController {
     try {
       await this.registration.sendPasswordResetEmail(asString(req.query.email), this.lang(req, res));
     } catch (error) {
-      // Go returns 200 here too; a malformed address must not be a probe.
+      // The original implementation returns 200 here too; a malformed address must not be a probe.
       if (!isMessage(error)) this.writeError(req, res, error);
       return;
     }
@@ -100,7 +100,7 @@ export class VerificationController {
     });
   }
 
-  /** `common.ApiErrorT` for the fixed messages, Go's security-error shape for the rest. */
+  /** `common.ApiErrorT` for the fixed messages, the original implementation's security-error shape for the rest. */
   private writeError(req: Request, res: Response, error: unknown): void {
     if (isMessage(error)) {
       apiError(res, error);

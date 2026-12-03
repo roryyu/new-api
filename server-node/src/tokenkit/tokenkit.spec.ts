@@ -5,7 +5,7 @@ import { estimate, estimateFamily } from './estimate';
 import { Family, modelFamily } from './family';
 import { count } from './tokenizer';
 
-// Transcribed from tokenkit/tokenkit_test.go.
+// Transcribed from.
 describe('modelFamily', () => {
   it.each([
     ['claude-3-5-sonnet-20240620', Family.Claude],

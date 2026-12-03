@@ -4,7 +4,7 @@ import { InMemoryModelRequestRateLimiter } from '../common/in-memory-rate-limit'
 import { parseModelRequestRateLimitSettings } from '../setting/rate-limit';
 
 describe('model request rate limit settings', () => {
-  it('keeps the Go defaults and replaces them with stored legacy options', () => {
+  it('keeps the original implementation defaults and replaces them with stored legacy options', () => {
     expect(parseModelRequestRateLimitSettings([])).toEqual({
       enabled: false,
       durationMinutes: 1,

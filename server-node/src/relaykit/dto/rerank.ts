@@ -1,8 +1,8 @@
 /**
- * `relaykit/dto/rerank.go` — the /v1/rerank request and response.
+ * The /v1/rerank request and response.
  *
- * Documents are `any` in Go, so the billed prompt text is each one printed with
- * `fmt.Sprintf("%v")` — Go's map/slice form (`map[k:v]`, `[a b]`), not JSON —
+ * Documents are `any`, so the billed prompt text is each one printed with
+ * `fmt.Sprintf("%v")` — the original implementation's map/slice form (`map[k:v]`, `[a b]`), not JSON —
  * followed by the query when it is non-empty, joined with `\n`. That text is what
  * token counting prices, so both the order and the rendering are accounting rules.
  */
@@ -21,7 +21,7 @@ export class RerankRequest {
   max_chunk_per_doc?: number;
   overlap_tokens?: number;
 
-  /** Go's `IsStream(c *http.Request)` ignores its argument; rerank is never streamed. */
+  /** The original implementation's `IsStream(c *http.Request)` ignores its argument; rerank is never streamed. */
   isStream(): boolean {
     return false;
   }
@@ -44,10 +44,10 @@ export class RerankRequest {
 }
 
 /**
- * `RerankRequest` as Go's decoder leaves it. A member whose JSON kind cannot
- * reach the field's type keeps the Go zero value there rather than failing,
+ * `RerankRequest` as the original implementation's decoder leaves it. A member whose JSON kind cannot
+ * reach the field's type keeps the zero value there rather than failing,
  * because nothing in relaykit reports the decode error — the host validator only
- * reads `query` and `documents` back afterwards (`relay/helper/valid_request.go`).
+ * reads `query` and `documents` back afterwards.
  */
 export function parseRerankRequest(body: unknown): RerankRequest {
   const request = new RerankRequest();
@@ -87,20 +87,20 @@ export interface RerankDocument {
   text: unknown;
 }
 
-/** `dto.RerankResponse` — Go embeds `Usage`, which TypeScript has no analogue for. */
+/** `dto.RerankResponse` — the original implementation embeds `Usage`, which TypeScript has no analogue for. */
 export interface RerankResponse {
   results: RerankResponseResult[];
   usage: Usage;
 }
 
 /**
- * A Go `*int` member. Absent or `null` leaves the pointer nil. Go's `literalStore`
+ * A `*int` member. Absent or `null` leaves the pointer nil. The original implementation's `literalStore`
  * reads a number literal through `strconv.ParseInt` on the literal text, so a
  * fraction like `1.5` and a literal outside the int64 range both fail and leave
- * the pointer nil (decode.go:1013), and a string literal fails on its kind because
+ * the pointer nil, and a string literal fails on its kind because
  * the field has no `,string` tag. A failed conversion is saved by the decoder and
  * reported after the whole body is read, so relaykit keeps the zero value here —
- * and `relay/helper/valid_request.go:85` discards that error, keeping whatever the
+ * and discards that error, keeping whatever the
  * field already held. The bound still matters because these counts feed chunking
  * and the prompt estimate.
  */

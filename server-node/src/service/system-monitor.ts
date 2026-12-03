@@ -1,9 +1,9 @@
 /**
- * `common/system_monitor.go` + `common/container_usage.go` +
- * `common/system_monitor_unix.go` — the 5-second resource sampler and the
+ * +
+ * the 5-second resource sampler and the
  * overload sentinel that relays refuse traffic with.
  *
- * Go samples CPU/memory from the container's own cgroup quotas with a
+ * The original implementation samples CPU/memory from the container's own cgroup quotas with a
  * gopsutil host fallback; Node has no gopsutil, so the fallbacks read
  * `os.cpus()`/`os.totalmem()` deltas (first call yields nothing, like
  * gopsutil's empty first `cpu.Percent(0)`). Disk usage stats the disk-cache
@@ -40,7 +40,7 @@ export interface SystemStatus {
 
 /**
  * `common.SystemOverload` — the sentinel's overload item. It is an `Error` so
- * `NewApiError` adopts its text the way Go adopts `overload.Error()`.
+ * `NewApiError` adopts its text the way the original implementation adopts `overload.Error`.
  */
 export class SystemOverload extends Error {
   constructor(
@@ -53,7 +53,7 @@ export class SystemOverload extends Error {
   }
 }
 
-/** Go's `%.1f` for the usage figure in the overload text. */
+/** The original implementation's `%.1f` for the usage figure in the overload text. */
 function formatPercent(usage: number): string {
   return usage.toFixed(1);
 }
@@ -81,7 +81,7 @@ export function createOverloadDetector(): OverloadDetector {
 
 /**
  * `exceedsThreshold` — 判断采样值是否超过阈值；阈值 <= 0 表示不检查该项.
- * Go compares `int(usage)` against the threshold, truncating the fraction.
+ * The original implementation compares `int(usage)` against the threshold, truncating the fraction.
  */
 export function exceedsThreshold(usage: number, threshold: number): boolean {
   return threshold > 0 && Math.trunc(usage) > threshold;
@@ -296,7 +296,7 @@ export function getDiskSpaceInfo(): DiskSpaceInfo {
   };
 }
 
-/** `monitorConfig` — Go's `GetPerformanceMonitorConfig` against the live setting. */
+/** `monitorConfig` — the original implementation's `GetPerformanceMonitorConfig` against the live setting. */
 function monitorConfig(): PerformanceMonitorConfig {
   const setting = getPerformanceSetting();
   return {
@@ -327,7 +327,7 @@ export function checkSystemOverload(status: SystemStatus, config: PerformanceMon
 }
 
 /**
- * `StartSystemMonitor` 的宿主：master 与副本同样启动（Go `main.go:391` 无
+ * `StartSystemMonitor` 的宿主：master 与副本同样启动（原实现无
  * master 门槛），关闭时停掉采样循环。
  */
 @Injectable()
@@ -361,7 +361,7 @@ export class SystemMonitorService implements OnModuleInit, OnModuleDestroy {
     return this.status;
   }
 
-  /** Go 中间件的 `checkSystemPerformance` 查询。 */
+  /** The original implementation 中间件的 `checkSystemPerformance` 查询。 */
   checkSystemOverload(): SystemOverload | null {
     return checkSystemOverload(this.status, monitorConfig(), Date.now());
   }

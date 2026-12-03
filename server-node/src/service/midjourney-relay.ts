@@ -35,7 +35,7 @@ import { loadPricingSettings } from '../setting/ratio-setting/pricing';
 import { getQuotaSetting } from '../setting/operation-setting/quota-setting';
 import { WebSocketManagerService } from './websocket-manager';
 
-// `setting/midjourney.go` options the host does not carry yet; Go ships them
+// options the host does not carry yet; the original implementation ships them
 // defaulted off except `MjForwardUrlEnabled`, which is read from the option
 // table at request time below.
 const MJ_ACCOUNT_FILTER_ENABLED = false;
@@ -166,7 +166,7 @@ export class MidjourneyRelayService {
       return;
     }
     const url = task.image_url;
-    // Go validates the URL through the site fetch policy on every path: fully
+    // The original implementation validates the URL through the site fetch policy on every path: fully
     // SSRF-protected when no channel proxy is used, and a one-shot check when
     // the connection is made by the channel proxy.
     try {
@@ -222,7 +222,7 @@ export class MidjourneyRelayService {
     const mjId = queryText(req, 'mj_id');
     if (mjId !== '') where.mj_id = mjId;
     if (userId === null) {
-      // Go passes the raw `channel_id` string into `channel_id = ?`; a
+      // The original implementation passes the raw `channel_id` string into `channel_id =?`; a
       // non-numeric value matches nothing.
       const channelIdText = queryText(req, 'channel_id');
       if (channelIdText !== '' && queryInteger(req, 'channel_id') === null) {
@@ -619,7 +619,7 @@ export class MidjourneyRelayService {
       url: `${baseURL}${requestPath}`,
       contentType: headerValue(req.headers, 'content-type'),
       accept: headerValue(req.headers, 'accept'),
-      // Go sends the distributor-selected channel's key (`ContextKeyChannelKey`)
+      // The original implementation sends the distributor-selected channel's key (`ContextKeyChannelKey`)
       // even when an origin-task submission overrides the target channel.
       secret: selection.usingKey,
       rawBody: (req as Request & { rawBody?: Buffer }).rawBody?.toString('utf8') ?? '',
@@ -629,7 +629,7 @@ export class MidjourneyRelayService {
     if (result.error !== null) return result.error;
     const statusCode = result.statusCode;
     const response = result.response;
-    // Go captures the row `code` before the code-21 rewrite below.
+    // The original implementation captures the row `code` before the code-21 rewrite below.
     const insertCode = response.code;
     let code = response.code;
     let responseBody = result.body;
@@ -758,7 +758,7 @@ export class MidjourneyRelayService {
     if (response.code === 22) {
       responseBody = Buffer.from(responseBody.toString('utf8').replaceAll('"code":22', '"code":1'));
     }
-    // Go writes the forwarded body without a Content-Type header; net/http then
+    // The original implementation writes the forwarded body without a Content-Type header; net/http then
     // sniffs the JSON body to `text/plain; charset=utf-8`.
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.status(statusCode).send(responseBody);
@@ -887,10 +887,10 @@ export class MidjourneyRelayService {
           .replaceAll('--relax', '')
           .replaceAll('--turbo', '');
       }
-      // Go marshals the parsed map; encoding/json emits sorted map keys.
+      // The original implementation marshals the parsed map; encoding/json emits sorted map keys.
       requestBody = Buffer.from(marshal(map, true));
     } else {
-      // Go marshals the nil map for GET requests, sending a literal `null`.
+      // The original implementation marshals the nil map for GET requests, sending a literal `null`.
       requestBody = Buffer.from('null');
     }
     const headers: Record<string, string> = {
@@ -933,7 +933,7 @@ export class MidjourneyRelayService {
     }
     const uploads = parseMjUploadResponseText(text);
     if (uploads !== null) {
-      // Go leaves `midjResponse` at its zero value when only the upload shape
+      // The original implementation leaves `midjResponse` at its zero value when only the upload shape
       // parses; the raw body is what reaches the client.
       return { statusCode: status, response: { code: 0, description: '', properties: null, result: '' }, body: response.body, error: null };
     }
@@ -1180,7 +1180,7 @@ function convertSimpleChangeParams(content: string): { taskId: string; action: s
   } else {
     return null;
   }
-  // Go slices `action[1:2]` — a single byte.
+  // The original implementation slices `action[1:2]` — a single byte.
   const index = Number.parseInt(action.slice(1, 2), 10);
   if (Number.isNaN(index) || index < 1 || index > 4) return null;
   params.index = index;
@@ -1255,7 +1255,7 @@ function mjTaskDto(task: Midjourney, serverAddress: string | null): Record<strin
   };
 }
 
-/** The dashboard serializes the Go `model.Midjourney` columns (token fields omitted). */
+/** The dashboard serializes the `model.Midjourney` columns (token fields omitted). */
 function dashboardTaskJson(task: Midjourney, serverAddress: string | null): Record<string, unknown> {
   return {
     id: task.id,
@@ -1283,7 +1283,7 @@ function dashboardTaskJson(task: Midjourney, serverAddress: string | null): Reco
   };
 }
 
-/** `common.UnmarshalBodyReusable(c, &midjRequest)` — strict like Go's decoder. */
+/** `common.UnmarshalBodyReusable(c, &midjRequest)` — strict like the original implementation's decoder. */
 function parseMidjourneyRequest(req: Request): MidjourneyRequest | null {
   const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
   let value: unknown;
@@ -1346,7 +1346,7 @@ function stringArrayValue(source: Record<string, unknown>, name: string): string
   return value as string[];
 }
 
-/** `dto.MidjourneyResponse` decode; type mismatches reject like Go's decoder. */
+/** `dto.MidjourneyResponse` decode; type mismatches reject like the original implementation's decoder. */
 function parseMjResponseText(text: string): MidjourneyResponse | null {
   let value: unknown;
   try {

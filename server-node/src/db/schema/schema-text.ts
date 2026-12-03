@@ -1,11 +1,11 @@
 /**
  * Render the ported table definitions as a `schema.prisma` for one engine.
  *
- * Field names stay in `snake_case`, the spelling the Go gateway used in its
- * `gorm` tags and in every raw SQL string, so a ported query reads like the
+ * Field names stay in `snake_case`, the spelling the original implementation gateway used in its
+ * `the ORM` tags and in every raw SQL string, so a ported query reads like the
  * original and there is no per-table name mapping to keep in step. Model names
- * are the Go struct names, and `@@map` always carries the table name, whether
- * GORM got there from `TableName()` or from its naming strategy.
+ * are the original implementation struct names, and `@@map` always carries the table name, whether
+ * The ORM got there from `TableName` or from its naming strategy.
  */
 
 import { nativeType, renderDefault, renderIndex } from './dialect';
@@ -57,14 +57,14 @@ function scalarOf(type: ColumnKind): string {
 
 function renderField(dialect: Dialect, column: Column, compositeKey: boolean): string {
   // SQLite only auto-increments a column declared exactly `INTEGER PRIMARY KEY`,
-  // so a 64-bit auto-increment key is rendered as Prisma's `Int` there. GORM's
-  // SQLite dialector writes `integer PRIMARY KEY AUTOINCREMENT` for the same Go
-  // field (`int64` with `gorm:"primaryKey"`), because its own type map folds
+  // so a 64-bit auto-increment key is rendered as Prisma's `Int` there. The ORM's
+  // SQLite dialector writes `integer PRIMARY KEY AUTOINCREMENT` for the same the original implementation
+  // field (`int64` with the primary key), because its own type map folds
   // every integer width into `integer`; `BIGINT NOT NULL PRIMARY KEY` is a
   // ordinary column with a unique index, holds no rowid, and cannot generate an
   // id — an insert into such a table fails with a null-id violation. MySQL and
   // PostgreSQL auto-increment a BIGINT, so they keep the 64-bit scalar that
-  // matches the type GORM produced for them.
+  // matches the type the ORM produced for them.
   const scalar =
     dialect === 'sqlite' && column.autoIncrement && column.type.kind === 'bigint'
       ? 'Int'

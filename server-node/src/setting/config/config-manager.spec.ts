@@ -1,5 +1,5 @@
 /**
- * The registry contract of `setting/config/config.go`, mirrored from its Go
+ * The registry contract, mirrored from the original
  * tests (`MapReplacement`, `EmptyMapClearsAll`, `ScalarFieldsUnchanged`) and
  * extended with the per-kind decode rules an operator's typo exercises.
  */
@@ -131,7 +131,7 @@ describe('updateConfigFromMap', () => {
     ] as [string, number][]) {
       const config = fixture();
       updateConfigFromMap(config, schema, { retry: value });
-      // Go casts the float to int64, which truncates toward zero.
+      // The original implementation casts the float to int64, which truncates toward zero.
       expect(config.retry).toBe(expected);
     }
   });
@@ -183,7 +183,7 @@ describe('updateConfigFromMap', () => {
     updateConfigFromMap(cleared, schema, { window: 'null' });
     expect(cleared.window).toBeNull();
 
-    // Go allocates the pointee before decoding, so a nil pointer with a value
+    // The original implementation allocates the pointee before decoding, so a nil pointer with a value
     // that fails to parse ends up on a fresh empty struct.
     const allocated: TestConfig = { ...fixture(), window: null };
     updateConfigFromMap(allocated, schema, { window: 'not json' });
@@ -196,7 +196,7 @@ describe('updateConfigFromMap', () => {
 });
 
 describe('configToMap', () => {
-  it('formats each kind the way Go writes an option value', () => {
+  it('formats each kind the way the original implementation writes an option value', () => {
     const config: TestConfig = {
       ...fixture(),
       modes: { 'b/k': 'p<1>&2', 'a/k': 'x' },

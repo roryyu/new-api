@@ -1,5 +1,5 @@
 /**
- * `relaykit/types/request_meta.go` — what token counting is given to work with.
+ * What token counting is given to work with.
  *
  * A request is reduced to one combined text plus a list of files before any
  * tokenizer runs, and the same shape carries the billing multipliers resolved
@@ -42,7 +42,7 @@ export interface TokenCountMeta {
   billingRatios?: Record<string, number>;
 }
 
-/** `types.FileMeta` — Go embeds `FileType`, so the type is a field here. */
+/** `types.FileMeta` — the original implementation embeds `FileType`, so the type is a field here. */
 export interface FileMeta {
   fileType: FileType;
   source: FileSource;
@@ -69,7 +69,7 @@ export function fileMetaIsUrl(meta: FileMeta): boolean {
   return meta.source !== null && meta.source !== undefined && meta.source.isUrl();
 }
 
-/** `FileMeta.GetRawData`, deprecated in Go in favour of the source itself. */
+/** `FileMeta.GetRawData`, deprecated in favour of the source itself. */
 export function fileMetaRawData(meta: FileMeta): string {
   return meta.source ? meta.source.getRawData() : '';
 }

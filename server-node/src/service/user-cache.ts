@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `model/user_cache.go` and `model/user_auth_cache.go`: the Redis user
+ * And: the Redis user
  * hash the gateway authorizes and prices with, and the version fence that keeps
  * a stale snapshot from re-authorizing a user whose restrictive change has not
  * reached a decision yet.
@@ -30,10 +30,10 @@ For commercial licensing, please contact support@quantumnous.com
  *
  * A cache entry is trusted only when its schema, signature, expiry and version
  * all hold; anything else is a miss and the caller reads the shared database.
- * Without Redis every method answers the way the Go code does when
+ * Without Redis every method answers the way the original code does when
  * `RedisEnabled` is false, so the database stays authoritative.
  *
- * Go's cache-side pre-consume (`model/quota_reserve.go`) stays in the database
+ * The original implementation's cache-side pre-consume stays in the database
  * here. Node applies a wallet debit in the same transaction as the reservation,
  * so a conditional `UPDATE` is the stricter overdraft guard; the cache mirrors
  * committed balances through `syncQuota` instead of leading them.
@@ -60,10 +60,10 @@ import {
 } from '../model/session-cache-port';
 import { readUserBaseFromDb, type UserBase } from '../model/user';
 
-/** `model/user_cache.go:14` `userCacheSchemaVersion`. */
+/** `userCacheSchemaVersion`. */
 export const USER_CACHE_SCHEMA_VERSION = 2;
 
-/** `model/user_auth_cache.go:25` `ErrUserAuthCachePending`. */
+/** `ErrUserAuthCachePending`. */
 export class UserAuthCachePendingError extends Error {
   constructor() {
     super('user authentication state update is pending');
@@ -73,11 +73,11 @@ export class UserAuthCachePendingError extends Error {
 
 export { UserAuthVersionConflictError } from '../model/user';
 
-/** `model/quota_reserve.go:11` `cacheQuotaResult`. */
+/** `cacheQuotaResult`. */
 export type CacheQuotaResult = 'ok' | 'insufficient' | 'miss';
 
 /**
- * `model/user_cache.go:16` `UserBase` plus the four fields that exist only to
+ * `UserBase` plus the four fields that exist only to
  * sign a hash. The credential columns are never part of it.
  */
 export interface UserCacheEntry {
@@ -96,8 +96,8 @@ export interface UserCacheEntry {
 }
 
 /**
- * `model/user_auth_cache.go:66` the cache fill script, verbatim except for
- * `ARGV[15]`. Go promotes the incoming version into the durable floor and clears
+ * The cache fill script, verbatim except for
+ * `ARGV[15]`. The original implementation promotes the incoming version into the durable floor and clears
  * its pending fence inside this script, which is sound for its post-commit
  * refresh but not for a fill triggered by an ordinary read: such a read can run
  * inside a transaction that later rolls back, and a floor raised above every
@@ -134,7 +134,7 @@ end
 redis.call('EXPIRE', KEYS[1], ARGV[12])
 return 1`;
 
-/** `model/user_auth_cache.go:143` the pending fence script, verbatim. */
+/** The pending fence script, verbatim. */
 const USER_AUTH_FENCE_SCRIPT = `
 local current = tonumber(redis.call('GET', KEYS[1]) or '0')
 local incoming = tonumber(ARGV[1])
@@ -147,7 +147,7 @@ elseif redis.call('TTL', KEYS[1]) < 0 then
 end
 return 1`;
 
-/** `model/user_auth_cache.go:167` the committed floor script, verbatim. */
+/** The committed floor script, verbatim. */
 const COMMITTED_USER_AUTH_VERSION_SCRIPT = `
 local incoming = tonumber(ARGV[1])
 local committed = tonumber(redis.call('GET', KEYS[1]) or '0')
@@ -160,7 +160,7 @@ if pending > 0 and pending <= incoming then
 end
 return 1`;
 
-/** `model/quota_reserve.go:32` the guarded quota delta, verbatim. */
+/** The guarded quota delta, verbatim. */
 const USER_QUOTA_DELTA_SCRIPT = `
 if tonumber(redis.call('HGET', KEYS[1], 'Id') or '0') ~= tonumber(ARGV[2])
   or tonumber(redis.call('HGET', KEYS[1], 'CacheSchema') or '0') ~= tonumber(ARGV[3])
@@ -170,11 +170,11 @@ end
 redis.call('HINCRBY', KEYS[1], 'Quota', ARGV[1])
 return 1`;
 
-/** `model/user_session.go:21` `userSessionCacheSchema`. */
+/** `userSessionCacheSchema`. */
 export const USER_SESSION_CACHE_SCHEMA = 1;
 
 /**
- * `model/user_session.go:290` `writeUserSessionCache`'s script, verbatim. An
+ * `writeUserSessionCache`'s script, verbatim. An
  * active snapshot may not overwrite a `revoking`/`revoked` tombstone and may not
  * lower `Version`; a deny tombstone uses the same HSET so the fields stay one
  * shape, and its TTL is relative (`PEXPIRE`) rather than an absolute deadline.
@@ -203,9 +203,9 @@ end
 return 1`;
 
 /**
- * `model/auth_cache_integrity.go:10` `authCacheMAC`. The MAC binds the purpose
+ * `authCacheMAC`. The MAC binds the purpose
  * (`auth-cache-v1:`), the Redis key and the JSON of the entry, whose key order is
- * Go's struct field order. Sharing it here keeps the user hash and the session
+ * The original implementation's struct field order. Sharing it here keeps the user hash and the session
  * snapshot signed identically.
  */
 function authCacheMac(key: string, metadata: unknown): string {
@@ -215,13 +215,13 @@ function authCacheMac(key: string, metadata: unknown): string {
   );
 }
 
-/** `model/user_session.go:126` `userSessionCacheKey`. */
+/** `userSessionCacheKey`. */
 function userSessionCacheKey(sid: string): string {
   const digest = generateHMACWithKey(Buffer.from(`user-session-cache-v1:${sessionSecret.value}`, 'utf8'), sid);
   return `auth:session:${digest}`;
 }
 
-/** Go `RedisHGetObj` leaves an unparsable number at its zero value: a miss. */
+/** `RedisHGetObj` leaves an unparsable number at its zero value: a miss. */
 function integerOf(value: string | undefined): number | null {
   if (value === undefined || !/^-?\d+$/.test(value)) return null;
   const parsed = Number(value);
@@ -299,28 +299,28 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
     return this.redis !== null;
   }
 
-  /** `model/user_cache.go:62` `getUserCacheKey`. */
+  /** `getUserCacheKey`. */
   userCacheKey(userId: number): string {
     return `user:${userId}`;
   }
 
-  /** `model/user_auth_cache.go:29` `getUserAuthFenceKey`. */
+  /** `getUserAuthFenceKey`. */
   private fenceKey(userId: number): string {
     return `auth:user:fence:{${this.userCacheKey(userId)}}`;
   }
 
-  /** `model/user_auth_cache.go:33` `getUserAuthVersionKey`. */
+  /** `getUserAuthVersionKey`. */
   private versionKey(userId: number): string {
     return `auth:user:version:{${this.userCacheKey(userId)}}`;
   }
 
-  /** `model/user_cache.go:66` `userCacheTTLSeconds`, `SYNC_FREQUENCY` with floor 60. */
+  /** `userCacheTTLSeconds`, `SYNC_FREQUENCY` with floor 60. */
   private ttlSeconds(): number {
     return this.env.cache.syncFrequency > 0 ? this.env.cache.syncFrequency : 60;
   }
 
   /**
-   * `model/user_auth_cache.go:42` `userAuthFenceTTLSeconds`. A pending fence only
+   * `userAuthFenceTTLSeconds`. A pending fence only
    * covers the window between publishing the next version and the transaction
    * reaching a decision, so it must outlive every user hash written before it
    * while still letting an automatically rolled back transaction heal itself.
@@ -331,8 +331,8 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
   }
 
   /**
-   * `model/auth_cache_integrity.go:11` `authCacheMAC`. The payload key order is
-   * Go's struct field order, so a Node and a Go node sharing one Redis sign the
+   * `authCacheMAC`. The payload key order is
+   * The original struct field order, so a Node and an original node sharing one Redis sign the
    * same snapshot identically.
    */
   private mac(entry: UserCacheEntry): string {
@@ -353,14 +353,14 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
     });
   }
 
-  /** `model/user_cache.go:75` `invalidateUserCache`, the `AuthCachePort` half. */
+  /** `invalidateUserCache`, the `AuthCachePort` half. */
   async invalidateUser(userId: number): Promise<void> {
     if (this.redis === null) return;
     await this.redis.del(this.userCacheKey(userId));
   }
 
   /**
-   * `model/user_auth_cache.go:108` `getUserAuthVersionFloor`. A Redis failure is
+   * `getUserAuthVersionFloor`. A Redis failure is
    * reported instead of answering zero, because zero would accept the very
    * snapshot the fence exists to reject.
    */
@@ -377,7 +377,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
     return floor;
   }
 
-  /** `model/user_auth_cache.go:136` `SetUserAuthVersionFence`. */
+  /** `SetUserAuthVersionFence`. */
   async fenceUserVersion(userId: number, authVersion: number): Promise<void> {
     if (this.redis === null) return;
     if (userId <= 0 || authVersion <= 0) throw new Error('invalid user auth fence');
@@ -390,7 +390,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
     );
   }
 
-  /** `model/user_auth_cache.go:160` `publishCommittedUserAuthVersion`. */
+  /** `publishCommittedUserAuthVersion`. */
   async publishCommittedVersion(userId: number, authVersion: number): Promise<void> {
     if (this.redis === null) return;
     if (userId <= 0 || authVersion <= 0) throw new Error('invalid committed user auth version');
@@ -404,7 +404,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
   }
 
   /**
-   * `model/user_auth_cache.go:48` `writeUserCache`. `promote` is Go's implicit
+   * `writeUserCache`. `promote` is the original implementation's implicit
    * behaviour — raise the durable floor and clear the pending fence — and is only
    * sound after the version it names has committed, which is why a read-driven
    * fill leaves it off.
@@ -444,19 +444,19 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
     if (Number(result) === 0) throw new UserAuthCachePendingError();
   }
 
-  /** `model/user_cache.go:82` `populateUserCache`, the quota-carrying fill. */
+  /** `populateUserCache`, the quota-carrying fill. */
   async populate(executor: Prisma.TransactionClient, userId: number): Promise<void> {
     if (this.redis === null) return;
     await this.write(withoutSignature(await readUserBaseFromDb(executor, userId)), true);
   }
 
-  /** `model/user_cache.go:92` `updateUserCache`, metadata only. */
+  /** `updateUserCache`, metadata only. */
   async updateMetadata(executor: Prisma.TransactionClient, userId: number): Promise<void> {
     if (this.redis === null) return;
     await this.write(withoutSignature(await readUserBaseFromDb(executor, userId)), false);
   }
 
-  /** `model/user_cache.go:129` `cacheGetUserBase`; null means read the database. */
+  /** `cacheGetUserBase`; null means read the database. */
   async cacheRead(userId: number): Promise<UserCacheEntry | null> {
     if (this.redis === null) return null;
     let fields: Record<string, string>;
@@ -509,7 +509,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
   }
 
   /**
-   * `model/user_cache.go:100` `GetUserCache`, the `AuthCachePort` half. A miss or
+   * `GetUserCache`, the `AuthCachePort` half. A miss or
    * a Redis read failure falls back to the shared database; a database snapshot
    * below the version floor is the one exception, because accepting it would
    * re-authorize a user while a restrictive update is still pending.
@@ -532,7 +532,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
   }
 
   /**
-   * `model/user_cache.go:159` `cacheIncrUserQuota`, and the reason every wallet
+   * `cacheIncrUserQuota`, and the reason every wallet
    * mutation must call it: Node writes `users.quota` straight to the database
    * rather than buffering deltas, so a cached hash that no one adjusts would
    * report a balance up to `SYNC_FREQUENCY` old. A guarded miss is harmless — the
@@ -552,7 +552,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
   }
 
   /**
-   * `model/user_cache.go:174` `syncCreditUserQuotaCache`, for both directions of a
+   * `syncCreditUserQuotaCache`, for both directions of a
    * committed wallet delta. Failure is logged, not raised: the database already
    * holds the truth, and a cache this call could not update is refreshed by the
    * next read.
@@ -573,7 +573,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
   }
 
   /**
-   * `model/user_auth_cache.go:233` `PublishUserAuthCache`, the `AuthCachePort`
+   * `PublishUserAuthCache`, the `AuthCachePort`
    * half: refresh metadata from the database without overwriting a live quota,
    * which the atomic delta paths own. A group or profile update keeps the same
    * authentication version, so re-read after publishing lets a delayed refresh
@@ -595,12 +595,12 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
     throw new Error('user metadata changed repeatedly during cache refresh');
   }
 
-  /** `model/user_session.go:131` `userSessionCacheDeadline`, captured before a read. */
+  /** `userSessionCacheDeadline`, captured before a read. */
   deadlineMs(): number {
     return Date.now() + this.ttlSeconds() * 1000;
   }
 
-  /** `model/user_session.go:274` `authCacheMAC` over the session entry. */
+  /** `authCacheMAC` over the session entry. */
   private sessionMac(entry: SessionCacheEntry, cacheExpiresAt: number): string {
     return authCacheMac(userSessionCacheKey(entry.sid), {
       SID: entry.sid,
@@ -622,7 +622,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
   }
 
   /**
-   * `model/user_session.go:266` `getUserSessionCache`. A deny tombstone is
+   * `getUserSessionCache`. A deny tombstone is
    * authoritative and reported as `inactive`; every integrity or Redis failure is
    * a miss, so the caller reads the database. Neither path falls back from a deny.
    */
@@ -680,7 +680,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
   }
 
   /**
-   * `model/user_session.go:290` `writeUserSessionCache`. An active snapshot needs
+   * `writeUserSessionCache`. An active snapshot needs
    * the deadline captured before the authoritative read (`stale` when it has
    * already passed); a deny snapshot ignores it and gets a relative TTL. The
    * script refuses to let an active snapshot overwrite a tombstone or lower the
@@ -738,7 +738,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
     return 'ok';
   }
 
-  /** `model/user_session.go:406` `writeUserSessionDenyFence`, a relative TTL. */
+  /** `writeUserSessionDenyFence`, a relative TTL. */
   async writeDenySession(
     entry: SessionCacheEntry,
     status: string,
@@ -758,7 +758,7 @@ export class UserCacheService implements AuthCachePort, SessionCachePort, OnModu
     );
   }
 
-  /** `model/user_cache.go:41` `UserBase.WriteContext` reads these fields. */
+  /** `UserBase.WriteContext` reads these fields. */
   static toBaseUser(entry: UserCacheEntry): UserBase {
     return {
       id: entry.id,

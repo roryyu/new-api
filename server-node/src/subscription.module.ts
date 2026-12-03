@@ -1,8 +1,8 @@
 /**
  * The subscription feature module: the `/api/subscription` slice of
- * `router/api-router.go`, expressed as Nest route middleware.
+ * expressed as Nest route middleware.
  *
- * Go attaches its gates where a route is declared — user routes under
+ * The original implementation attaches its gates where a route is declared — user routes under
  * `UserAuth()`, the pay endpoints under `CriticalRateLimit()`, the epay
  * callbacks with no auth at all, and the admin endpoints under `AdminAuth()`.
  * `configure()` keeps that chain visible per route in one place.

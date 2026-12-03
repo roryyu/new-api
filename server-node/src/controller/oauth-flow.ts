@@ -19,9 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 /**
  * User-facing OAuth flow controllers.
  *
- * Port of `controller/oauth.go`, `controller/wechat.go`, `controller/telegram.go`
- * (legacy routes) and `controller/email_binding.go`, plus the user binding
- * list/unbind routes (`controller/user.go`).
+ * (legacy routes), plus the user binding
+ * list/unbind routes.
  */
 
 import type { Request, Response } from 'express';
@@ -81,7 +80,7 @@ const DEFAULT_ACCESS_DENIED_MESSAGE =
   "Access denied: your account does not meet this provider's access requirements.";
 
 /**
- * `controller/secure_verification.go writeSecurityOperationError` restricted to
+ * ` writeSecurityOperationError` restricted to
  * the errors this controller introduces (the shared helper cannot know them).
  * Unknown errors fall through to the shared mapping, which covers the security
  * verification, auth session, and auth flow error tables.
@@ -90,7 +89,7 @@ const DEFAULT_ACCESS_DENIED_MESSAGE =
  * errors and must answer them identically.
  */
 export function writeOAuthFlowError(req: Request, res: Response, error: unknown): void {
-  // Go handleOAuthError: provider failures render their (possibly parameterized)
+  // The original implementation handleOAuthError: provider failures render their (possibly parameterized)
   // message at HTTP 200 with the message key preserved for the console.
   if (error instanceof OAuthProviderError) {
     res.locals['security_error_code'] = 'OAUTH_PROVIDER_ERROR';
@@ -242,7 +241,7 @@ export class OAuthFlowController {
     private readonly authorization: AuthorizationService,
   ) {}
 
-  // -- POST /api/oauth/state (Go GenerateOAuthCode) --------------------------
+  // - POST /api/oauth/state (GenerateOAuthCode) --------------------------
 
   @Post('state')
   async generateOAuthState(@Req() req: Request, @Res() res: Response): Promise<void> {
@@ -358,7 +357,7 @@ export class OAuthFlowController {
     }
   }
 
-  // -- GET /api/oauth/wechat (Go WeChatAuth) ---------------------------------
+  // - GET /api/oauth/wechat (WeChatAuth) ---------------------------------
 
   @Get('wechat')
   async weChatAuth(@Req() req: Request, @Res() res: Response): Promise<void> {
@@ -375,7 +374,7 @@ export class OAuthFlowController {
     }
   }
 
-  // -- POST /api/oauth/wechat/bind (Go WeChatBind) ---------------------------
+  // - POST /api/oauth/wechat/bind (WeChatBind) ---------------------------
 
   @Post('wechat/bind')
   async weChatBind(@Req() req: Request, @Res() res: Response): Promise<void> {
@@ -412,7 +411,7 @@ export class OAuthFlowController {
     }
   }
 
-  // -- Telegram legacy routes (Go controller/telegram.go TelegramLegacyAuth) --
+  // - Telegram legacy routes ( TelegramLegacyAuth) --
 
   @Get('telegram/login')
   telegramLegacyLogin(@Res() res: Response): void {
@@ -429,7 +428,7 @@ export class OAuthFlowController {
     res.status(410).json(TELEGRAM_LEGACY_BODY);
   }
 
-  // -- POST /api/oauth/email/bind/* (Go controller/email_binding.go) ---------
+  // - POST /api/oauth/email/bind/* ---------
 
   @Post('email/bind/start')
   async emailBindStart(@Req() req: Request, @Res() res: Response): Promise<void> {
@@ -548,7 +547,7 @@ export class OAuthFlowController {
     }
   }
 
-  // -- GET /api/oauth/:provider (Go HandleOAuth) ------------------------------
+  // - GET /api/oauth/:provider (HandleOAuth) ------------------------------
 
   @Get(':provider')
   async handleOAuth(@Req() req: Request, @Res() res: Response): Promise<void> {
@@ -610,7 +609,7 @@ export class OAuthFlowController {
     }
   }
 
-  /** `controller/user.go setupLogin`: verification challenge or a fresh session. */
+  /** ` setupLogin`: verification challenge or a fresh session. */
   private async finishLogin(
     res: Response,
     req: Request,

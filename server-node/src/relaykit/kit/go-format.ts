@@ -1,10 +1,10 @@
 /**
- * Minimal Go `fmt` compatibility for log and audit strings, so a line written
- * by the Node gateway reads exactly like one written by the historical Go
+ * Minimal `fmt` compatibility for log and audit strings, so a line written
+ * by the Node gateway reads exactly like one written by the historical the original implementation
  * gateway.
  */
 
-/** Format a float64 the way Go's `%g` does with default (shortest) precision. */
+/** Format a float64 the way the original implementation's `%g` does with default (shortest) precision. */
 export function formatGoFloat(value: number): string {
   if (Number.isNaN(value)) return 'NaN';
   if (value === Infinity) return '+Inf';
@@ -12,22 +12,22 @@ export function formatGoFloat(value: number): string {
   if (value === 0) return Object.is(value, -0) ? '-0' : '0';
 
   const exponent = Math.floor(Math.log10(Math.abs(value)));
-  // Go switches to %e when the decimal exponent is < -4 or >= 21.
+  // The original implementation switches to %e when the decimal exponent is < -4 or >= 21.
   if (exponent < -4 || exponent >= 21) {
     return value.toExponential().replace(/e([+-])(\d)$/, 'e$10$2');
   }
   return String(value);
 }
 
-/** Format an integer the way Go's `%d` does. */
+/** Format an integer the way the original implementation's `%d` does. */
 export function formatGoInt(value: number): string {
   return String(Math.trunc(value));
 }
 
 /**
- * Format a decoded JSON value the way Go's `fmt.Sprint` prints the `any` it
+ * Format a decoded JSON value the way the original implementation's `fmt.Sprint` prints the `any` it
  * holds, because `has(source, substr)` compares against that text. Maps sort
- * their keys and slices print inside brackets, exactly as the Go gateway does.
+ * their keys and slices print inside brackets, exactly as the original implementation gateway does.
  */
 export function formatGoValue(value: unknown): string {
   if (value === null || value === undefined) return '<nil>';
@@ -45,7 +45,7 @@ export function formatGoValue(value: unknown): string {
   return String(value);
 }
 
-/** The shortest Go type name for a decoded value, used in `%!d(...)`-style complaints. */
+/** The shortest the original implementation type name for a decoded value, used in `%!d`-style complaints. */
 function goTypeName(value: unknown): string {
   if (value === null || value === undefined) return '<nil>';
   switch (typeof value) {
@@ -83,7 +83,7 @@ function quoteGo(value: string): string {
         out += '\\t';
         continue;
     }
-    // Go escapes everything unicode.IsPrint rejects.
+    // The original implementation escapes everything unicode.IsPrint rejects.
     if (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(char)) {
       if (code < 0x100) out += `\\x${code.toString(16).padStart(2, '0')}`;
       else if (code < 0x10000) out += `\\u${code.toString(16).padStart(4, '0')}`;
@@ -96,7 +96,7 @@ function quoteGo(value: string): string {
 }
 
 /**
- * Go's `%f`: fixed notation, six digits by default, never exponential. Above
+ * The original implementation's `%f`: fixed notation, six digits by default, never exponential. Above
  * 1e21 JavaScript's `toFixed` would switch to exponential, so the decimal point
  * is shifted across the digit string instead; no log line in this codebase
  * reaches that magnitude.
@@ -129,8 +129,8 @@ const VERB =
   /%(?:\[([0-9]+)\])?([-+ #0]*)([0-9]*)(?:\.([0-9]+))?([sdvqoxXgGtfeEaA%])/g;
 
 /**
- * Go `fmt.Sprintf` for the verbs this codebase's log catalog uses (`%s %d %q %v
- * %+v %f %.Nf %g %t`), plus width, flags, explicit argument indexes, and Go's
+ * `fmt.Sprintf` for the verbs this codebase's log catalog uses (`%s %d %q %v
+ * %+v %f %.Nf %g %t`), plus width, flags, explicit argument indexes, and the original implementation's
  * own `%!d(MISSING)` / `%!(EXTRA ...)` markers so an argument mismatch is
  * visible in the log rather than silent. Objects here are plain JSON, so `%+v`
  * prints like `%v`.
@@ -171,7 +171,7 @@ export function sprintf(format: string, ...args: unknown[]): string {
   }
   out += format.slice(last);
 
-  // Go reports surplus arguments instead of dropping them.
+  // The original implementation reports surplus arguments instead of dropping them.
   const extra = args.slice(next);
   if (extra.length > 0) {
     out += ` %!(EXTRA ${extra.map((arg) => `${goTypeName(arg)}=${formatGoValue(arg)}`).join(', ')})`;

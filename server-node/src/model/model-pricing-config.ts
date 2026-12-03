@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `model/model_pricing_config.go` (lines 24-758): the eleven pricing
+ * (lines 24-758): the eleven pricing
  * option keys, the version hash the pricing editor saves against, the effective
  * price the console displays, the snapshot behind `/api/option/model_pricing`
  * and the locked, transactional write path both `/api/option` (single key) and
@@ -25,7 +25,7 @@ For commercial licensing, please contact support@quantumnous.com
  *
  * `GetModelPricingIssues` is ported in `src/service/task-plugin-pricing.ts`, so
  * this file provides the snapshot the issues view reads through it. Node keeps
- * no in-memory pricing maps, so Go's trailing `RefreshPricing` /
+ * no in-memory pricing maps, so the original implementation's trailing `RefreshPricing` /
  * `InvalidateExposedDataCache` calls have no counterpart here: the pricing
  * loaders re-read the option rows per request.
  */
@@ -109,7 +109,7 @@ export function isModelPricingOption(key: string): boolean {
   return MODEL_PRICING_OPTION_KEYS.includes(key);
 }
 
-/** `ModelPricingVersion` (line 81): sha256 over Go's map encoding. */
+/** `ModelPricingVersion` (line 81): sha256 over the original implementation's map encoding. */
 export function modelPricingVersion(values: PricingValues): string {
   return createHash('sha256').update(marshal(values, true), 'utf8').digest('hex');
 }

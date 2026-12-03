@@ -1,12 +1,12 @@
 /*
- * Transcription of the Go billing-expression test suite onto the TypeScript port.
+ * Transcription of the original implementation billing-expression test suite onto the TypeScript port.
  *
  * Source of truth (every expected number below is copied from these files, not derived):
- *   pkg/billingexpr/billingexpr_test.go        (main suite, 1198 lines)
+ * (main suite, 1198 lines)
  *   pkg/billingexpr/testdata/frontend_simulation.json (the shared frontend contract fixture,
  *     now vendored at assets/billingexpr/testdata/frontend_simulation.json)
  *
- * Grouping follows the Go test function names. Tolerances mirror Go: cases that
+ * Grouping follows the original implementation test function names. Tolerances mirror the original implementation: cases that
  * compare with math.Abs(cost-want) > 1e-6 use toBeCloseTo(…, 6), the GLM cases
  * use 10 digits, and cases compared with == or assert.Equal use toBe().
  *
@@ -15,12 +15,12 @@
  *     identical calls return identical values. The comparison itself needs no cache
  *     state, so it is kept as a same-value check; the "cache hit vs cache miss"
  *     distinction is not observable through the public TS API.
- *   - TestExprHashString_Deterministic: the Go test relies on SHA-256 over the
+ * - TestExprHashString_Deterministic: the original implementation test relies on SHA-256 over the
  *     expression bytes; the TS exprHashString uses node:crypto, so equality and
  *     collision-freedom are asserted rather than a fixed digest.
  *   - BenchmarkExprCompile / BenchmarkExprRunCached: benchmarks carry no expected
  *     values, so there is nothing to transcribe.
- *   - The Go `RequestInput.Body []byte` marshalling in
+ * - The `RequestInput.Body []byte` marshalling in
  *     TestFrontendSimulationContract (common.Marshal of a map[string]any): the TS
  *     RequestInput accepts a JSON string, so the fixture bodies are passed directly.
  */
@@ -63,7 +63,7 @@ const LEN_TIERED_EXPR =
 const FIXED_BRANCH_EXPR =
   '(len <= 32000 ? tier("short", fixed(0.01)) : tier("long", p * 2 + c * 8)) * (param("fast") == true ? 2 : 1)';
 
-/** TokenParams helper: everything unset defaults to 0, exactly like Go's zero struct. */
+/** TokenParams helper: everything unset defaults to 0, exactly like the original implementation's zero struct. */
 function tokens(overrides: Partial<TokenParams> = {}): TokenParams {
   return { ...emptyTokenParams(), ...overrides };
 }
@@ -72,7 +72,7 @@ function request(overrides: Partial<RequestInput> = {}): RequestInput {
   return { headers: {}, body: null, usage: null, ...overrides };
 }
 
-/** Mirror of Go's `&billingexpr.BillingSnapshot{...}` literal used across the suite. */
+/** Mirror of the original implementation's `&billingexpr.BillingSnapshot{.}` literal used across the suite. */
 function snapshot(expr: string, overrides: Partial<BillingSnapshot> = {}): BillingSnapshot {
   return {
     billingMode: 'tiered_expr',
@@ -182,7 +182,7 @@ describe('TestFixedPriceQuotaBoundariesAndUnsupportedTaskSnapshots', () => {
     expect(result.actualQuotaAfterGroup).toBe(wantQuota);
     expect(result.billingUnit).toBe('request');
     expect(result.clamp !== null).toBe(clamped);
-    // Go: require.Error / require.NoError on QuotaRoundStrict(before * group).
+    // The original implementation: require.Error / require.NoError on QuotaRoundStrict(before * group).
     if (clamped) {
       expect(() => quotaRoundStrict(result.actualQuotaBeforeGroup * groupRatio)).toThrow(
         QuotaClampError,
@@ -850,7 +850,7 @@ interface FixtureCase {
 
 /**
  * The frontend contract fixture is vendored beside the server now, so the test
- * no longer reaches into the Go tree. Absolute fallbacks keep the check
+ * no longer reaches into the original implementation tree. Absolute fallbacks keep the check
  * runnable from any working directory.
  */
 const FIXTURE_CANDIDATES = [

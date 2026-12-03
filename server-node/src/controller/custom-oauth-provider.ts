@@ -1,6 +1,5 @@
 /**
- * Port of the admin catalog part of `controller/custom_oauth.go` and
- * `model/custom_oauth_provider.go` (provider CRUD and discovery preview under
+ * The admin catalog (provider CRUD and discovery preview under
  * RootAuth). The user-facing OAuth binding endpoints are out of scope here.
  */
 
@@ -15,7 +14,7 @@ import { RootAuthGuard } from '../middleware/dashboard-auth.guard';
 import { NodeSyncService, SYNC_TOPIC_OAUTH_PROVIDERS } from '../service/node-sync';
 import type { Db } from './model-meta';
 
-/** Slugs of the built-in OAuth providers (`oauth/registry.go` registrations). */
+/** Slugs of the built-in OAuth providers ( registrations). */
 const BUILTIN_OAUTH_SLUGS = new Set(['github', 'oidc', 'discord', 'telegram', 'linuxdo']);
 
 const ACCESS_POLICY_OPERATIONS = new Set([
@@ -103,7 +102,7 @@ function strings(payload: ProviderPayload, keys: string[]): Record<string, strin
 }
 
 /**
- * Emulate the gin `binding:"required"` failure text for the fields Go marks
+ * Emulate the gin `binding:"required"` failure text for the fields the original implementation marks
  * required on `CustomOAuthProvider`.
  */
 function checkGinRequired(object: Record<string, unknown>): string | null {

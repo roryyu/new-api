@@ -1,6 +1,6 @@
 /**
- * The public model square: `controller/pricing.go`, `controller/ratio_config.go`,
- * `controller/rankings.go` and their `router/api-router.go` chains
+ * The public model square.
+ * and their chains
  * (`GET /api/pricing`, `GET /api/rankings`, `GET /api/ratio_config`).
  */
 
@@ -26,7 +26,7 @@ import {
 import { PricingService, type PricingRow } from '../service/pricing';
 import { RankingsService } from '../service/rankings';
 
-/** `model/pricing.go` `GetPricing`'s hard-coded version tag. */
+/** `GetPricing`'s hard-coded version tag. */
 const PRICING_VERSION = 'a42d372ccf0b5dd13ecf71203521f9d2';
 
 /** `service.GetUserUsableGroups` — the map form, descriptions included. */

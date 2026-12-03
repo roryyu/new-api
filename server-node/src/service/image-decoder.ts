@@ -1,24 +1,24 @@
 /**
- * `service/file_service.go`'s image decoding helpers — the header readers the
+ * Image decoding helpers — the header readers the
  * gateway uses to learn an image's dimensions without decoding a pixel.
  *
- * Go composes `image.DecodeConfig` (with the gif, jpeg and png decoders linked
+ * The original implementation composes `image.DecodeConfig` (with the gif, jpeg and png decoders linked
  * in), `webp.DecodeConfig` and its own ISOBMFF walk for HEIF/HEIC. Those return
  * only `image.Config`, so the width, height and format name are all that can
  * matter to the caller: the gateway uses them for image token counting, for the
  * size limits it sends upstream, and for the `image/<format>` MIME type it
  * reports when a response header gave nothing better.
  *
- * Each reader mirrors the standard-library accept set, including where Go is
+ * Each reader mirrors the standard-library accept set, including where the original implementation is
  * stricter than a casual parser: a GIF must open with `GIF87a`/`GIF89a`, a PNG
  * must have a 13-byte `IHDR` as its first chunk, a JPEG walks segments until it
- * reaches an SOF, and an `ff d8`-only prefix is not an image. Go also validates
+ * reaches an SOF, and an `ff d8`-only prefix is not an image. The original implementation also validates
  * the color model and bit depth it would decode with; the port skips that, as
  * nothing downstream reads a color space, only the dimensions.
  *
- * One documented divergence: `golang.org/x/image/webp` reports an error for a
+ * One documented divergence: `the reference WebP decoder` reports an error for a
  * `VP8X` extended header, while this reader takes the canvas size it states. The
- * values agree for every file Go accepts, and a `VP8X` file whose real size is
+ * values agree for every file the original implementation accepts, and a `VP8X` file whose real size is
  * known bills and routes more accurately than one guessed as octet-stream.
  */
 
@@ -32,7 +32,7 @@ function decodePngConfig(data: Buffer): ImageConfig | null {
   // The source range is bounded explicitly: Node's compare orders by length once
   // the common prefix matches, so a whole file would never equal its signature.
   if (data.length < 24 || data.compare(PNG_SIGNATURE, 0, 8, 0, 8) !== 0) return null;
-  // `readHeader` requires a 13-byte IHDR payload, and Go rejects a size above
+  // `readHeader` requires a 13-byte IHDR payload, and the original implementation rejects a size above
   // 2^30-1 as "invalid image size".
   if (data.readUInt32BE(8) !== 13) return null;
   if (data.toString('latin1', 12, 16) !== 'IHDR') return null;
@@ -47,7 +47,7 @@ function decodeJpegConfig(data: Buffer): ImageConfig | null {
   if (data.length < 2 || data[0] !== 0xff || data[1] !== 0xd8) return null;
   let offset = 2;
   while (offset + 1 < data.length) {
-    if (data[offset] !== 0xff) return null; // Go expects the next marker, not raw data
+    if (data[offset] !== 0xff) return null; // The original implementation expects the next marker, not raw data
     const marker = data[offset + 1];
     if (marker === 0xff) {
       offset += 1; // a run of 0xff fill bytes precedes the real marker
@@ -193,8 +193,8 @@ function parseHeifDimensions(data: Buffer): { width: number; height: number } | 
 }
 
 /**
- * `decodeImageConfig`: the format name Go would report plus its dimensions.
- * Throws with Go's two error texts so callers branch on the same messages.
+ * `decodeImageConfig`: the format name the original implementation would report plus its dimensions.
+ * Throws with the original implementation's two error texts so callers branch on the same messages.
  */
 export function decodeImageConfig(data: Buffer): { config: ImageConfig; format: string } {
   for (const decode of [decodePngConfig, decodeJpegConfig, decodeGifConfig]) {

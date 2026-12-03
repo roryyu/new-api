@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 /**
  * Module for the user-facing OAuth flows and email binding.
  *
- * Route middleware mirrors `router/api-router.go`:
+ * Route middleware mirrors:
  * - POST api/oauth/state:  CriticalRateLimit -> disableCache -> TryUserAuth -> anonymous JSON body
  * - GET  api/oauth/wechat: CriticalRateLimit (plus disableCache and TryUserAuth, which are
  *   registered through the shared `:provider` chain below)
@@ -56,7 +56,7 @@ import { loadEnv, type ServerEnv } from './config/env';
   imports: [AuthModule, ClusterModule],
   providers: [OAuthFlowService],
   controllers: [OAuthFlowController, OAuthBindingController],
-  // The self-service OAuth binding list (`controller/user.go`'s self routes)
+  // The self-service OAuth binding list (the user's own routes)
   // reuses the same flow service.
   exports: [OAuthFlowService],
 })
@@ -89,7 +89,7 @@ export class OAuthFlowModule implements NestModule {
     // chain, because Nest applies middleware per route pattern and
     // `api/oauth/:provider` also matches `api/oauth/wechat`. TryUserAuth is a
     // no-op for the anonymous routes: it only reacts when a bearer token was
-    // presented, so the Go chain order is preserved for every callback.
+    // presented, so the original implementation chain order is preserved for every callback.
     consumer
       .apply(criticalRateLimit, disableCache, tryUserAuth)
       .forRoutes(

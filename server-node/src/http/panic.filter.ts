@@ -1,6 +1,6 @@
 /**
  * The server-wide panic recovery of `middleware.PanicRecover`, the outermost
- * layer of the Go engine, plus the hand-off of unmatched routes to the
+ * layer of the original implementation engine, plus the hand-off of unmatched routes to the
  * `NoRoute` chain.
  *
  * Gin builds the recovery with `CustomRecoveryWithWriter(common.ErrorLogWriter,
@@ -10,7 +10,7 @@
  * the one the gateway tells clients to file against, so it stays verbatim.
  *
  * Nest's router turns an unmatched path into `NotFoundException` before any
- * middleware added after `init()` can run, so this filter is where the Go
+ * middleware added after `init` can run, so this filter is where the original implementation
  * `NoRoute` behaviour is reached. See `no-route.module.ts`.
  */
 
@@ -36,7 +36,7 @@ import { panicBody, claudeErrorBody, openAIErrorBody } from './error-shapes';
 import { NoRouteService } from './no-route.module';
 import { RelayError, TaskSubmissionError } from '../relay/errors';
 
-/** What Go's `%v` prints for a recovered value. */
+/** What the original implementation's `%v` prints for a recovered value. */
 function describe(exception: unknown): string {
   if (exception instanceof Error) return exception.message;
   return String(exception);
@@ -53,7 +53,7 @@ function isUnmatchedRoute(exception: NotFoundException, req: Request): boolean {
   return message === `Cannot ${req.method} ${req.originalUrl}`;
 }
 
-/** Go's respondTaskError replaces a 429 message with the group-saturation sentence. */
+/** The original implementation's respondTaskError replaces a 429 message with the group-saturation sentence. */
 function taskErrorLang(req: Request, res: Response): LangContext {
   const raw = res.locals[CONTEXT_KEY_USER_SETTING];
   let userSettingLanguage = '';
@@ -100,7 +100,7 @@ export class PanicFilter implements ExceptionFilter {
         return;
       }
       if (exception instanceof TaskSubmissionError) {
-        // Go respondTaskError: the dto.TaskError struct is the whole body.
+        // The original implementation respondTaskError: the dto.TaskError struct is the whole body.
         const message = exception.status === 429
           ? t(taskErrorLang(req, res), MsgRelayGroupUpstreamSaturated)
           : exception.error.message;

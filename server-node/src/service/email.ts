@@ -285,9 +285,9 @@ export class EmailService {
         if (!secure && !['localhost', '127.0.0.1', '::1'].includes(options.server.toLowerCase())) {
           throw new Error('SMTP authentication requires a secure connection');
         }
-        // `common/email.go:22` `shouldUseSMTPLoginAuth`: any outlook or onmicrosoft
-        // account, not only the @outlook.com domain, plus Go's fixed server list.
-        // Go also falls back to LOGIN when a server does not advertise PLAIN, and
+        // `shouldUseSMTPLoginAuth`: any outlook or onmicrosoft
+        // account, not only the @outlook.com domain, plus the original implementation's fixed server list.
+        // The original implementation also falls back to LOGIN when a server does not advertise PLAIN, and
         // its NTLM branch needs an NTLMSSP handshake that is not ported here, so an
         // NTLM-only server still gets LOGIN attempted.
         const account = options.account.toLowerCase();

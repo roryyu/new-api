@@ -1,5 +1,4 @@
 /**
- * Port of `pkg/billingexpr/settle.go`.
  */
 
 import { quotaRoundChecked } from '../common/quota-math';

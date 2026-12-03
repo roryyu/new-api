@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe('CriticalRateLimitService', () => {
-  it('uses the Go sliding-window memory semantics and isolates client IPs', async () => {
+  it('uses the original implementation sliding-window memory semantics and isolates client IPs', async () => {
     jest.useFakeTimers();
     jest.setSystemTime(1_000_000);
     const limiter = new CriticalRateLimitService(limiterEnv());
@@ -164,7 +164,7 @@ describe('CriticalRateLimitService', () => {
 });
 
 describe('email verification rate limit', () => {
-  it('applies Go\'s own 2-request/30-second window regardless of the RATE_LIMIT settings', async () => {
+  it('applies the original implementation\'s own 2-request/30-second window regardless of the RATE_LIMIT settings', async () => {
     jest.useFakeTimers();
     jest.setSystemTime(1_000_000);
     // criticalEnable=false and a much larger critical budget must not loosen the EV window.

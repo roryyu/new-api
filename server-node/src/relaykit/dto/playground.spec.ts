@@ -1,9 +1,9 @@
 /**
- * `relaykit/dto/playground.go` — the playground body's two optional strings and
+ * The playground body's two optional strings and
  * the group decision the distributor makes from them.
  *
  * A `/pg/chat/completions` request is parsed into this struct
- * (`middleware/distributor.go:84-85`) and only a non-empty `group` reaches into
+ * and only a non-empty `group` reaches into
  * the session context at all (lines 90-96): a group the user may use replaces
  * the using-group, a group outside that set is denied and leaves it untouched,
  * and no group at all means the session keeps what it already had.
@@ -18,7 +18,7 @@ function usable(...groups: string[]) {
 }
 
 describe('a playground request body', () => {
-  // Both fields are `json:",omitempty"` strings (playground.go:4-6). A JSON null
+  // Both fields are `json:",omitempty"` strings. A JSON null
   // leaves a string field at its zero value, so every branch below treats an
   // absent group and a null group the same way.
   it.each([
@@ -42,7 +42,7 @@ describe('the group a playground relay uses', () => {
     expect(takesPlaygroundGroup(request)).toBe(expected);
   });
 
-  // middleware/distributor.go:91 — the check is skipped entirely when the requested
+  // the check is skipped entirely when the requested
   // group equals the session group, so a same-name override is always accepted.
   it.each([
     {

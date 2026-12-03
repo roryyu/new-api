@@ -1,20 +1,20 @@
 /**
- * `common/ssrf_protection.go` — the dial-time policy for every outbound fetch
- * of a user-controlled URL, plus `setting/system_setting/fetch_setting.go`'s
- * bridge (`NewSSRFProtectionFromFetchSetting`) and `ValidateURL`.
+ * The dial-time policy for every outbound fetch
+ * of a user-controlled URL, plus its bridge
+ * (`NewSSRFProtectionFromFetchSetting`) and `ValidateURL`.
  *
  * IPs travel as strings and are compared through the kit's CIDR helpers; an
  * address whose bytes cannot be parsed counts as private (fail closed), which
- * is `isPrivateIP(nil) == true` in Go. `validateUrl` is the one async member:
- * Go resolves the host with `net.LookupIP` inside `ValidateURL`, so the port
+ * is `isPrivateIP(nil) == true`. `validateUrl` is the one async member:
+ * The original implementation resolves the host with `net.LookupIP` inside `ValidateURL`, so the port
  * resolves with `dns.promises.lookup` there.
  *
- * The URL parser is WHATWG, not Go's `net/url`, and the fetch client in
+ * The URL parser is WHATWG, not the original implementation's `net/url`, and the fetch client in
  * `service/protected-fetch.ts` requests the very URL object it validated, so a
  * parse-differential cannot make the validated host differ from the dialed
  * host. Like `getScheme` plus its `strings.ToLower`, the scheme is compared and
- * reported in lowercase, so `HTTP://x` is as acceptable here as it is in Go;
- * the `scheme://` authority check keeps Go's rejection of `http:x`, whose
+ * reported in lowercase, so `HTTP://x` is as acceptable here as it is;
+ * the `scheme://` authority check keeps the original implementation's rejection of `http:x`, whose
  * `u.Host` is empty.
  */
 
@@ -57,8 +57,8 @@ const PRIVATE_IPV6_NETS = [
 
 /**
  * `isPrivateIP` — a v4-representable address (dotted quad or `::ffff:a.b.c.d`)
- * takes Go's `To4()` branch against the IPv4 table; everything else takes the
- * IPv6 table, which already contains every address Go's `IsLoopback` /
+ * takes the original implementation's `To4` branch against the IPv4 table; everything else takes the
+ * IPv6 table, which already contains every address the original implementation's `IsLoopback` /
  * `IsLinkLocal*` / `IsInterfaceLocalMulticast` / `IsPrivate` predicates catch.
  */
 export function isPrivateIp(ip: string): boolean {
@@ -84,7 +84,7 @@ function atoi(input: string): number | null {
 
 /**
  * `parsePortRanges` — "80", "443", "8000-9000", each entry trimmed; a range
- * expands to its ports. Throws the Go error text.
+ * expands to its ports. Throws the original implementation error text.
  */
 export function parsePortRanges(portConfigs: readonly string[]): number[] {
   const ports: number[] = [];
@@ -196,7 +196,7 @@ export class SsrfProtection {
 
   /**
    * `ValidateNetworkTarget` — port, then address-literal check, then the
-   * domain filter. Throws the Go error text; null-ish callers treat a throw as
+   * domain filter. Throws the original implementation error text; null-ish callers treat a throw as
    * "request reject".
    */
   validateNetworkTarget(rawHost: string, port: number): void {
@@ -281,7 +281,7 @@ export interface ParsedRequestUrl {
 const SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 
 /**
- * The URL parsing half of Go's `ValidateURL`: Go keeps the scheme's case,
+ * The URL parsing half of the original implementation's `ValidateURL`: the original implementation keeps the scheme's case,
  * requires an authority (`//` right after `scheme:`) for a non-empty
  * `u.Host`, and defaults the port per scheme. WHATWG fills a host even for
  * `http:x`, so the raw string decides whether a host exists; whatever the
@@ -305,7 +305,7 @@ export function parseRequestUrl(urlStr: string): ParsedRequestUrl {
   const isHttps = scheme === 'https';
   const hasAuthority = urlStr.slice(schemeMatch![0].length, schemeMatch![0].length + 2) === '//';
   if (!hasAuthority) {
-    // Go's `u.Host` is empty here: `ValidateNetworkTarget` answers `invalid host`.
+    // The original implementation's `u.Host` is empty here: `ValidateNetworkTarget` answers `invalid host`.
     return { hostname: '', port: isHttps ? 443 : 80, pathWithQuery: '/', isHttps };
   }
   const hostname = url.hostname.replace(/^\[|\]$/g, '');

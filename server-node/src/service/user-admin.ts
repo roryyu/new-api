@@ -17,15 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * The data-access and business slice of `model/user.go`,
- * `model/user_quota_adjustment.go`, `model/topup.go`, `model/twofa.go`,
- * `service/authz` and the quota/topup parts of `controller/user.go`,
- * `controller/user_quota.go`, `controller/topup.go` and `controller/twofa.go`.
+ * The data-access and business slice of the user model, the quota and topup
+ * models, the authorization service, and the quota/topup parts of the user,
+ * quota, topup and two-factor controllers.
  *
- * Errors thrown here mirror Go's error values: a `Message` reproduces a
+ * Errors thrown here mirror the original implementation's error values: a `Message` reproduces a
  * `common.NewMessage` (translatable console text), a plain `Error` reproduces a
- * raw error such as `gorm.ErrRecordNotFound` or a `strconv.Atoi` failure. The
- * controllers pass either to `apiError`, which renders the same body Go did.
+ * raw error such as a not-found error or a `strconv.Atoi` failure. The
+ * controllers pass either to `apiError`, which renders the same body the original implementation did.
  */
 
 import { Injectable } from '@nestjs/common';
@@ -77,7 +76,7 @@ import { incrementUserAuthVersionWithTx } from '../model/user';
 import { deleteUserAccessTokensWithTx } from '../model/user-access-token';
 import { revokeAllUserSessions, validateAuthSessionWithTx } from '../model/user-session';
 
-/** `model/user.go:22` `userSortColumns` — the sortable whitelist. */
+/** `userSortColumns` — the sortable whitelist. */
 const USER_SORT_COLUMNS = new Set([
   'id',
   'username',
@@ -87,7 +86,7 @@ const USER_SORT_COLUMNS = new Set([
   'last_login_at',
 ]);
 
-/** `common/constants.go:130` — the option-backed default wallet for new users. */
+/** The option-backed default wallet for new users. */
 const DEFAULT_QUOTA_FOR_NEW_USER = 0;
 
 const TOP_UP_STATUS_PENDING = 'pending';
@@ -97,7 +96,7 @@ const PAYMENT_PROVIDER_STRIPE = 'stripe';
 const EXTERNAL_IDENTITY_PROVIDER_TELEGRAM = 'telegram';
 
 /**
- * The user columns Go's admin handlers select (everything but `password` and
+ * The user columns the original implementation's admin handlers select (everything but `password` and
  * the legacy `access_token`).
  */
 const USER_ADMIN_COLUMNS = {
@@ -133,7 +132,7 @@ const USER_ADMIN_COLUMNS = {
 export type AdminUserRow = Prisma.UserGetPayload<{ select: typeof USER_ADMIN_COLUMNS }>;
 
 /**
- * `strconv.Atoi`'s exact error text, which Go passes straight to `ApiError`
+ * `strconv.Atoi`'s exact error text, which the original implementation passes straight to `ApiError`
  * for `GetUser` and `DeleteUser` ids.
  */
 export function strconvAtoiError(value: string): Error {
@@ -144,7 +143,7 @@ export function strconvAtoiError(value: string): Error {
   return new Error(`strconv.Atoi: parsing ${JSON.stringify(value)}: ${reason}`);
 }
 
-/** `model/user.go:31` `UserSortOptions` resolved against the whitelist. */
+/** `UserSortOptions` resolved against the whitelist. */
 export interface ResolvedUserSort {
   column: string;
   desc: boolean;
@@ -155,7 +154,7 @@ export function resolveUserSort(sortBy: string, sortOrder: string): ResolvedUser
   let normalizedSortOrder = sortOrder.trim().toLowerCase();
   let column = normalizedSortBy;
   if (!USER_SORT_COLUMNS.has(column)) {
-    // `model/user.go:40` falls back to `id desc` as a pair, so an unknown column
+    // falls back to `id desc` as a pair, so an unknown column
     // never keeps an `asc` request.
     column = 'id';
     normalizedSortOrder = 'desc';
@@ -164,7 +163,7 @@ export function resolveUserSort(sortBy: string, sortOrder: string): ResolvedUser
 }
 
 /**
- * `model/user.go:52` `UserSortOptions.Apply` — the whitelisted column plus the
+ * `UserSortOptions.Apply` — the whitelisted column plus the
  * `id desc` tie-breaker, which keeps two pages of a paginated list from showing
  * the same row when the sorted column repeats.
  */
@@ -177,9 +176,9 @@ function userOrderBy(sort: ResolvedUserSort): Prisma.UserOrderByWithRelationInpu
 
 /**
  * The `model.User` JSON the console reads. `password` serializes as "" because
- * Go omits the column from every SELECT here; `original_password` and
- * `verification_code` are `gorm:"-:all"` and stay empty; the untagged
- * `gorm.DeletedAt` keeps Go's JSON field name `DeletedAt` (null or RFC3339).
+ * The original implementation omits the column from every SELECT here; `original_password` and
+ * `verification_code` are an ignored (non-persisted) column and stay empty; the untagged
+ * the soft-delete column keeps the original implementation's JSON field name `DeletedAt` (null or RFC3339).
  */
 export function adminUserJson(row: AdminUserRow): Record<string, unknown> {
   const data: Record<string, unknown> = {
@@ -217,7 +216,7 @@ export function adminUserJson(row: AdminUserRow): Record<string, unknown> {
   return data;
 }
 
-/** `controller/user.go:383` `canManageTargetRole`. */
+/** `canManageTargetRole`. */
 export function canManageTargetRole(myRole: number, targetRole: number): boolean {
   return myRole === ROLE_ROOT_USER || myRole > targetRole;
 }
@@ -253,8 +252,8 @@ const ZERO_ADMIN_USER_ROW: AdminUserRow = {
 };
 
 /**
- * `controller/user.go:1232` `clearUser` — the `data` of a successful `manage`:
- * Go answers with a fresh `model.User` that carries only the role and status it
+ * `clearUser` — the `data` of a successful `manage`:
+ * The original implementation answers with a fresh `model.User` that carries only the role and status it
  * just wrote, so every other field keeps its zero value.
  */
 export function manageUserJson(role: number, status: number): Record<string, unknown> {
@@ -262,7 +261,7 @@ export function manageUserJson(role: number, status: number): Record<string, unk
 }
 
 /**
- * `url.ParseRequestURI`: an absolute path or an absolute URI, with Go's
+ * `url.ParseRequestURI`: an absolute path or an absolute URI, with the original implementation's
  * rejection of control characters.
  */
 export function parseRequestURI(value: string): boolean {
@@ -278,7 +277,7 @@ export function parseRequestURI(value: string): boolean {
 }
 
 /**
- * `model/token.go:124` `sanitizeLikePattern` with `validateLikePattern`: `!`
+ * `sanitizeLikePattern` with `validateLikePattern`: `!`
  * escapes itself and `_`; `%` is bounded to two occurrences with a minimum
  * two-character keyword.
  */
@@ -298,8 +297,8 @@ export function sanitizeLikePattern(input: string): string | Message {
 }
 
 /**
- * `common.Validate` on the user struct (`common/validate.go`): the four length
- * rules that can fire for admin and self edits, with Go's validator error text.
+ * `common.Validate` on the user struct: the four length
+ * rules that can fire for admin and self edits, with the original implementation's validator error text.
  */
 export function validateUserFields(
   fields: { username?: string; display_name?: string; email?: string; remark?: string },
@@ -324,7 +323,7 @@ export function validateUserFields(
   return failures.length > 0 ? failures.join('\n') : null;
 }
 
-/** The per-request JSON the Go handlers bind (`model.User` fields they consume). */
+/** The per-request JSON the original implementation handlers bind (`model.User` fields they consume). */
 export interface UserWriteRequest {
   username: string;
   password: string;
@@ -336,7 +335,7 @@ export interface UserWriteRequest {
   admin_permissions: Record<string, Record<string, boolean>> | null;
 }
 
-/** `service/authz/override.go` — Casbin override rows that leave the baseline. */
+/** Casbin override rows that leave the baseline. */
 function userOverridePolicies(
   authorization: AuthorizationService,
   resource: string,
@@ -349,7 +348,7 @@ function userOverridePolicies(
       const desired = actions[action.action];
       if (desired === undefined) continue;
       // `roleBaselineAllows(e, managedRoleKey, permission)` — the managed role
-      // is Go's `BuiltInRoleAdmin`, i.e. the role:admin policies. Evaluating
+      // is the original implementation's `BuiltInRoleAdmin`, i.e. the role:admin policies. Evaluating
       // `can` for user id 0 with the admin role returns exactly that baseline.
       const baseline = authorization.can(0, ROLE_ADMIN_USER, {
         resource,
@@ -363,7 +362,7 @@ function userOverridePolicies(
   return overrides;
 }
 
-/** `model/user.go:225` — the default sidebar config for a role. */
+/** The default sidebar config for a role. */
 export function generateDefaultSidebarConfigForRole(userRole: number): string {
   const defaultConfig: Record<string, unknown> = {
     chat: { enabled: true, playground: true, chat: true },
@@ -403,7 +402,7 @@ export interface UserSettingFields {
   language: string;
 }
 
-/** `model/user.go:165` `GetSetting` — the zero-valued struct on any parse loss. */
+/** `GetSetting` — the zero-valued struct on any parse loss. */
 export function parseUserSetting(setting: string): UserSettingFields {
   const fields: UserSettingFields = {
     notify_type: '',
@@ -485,7 +484,7 @@ export function marshalUserSetting(fields: UserSettingFields): string {
   return marshal(setting);
 }
 
-/** `model/user_quota_adjustment.go:18` `UserQuotaAdjustment`. */
+/** `UserQuotaAdjustment`. */
 export interface UserQuotaAdjustment {
   userId: number;
   username: string;
@@ -533,12 +532,12 @@ export class UserAdminService {
     return this.database.mainSource.engine;
   }
 
-  /** `common/page_info.go:41` `GetPageQuery`. */
+  /** `GetPageQuery`. */
   pageQuery(query: Record<string, unknown>): PageInfo {
     return getPageQuery(query);
   }
 
-  /** `model/user.go:403` `GetAllUsers` — unscoped (soft-deleted included). */
+  /** `GetAllUsers` — unscoped (soft-deleted included). */
   async getAllUsers(
     pageInfo: PageInfo,
     sort: ResolvedUserSort,
@@ -553,7 +552,7 @@ export class UserAdminService {
     return { total, users };
   }
 
-  /** `model/user.go:438` `SearchUsers` — keyword LIKE (or id), group/role/status. */
+  /** `SearchUsers` — keyword LIKE (or id), group/role/status. */
   async searchUsers(
     keyword: string,
     group: string,
@@ -597,7 +596,7 @@ export class UserAdminService {
     return { total, users };
   }
 
-  /** `model/user.go:507` `GetUserById` — soft-deleted rows are invisible. */
+  /** `GetUserById` — soft-deleted rows are invisible. */
   async getUserById(id: number, selectAll: boolean): Promise<AdminUserRow & { password?: string }> {
     if (id === 0) throw newMessage('ID is empty!');
     const row = await this.main.user.findFirst({
@@ -614,7 +613,7 @@ export class UserAdminService {
   }
 
   /**
-   * `controller/user.go:1070` `updateAdminPermissionsForUserInTx` — clear or
+   * `updateAdminPermissionsForUserInTx` — clear or
    * rewrite the user's Casbin override rows. Returns whether authz changed.
    */
   async updateAdminPermissionsForUserInTx(
@@ -688,7 +687,7 @@ export class UserAdminService {
   }
 
   /**
-   * `controller/user.go:1041` CreateUser's insert transaction — `InsertWithTx`
+   * CreateUser's insert transaction — `InsertWithTx`
    * (email empty → no availability check; password hashed; quota, aff code and
    * default setting filled) plus the admin-permission write.
    */
@@ -744,7 +743,7 @@ export class UserAdminService {
   }
 
   /**
-   * `model/user.go:733` `FinishInsert(0)` — post-commit sidebar seeding, and the
+   * `FinishInsert(0)` — post-commit sidebar seeding, and the
    * sign-up-bonus log row when the option is positive. The inviter branch is
    * unreachable here: the admin create path passes inviterId 0.
    */
@@ -773,8 +772,8 @@ export class UserAdminService {
   }
 
   /**
-   * `model/log.go` `RecordLog`/`RecordLogWithAdminInfo` row write — username
-   * resolved, failures swallowed exactly like Go's SysError path.
+   * `RecordLog`/`RecordLogWithAdminInfo` row write — username
+   * resolved, failures swallowed exactly like the original implementation's SysError path.
    */
   async recordUserLogRow(
     userId: number,
@@ -795,7 +794,7 @@ export class UserAdminService {
           type: BigInt(logType),
           content,
           other: marshal(other),
-          // `model.Log`'s zero values for the columns GORM leaves unset here;
+          // `model.Log`'s zero values for the columns the ORM leaves unset here;
           // Prisma requires them because the schema declares no default.
           is_stream: false,
           channel_id: BigInt(0),
@@ -803,13 +802,13 @@ export class UserAdminService {
         },
       });
     } catch {
-      // Go only logs the failure; the response must not fail.
+      // The original implementation only logs the failure; the response must not fail.
     }
   }
 
   /**
-   * `controller/user.go` CreateUser's default token — gated by the
-   * GENERATE_DEFAULT_TOKEN env (default off) exactly as Go's
+   * CreateUser's default token — gated by the
+   * GENERATE_DEFAULT_TOKEN env (default off) exactly as the original implementation's
    * `constant.GenerateDefaultToken`.
    */
   async createDefaultToken(userId: number, username: string, language: string): Promise<void> {
@@ -840,7 +839,7 @@ export class UserAdminService {
     });
   }
 
-  /** `model/user.go:870` `EditWithTx` + the permission write, in one transaction. */
+  /** `EditWithTx` + the permission write, in one transaction. */
   async updateUserInTx(
     operatorRole: number,
     input: {
@@ -883,14 +882,14 @@ export class UserAdminService {
       );
       return { authChanged, authzTouched };
     });
-    // `controller/user.go:724`: the committed row is republished even when only
+    // the committed row is republished even when only
     // profile columns moved, so a cached group or username cannot outlive it.
     await publishUserCache(this.main, input.id);
     return result;
   }
 
   /**
-   * `controller/user.go:1110` ManageUser's unscoped target lookup — the row is
+   * ManageUser's unscoped target lookup — the row is
    * read with `DB.Unscoped().Where(&user).First(&user)`, so a soft-deleted user
    * is still found and `user.Id == 0` is the only existence check.
    */
@@ -904,11 +903,11 @@ export class UserAdminService {
   }
 
   /**
-   * `controller/user.go:1184` ManageUser's write: `user.Update(false)` for the
+   * ManageUser's write: `user.Update(false)` for the
    * status/role actions, plus `authz.ClearUserAuthorizationInTx` on demote.
    * `Update` revokes browser sessions with `user_security_changed` only when the
    * auth version actually moved; demote revokes again with `admin_demote`.
-   * Returns the role/status written, mirroring Go's `clearUser` response body.
+   * Returns the role/status written, mirroring the original implementation's `clearUser` response body.
    */
   async applyManageUserChange(
     userId: number,
@@ -939,11 +938,11 @@ export class UserAdminService {
       }
       return changed;
     });
-    // Go publishes the committed role/status before revoking sessions, so a
+    // The original implementation publishes the committed role/status before revoking sessions, so a
     // reader that races the revocation already sees the new authorization.
     await publishUserCache(this.main, userId);
     if (clearAuthorization) {
-      // Go's demote branch writes with `UpdateWithTx`, which never revokes; the
+      // The original implementation's demote branch writes with `UpdateWithTx`, which never revokes; the
       // single revocation is the explicit `admin_demote` one after the policy reload.
       await this.bumpAuthzSync();
       await revokeAllUserSessions(this.main, this.engine, userId, 'admin_demote');
@@ -976,9 +975,9 @@ export class UserAdminService {
   }
 
   /**
-   * `model/account_security.go:21` `ChangeUserPassword` — recheck the session,
+   * `ChangeUserPassword` — recheck the session,
    * password state and current password under the user lock, then bump the
-   * auth version. Throws Go's error texts; the controller maps them through
+   * auth version. Throws the original implementation's error texts; the controller maps them through
    * `writeSecurityOperationError`.
    */
   async changeUserPassword(
@@ -1013,7 +1012,7 @@ export class UserAdminService {
     await publishUserCache(this.main, identity.userId);
   }
 
-  /** `controller/user.go` GetAffCode's `user.Update(false)` — aff_code only. */
+  /** GetAffCode's `user.Update(false)` — aff_code only. */
   async ensureAffCode(userId: number): Promise<string> {
     const user = await this.main.user.findFirst({
       where: { id: userId, deleted_at: null },
@@ -1030,7 +1029,7 @@ export class UserAdminService {
   }
 
   /**
-   * `model/user.go:587` `TransferAffQuotaToQuota` — the minimum-transfer check
+   * `TransferAffQuotaToQuota` — the minimum-transfer check
    * runs before the lock, then the row lock re-reads `aff_quota` so a concurrent
    * settlement cannot be overwritten.
    */
@@ -1059,7 +1058,7 @@ export class UserAdminService {
   }
 
   /**
-   * `controller/user_quota.go` ManageUser add_quota → `AdjustUserQuota`.
+   * ManageUser add_quota → `AdjustUserQuota`.
    */
   async adjustUserQuota(
     userId: number,
@@ -1099,7 +1098,7 @@ export class UserAdminService {
       }
       return { userId: user.id, username: user.username, before: current, after };
     });
-    // `model/user_quota_adjustment.go:79`: only the committed difference is
+    // only the committed difference is
     // applied to the cache, so an outstanding relay reservation is not lost. A
     // failure is logged because the database already holds the new balance.
     const delta = adjustment.after - adjustment.before;
@@ -1120,7 +1119,7 @@ export class UserAdminService {
   }
 
   /**
-   * `controller/user.go:955` `user.delete(nil)` for ManageUser delete — bump the
+   * `user.delete(nil)` for ManageUser delete — bump the
    * auth version, drop the user's access tokens, soft-delete the row, then
    * revoke the browser sessions. Returns the revoked access-token count.
    */
@@ -1143,7 +1142,7 @@ export class UserAdminService {
   }
 
   /**
-   * `model/user.go:950` `DeleteUserForSession` — the self-deletion path with the
+   * `DeleteUserForSession` — the self-deletion path with the
    * session validated inside the transaction and the root guard.
    */
   async deleteUserForSession(identity: AuthSessionIdentity): Promise<number> {
@@ -1172,7 +1171,7 @@ export class UserAdminService {
   }
 
   /**
-   * `model/user.go:996` `HardDelete` — bump the auth version, delete access
+   * `HardDelete` — bump the auth version, delete access
    * tokens, purge authentication data, then hard-delete the row.
    */
   async hardDeleteUser(userId: number): Promise<number> {
@@ -1191,7 +1190,7 @@ export class UserAdminService {
       return { revoked: revokedAccessTokens, authVersion: nextAuthVersion };
     });
     // The row is gone, so the cache can only be told the version and dropped;
-    // Go logs each of these because the deletion itself already succeeded.
+    // The original implementation logs each of these because the deletion itself already succeeded.
     try {
       await publishCommittedUserAuthVersion(userId, authVersion);
     } catch (error: unknown) {
@@ -1218,7 +1217,7 @@ export class UserAdminService {
     return revoked;
   }
 
-  /** `model/user.go:907` `ClearBinding`. */
+  /** `ClearBinding`. */
   async clearUserBinding(userId: number, bindingType: string): Promise<void> {
     if (userId === 0) throw new Error('user id is empty');
     const columnMap: Record<string, string> = {
@@ -1240,12 +1239,12 @@ export class UserAdminService {
         });
       }
     });
-    // `model/user.go:943`: the binding columns are cached fields, so the cleared
+    // the binding columns are cached fields, so the cleared
     // row is republished rather than dropped.
     await publishUserCache(this.main, userId);
   }
 
-  /** `controller/custom_oauth.go:436` — bindings joined with provider rows. */
+  /** Bindings joined with provider rows. */
   async userOAuthBindings(userId: number): Promise<Record<string, unknown>[]> {
     const bindings = await this.main.userOAuthBinding.findMany({
       where: { user_id: userId },
@@ -1257,7 +1256,7 @@ export class UserAdminService {
         where: { id: binding.provider_id },
         select: { name: true, slug: true, icon: true },
       });
-      // Go's `continue`: a binding whose provider row is missing is skipped.
+      // The original implementation's `continue`: a binding whose provider row is missing is skipped.
       if (!provider) continue;
       response.push({
         provider_id: binding.provider_id,
@@ -1277,7 +1276,7 @@ export class UserAdminService {
     });
   }
 
-  /** `model/twofa.go:340` `GetTwoFAStats` — default scopes exclude soft-deleted. */
+  /** `GetTwoFAStats` — default scopes exclude soft-deleted. */
   async twoFAStats(): Promise<{ total_users: number; enabled_users: number; enabled_rate: string }> {
     const totalUsers = await this.main.user.count({ where: { deleted_at: null } });
     const enabledUsers = await this.main.twoFA.count({
@@ -1291,7 +1290,7 @@ export class UserAdminService {
     };
   }
 
-  /** `model/twofa.go:239` `DisableTwoFAWithAuthVersion`. */
+  /** `DisableTwoFAWithAuthVersion`. */
   async disableTwoFA(userId: number): Promise<void> {
     await this.main.$transaction(async (tx) => {
       await lockForUpdate(tx, this.engine, 'users', 'id = ?', [userId]);
@@ -1310,7 +1309,7 @@ export class UserAdminService {
   }
 
   /**
-   * `model/topup.go:450` `ManualCompleteTopUp(tradeNo, callerIp)` — row-locked,
+   * `ManualCompleteTopUp(tradeNo, callerIp)` — row-locked,
    * idempotent for already-successful orders, quota computed from Money (Stripe)
    * or Amount × QuotaPerUnit with the strict wallet bound, then the top-up log.
    */
@@ -1365,7 +1364,7 @@ export class UserAdminService {
   }
 
   /**
-   * `controller/group.go:26` `GetUserGroups` data — the usable-groups map with
+   * `GetUserGroups` data — the usable-groups map with
    * per-group ratio and description, plus the `auto` group.
    */
   async userGroups(userId: number): Promise<Record<string, { ratio: number | string; desc: string }>> {
@@ -1397,7 +1396,7 @@ export class UserAdminService {
     return data;
   }
 
-  /** `controller/user.go` GetUserModels data — distinct enabled models per group. */
+  /** GetUserModels data — distinct enabled models per group. */
   async userModels(userId: number, groupFilter: string): Promise<string[]> {
     const settings = await loadGroupSettings(this.main);
     const user = await this.main.user.findFirst({
@@ -1435,10 +1434,10 @@ export class UserAdminService {
     return models;
   }
 
-  /** `model/user.go:185` `UpdateUserSetting` — replace the setting column. */
+  /** `UpdateUserSetting` — replace the setting column. */
   async updateUserSetting(userId: number, setting: string): Promise<void> {
     await this.main.user.updateMany({ where: { id: userId }, data: { setting } });
-    // `model/user.go:197`: the setting column is part of the signed snapshot.
+    // the setting column is part of the signed snapshot.
     await publishUserCache(this.main, userId);
   }
 }

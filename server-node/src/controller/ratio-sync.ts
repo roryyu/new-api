@@ -5,8 +5,8 @@ import { RootAuthGuard } from '../middleware/dashboard-auth.guard';
 import { RatioSyncService } from '../service/ratio-sync';
 
 /**
- * `controller/ratio_sync.go`'s two routes under the root-auth group of
- * `router/api-router.go`. Fetching only previews upstream prices; nothing here
+ * Two routes under the root-auth group of
+ *. Fetching only previews upstream prices; nothing here
  * writes settings.
  */
 @Controller('api/ratio_sync')

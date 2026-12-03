@@ -1,5 +1,5 @@
 /**
- * `relaykit/dto/realtime.go` — the OpenAI Realtime API event envelope.
+ * The OpenAI Realtime API event envelope.
  *
  * These are protocol data rather than billing data: the gateway forwards the
  * event bytes it read, and only the counts below feed token estimation. The wire
@@ -69,7 +69,7 @@ export interface RealtimeSession {
   input_audio_format: string;
   output_audio_format: string;
   input_audio_transcription: InputAudioTranscription;
-  /** `any` in Go: either a string mode or an object turn-detection config. */
+  /** `any`: either a string mode or an object turn-detection config. */
   turn_detection?: unknown;
   tools: RealTimeTool[];
   tool_choice: string;
@@ -86,7 +86,7 @@ export interface RealTimeTool {
   type: string;
   name: string;
   description: string;
-  /** `any` in Go. */
+  /** `any`. */
   parameters?: unknown;
 }
 
@@ -98,7 +98,7 @@ export interface RealtimeItem {
   role: string;
   content: RealtimeContent[];
   name?: string;
-  /** `any` in Go. */
+  /** `any`. */
   tool_calls?: unknown;
   call_id?: string;
 }

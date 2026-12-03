@@ -17,17 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `middleware/auth.go:459` `TokenAuthReadOnly` — the relaxed gate in
+ * `TokenAuthReadOnly` — the relaxed gate in
  * front of the read-only endpoints that a relay API key may call: `GET
- * /api/log/token` (`router/api-router.go:371`) and `GET /api/usage/token/`
- * (`router/api-router.go:207`).
+ * /api/log/token` and `GET /api/usage/token/`
  *
  * The gate is deliberately weaker than `TokenAuth()`: an expired or exhausted
  * token still reads its own history, and only an explicitly disabled token, a
  * banned owner or a client IP outside the token's allowlist is refused. On
- * success it publishes the same three context keys Go writes — `id`, `token_id`
- * and `token_key` — so a handler reads the caller exactly the way the Go
- * handler does. `role` stays unset: Go never sets it here.
+ * success it publishes the same three context keys the original implementation writes — `id`, `token_id`
+ * and `token_key` — so a handler reads the caller exactly the way the original implementation
+ * handler does. `role` stays unset: the original implementation never sets it here.
  *
  * Nothing in this file logs a key. The token value is looked up and discarded.
  */
@@ -67,7 +66,7 @@ interface TokenKeyRow {
 }
 
 /**
- * `middleware.TokenAuthReadOnly`. A denied request gets Go's status and
+ * `middleware.TokenAuthReadOnly`. A denied request gets the original implementation's status and
  * translated message and the returned handler never calls `next()`.
  */
 export function createTokenAuthReadOnly(

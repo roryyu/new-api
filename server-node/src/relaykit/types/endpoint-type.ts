@@ -1,5 +1,5 @@
 /**
- * `relaykit/types/endpoint_type.go` and `relay_format.go` — the names of the
+ * And — the names of the
  * API surfaces a channel can serve and the protocol a request arrived in.
  *
  * An endpoint type is what the pricing and routing tables key on
@@ -27,7 +27,7 @@ export const EndpointType = {
 export type EndpointType = (typeof EndpointType)[keyof typeof EndpointType];
 
 /**
- * `types.FinishReason*` — shared by the OpenAI-compatible response formats. Go
+ * `types.FinishReason*` — shared by the OpenAI-compatible response formats. The original implementation
  * declares them as vars because converters take their address for `*string`
  * fields; taking a field's address has no meaning here, so they are constants.
  */

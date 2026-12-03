@@ -1,8 +1,8 @@
 /**
- * Port of `service/auth_session.go`: the browser session a dashboard login
+ * The browser session a dashboard login
  * leaves behind, and every way it is later spent, rotated, advanced or revoked.
  *
- * The shape the console sees is fixed by Go and carried over verbatim — the
+ * The shape the console sees is fixed by the original implementation and carried over verbatim — the
  * error messages, the `AUTH_*` codes with their statuses, the cookie names, and
  * the fact that a refresh hands back a whole new access token rather than
  * extending the old one.
@@ -93,15 +93,14 @@ import {
 
 export { AuthTokenInvalidError } from './auth-token';
 
-/** `service/auth_session.go:16-23`. */
 export const REFRESH_COOKIE_NAME = 'new_api_refresh';
 export const SESSION_HINT_COOKIE_NAME = 'new_api_has_session';
 export const SESSION_HINT_COOKIE_VALUE = '1';
 
-/** `service/auth_session.go:352`, the expiry a cleared cookie carries. */
+/** The expiry a cleared cookie carries. */
 const EPOCH_COOKIE = new Date(1000);
 
-/** `service/auth_session.go:26-31`, the five plain sentinel errors Go declares. */
+/** The five plain sentinel errors the original implementation declares. */
 export class AuthSessionError extends Error {
   constructor(message: string, name: string) {
     super(message);
@@ -139,7 +138,7 @@ export class RefreshRaceError extends AuthSessionError {
   }
 }
 
-/** `service/auth_session.go:33-42` `LoginSessionView`. */
+/** `LoginSessionView`. */
 export interface LoginSessionView {
   sid: string;
   current: boolean;
@@ -152,9 +151,9 @@ export interface LoginSessionView {
 }
 
 /**
- * `service/auth_session.go:44-50` `AuthBundle`.
+ * `AuthBundle`.
  *
- * `refreshToken` is the credential the browser keeps, and Go tags it
+ * `refreshToken` is the credential the browser keeps, and the original implementation tags it
  * `json:"-"`. The port reproduces that with a non-enumerable property, so a
  * response body serialized from this object cannot carry it: only the code that
  * names the property reads it, which is `writeRefreshCookie` and the login
@@ -194,7 +193,7 @@ export class AuthSessionService {
     return this.database.mainSource.engine;
   }
 
-  /** `service/auth_session.go:52` `CreateLoginSession`. */
+  /** `CreateLoginSession`. */
   createLoginSession(
     userId: number,
     loginMethod: string,
@@ -204,7 +203,7 @@ export class AuthSessionService {
   }
 
   /**
-   * `service/auth_session.go:56` `CreateLoginSessionAtAuthVersion`. A ceremony
+   * `CreateLoginSessionAtAuthVersion`. A ceremony
    * that already proved the credential states the version it proved it at; if
    * the account moved since, the session is not issued at all.
    */
@@ -244,7 +243,7 @@ export class AuthSessionService {
   }
 
   /**
-   * `service/auth_session.go:63` `createLoginSession`. The account lock, both
+   * `createLoginSession`. The account lock, both
    * checks and the insert share one transaction, so a refused login leaves no
    * row and concurrent logins cannot over-issue. SQLite has no row lock; its
    * adapter serializes transactions on the connection, and a conflicting write
@@ -288,13 +287,13 @@ export class AuthSessionService {
         userAuthVersion: user.authVersion,
       });
     });
-    // `model/user_session.go:136-140`: publish the snapshot only after the row commits.
+    // publish the snapshot only after the row commits.
     await publishCreatedUserSession(this.database.main, session);
 
     const bundle = await this.issueAuthBundle(session, prepared.rawRefreshToken, true).catch(
       async (error: unknown) => {
         // A session that cannot be given a token is dead weight: revoke it, then
-        // report the failure, as Go does.
+        // report the failure, as the original implementation does.
         await revokeUserSession(this.database.main, this.engine, userId, prepared.input.sid, 'token_issue_failed');
         throw error;
       },
@@ -303,7 +302,7 @@ export class AuthSessionService {
   }
 
   /**
-   * `service/auth_session.go:130` `ValidateLoginSession`, the check behind every
+   * `ValidateLoginSession`, the check behind every
    * authenticated console request.
    *
    * The row is read through the same predicate the gateway uses, and then the
@@ -339,7 +338,7 @@ export class AuthSessionService {
   }
 
   /**
-   * `service/auth_session.go:154` `ValidateStepUpIdentity`: proof that whatever
+   * `ValidateStepUpIdentity`: proof that whatever
    * is asking for a sensitive change is still live, by browser session or by a
    * scoped access token.
    */
@@ -352,7 +351,7 @@ export class AuthSessionService {
   }
 
   /**
-   * `service/auth_session.go:164` `ValidateSessionReference`, for a callback that
+   * `ValidateSessionReference`, for a callback that
    * carries no access token and names a session the server already knows about.
    * The identity is assembled from the stored row and then validated by the same
    * function every other path uses, so this cannot authorise what a token could
@@ -372,7 +371,7 @@ export class AuthSessionService {
   }
 
   /**
-   * `service/auth_session.go:189` `AdvanceCurrentSessionSecurity`: raise the
+   * `AdvanceCurrentSessionSecurity`: raise the
    * account's auth version, keep only this browser session alive at a new
    * session version, and hand back a replacement access token.
    */
@@ -389,7 +388,7 @@ export class AuthSessionService {
   }
 
   /**
-   * `service/auth_session.go:200` `AdvanceCurrentSessionToUserVersion`, for a
+   * `AdvanceCurrentSessionToUserVersion`, for a
    * change that bumped the auth version inside its own transaction (a password
    * change). The version is read from the account rather than invented, and a
    * move that is not actually forward is refused.
@@ -405,7 +404,7 @@ export class AuthSessionService {
     return this.advanceCurrentSessionToVersion(identity, user.authVersion, reason);
   }
 
-  /** `service/auth_session.go:211` `advanceCurrentSessionToVersion`. */
+  /** `advanceCurrentSessionToVersion`. */
   private async advanceCurrentSessionToVersion(
     identity: AuthSessionIdentity,
     nextUserAuthVersion: number,
@@ -431,9 +430,9 @@ export class AuthSessionService {
   }
 
   /**
-   * `service/auth_session.go:234` `RefreshLoginSession`.
+   * `RefreshLoginSession`.
    *
-   * Go reads the account twice — once through the cache and once through
+   * The original implementation reads the account twice — once through the cache and once through
    * `GetSelfUserById` — before rotation. This port has no cache, but retains both
    * projections so the validated full user is the exact one the response needs.
    */
@@ -523,7 +522,7 @@ export class AuthSessionService {
   }
 
   /**
-   * `service/auth_session.go:296` `RevokeByRefreshToken`: logout for a client
+   * `RevokeByRefreshToken`: logout for a client
    * that has only the HttpOnly cookie. A token that cannot be parsed revokes
    * nothing and reports success, because the caller wanted that session gone.
    */
@@ -547,13 +546,13 @@ export class AuthSessionService {
     );
   }
 
-  /** `service/auth_session.go:308` `RefreshTokenSID`. */
+  /** `RefreshTokenSID`. */
   refreshTokenSID(rawRefreshToken: string): { sid: string; ok: boolean } {
     const parts = splitRefreshToken(rawRefreshToken);
     return parts ? { sid: parts.sid, ok: true } : { sid: '', ok: false };
   }
 
-  /** `service/auth_session.go:313` `ListLoginSessions`. */
+  /** `ListLoginSessions`. */
   async listLoginSessions(userId: number, currentSID: string): Promise<LoginSessionView[]> {
     const now = Math.floor(Date.now() / 1000);
     const sessions = await listActiveUserSessions(this.database.main, userId, currentSID, now);
@@ -561,7 +560,7 @@ export class AuthSessionService {
   }
 
   /**
-   * `service/auth_session.go:325` `WriteRefreshCookie`, plus the hint cookie.
+   * `WriteRefreshCookie`, plus the hint cookie.
    * The expiry rides the session's own deadline when the row is readable, so a
    * session revoked early is not kept in the browser until the default TTL.
    */
@@ -579,14 +578,14 @@ export class AuthSessionService {
     this.writeSessionHintCookie(res, maxAge, expiresAt);
   }
 
-  /** `service/auth_session.go:346` `ClearRefreshCookie`. */
+  /** `ClearRefreshCookie`. */
   clearRefreshCookie(res: Response): void {
     res.cookie(REFRESH_COOKIE_NAME, '', this.cookieOptions(-1, EPOCH_COOKIE, true));
     this.clearSessionHintCookie(res);
   }
 
   /**
-   * `service/auth_session.go:377` `writeSessionHintCookie`: a script-readable
+   * `writeSessionHintCookie`: a script-readable
    * marker with the refresh cookie's lifetime, so a cold page load can tell that
    * no login exists without spending a POST that is guaranteed to 401.
    *
@@ -619,7 +618,7 @@ export class AuthSessionService {
     };
   }
 
-  /** `service/auth_session.go:403` `issueAuthBundle`. */
+  /** `issueAuthBundle`. */
   async issueAuthBundle(
     session: UserSessionRecord,
     rawRefreshToken: string,
@@ -649,7 +648,7 @@ export class AuthSessionService {
 }
 
 /**
- * `service/auth_session.go:436` `splitRefreshToken`: `<uuid>.<secret>`, with no
+ * `splitRefreshToken`: `<uuid>.<secret>`, with no
  * second dot in the secret. The id must parse as a UUID, which is what stops an
  * attacker picking a session id out of another format.
  */
@@ -662,7 +661,7 @@ function splitRefreshToken(raw: string): { sid: string; secret: string } | null 
   return { sid, secret };
 }
 
-/** Go's `uuid.Parse` accepts the 36-character dashed and 32-character flat forms. */
+/** The original implementation's `uuid.Parse` accepts the 36-character dashed and 32-character flat forms. */
 function isUuid(value: string): boolean {
   return /^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}$/.test(
     value,
@@ -670,7 +669,7 @@ function isUuid(value: string): boolean {
 }
 
 /**
- * `service/auth_session.go:447` `hashRefreshSecret`: the only form of the
+ * `hashRefreshSecret`: the only form of the
  * browser's secret that reaches storage.
  */
 function hashRefreshSecret(secret: string): string {
@@ -678,7 +677,7 @@ function hashRefreshSecret(secret: string): string {
 }
 
 /**
- * `service/auth_session.go:451` `deriveNextRefreshSecret`: a deterministic chain
+ * `deriveNextRefreshSecret`: a deterministic chain
  * rather than a fresh draw, so only the compare-and-swap winner can name the
  * successor stored for the presented secret.
  */
@@ -687,7 +686,7 @@ function deriveNextRefreshSecret(sid: string, currentSecret: string): string {
 }
 
 /**
- * `service/auth_session.go:455` `truncateAuthMetadata`. Go truncates by bytes and
+ * `truncateAuthMetadata`. The original implementation truncates by bytes and
  * this truncates by characters, so a non-ASCII user agent can be cut at a
  * different point; nothing reads these columns back as anything but text.
  */
@@ -696,7 +695,7 @@ function truncateAuthMetadata(value: string, max: number): string {
   return trimmed.length <= max ? trimmed : trimmed.slice(0, max);
 }
 
-/** `service/auth_session.go:423` `sessionView`. */
+/** `sessionView`. */
 function sessionView(session: UserSessionRecord, current: boolean): LoginSessionView {
   return {
     sid: session.sid,
@@ -711,12 +710,12 @@ function sessionView(session: UserSessionRecord, current: boolean): LoginSession
 }
 
 /**
- * `service/auth_session.go:463` `authSessionErrorCode`: the status and machine
+ * `authSessionErrorCode`: the status and machine
  * code the console maps each failure onto. The message a client receives is
  * derived from the code, never from the error text, so nothing about the stored
  * digest or the reason an account was revoked leaks into a response.
  *
- * The table is Go's, including what it leaves out: a `model.ErrUserSessionInactive`
+ * The table is the original implementation's, including what it leaves out: a `model.ErrUserSessionInactive`
  * or a missing row is not listed, so a stale session reaching one of the advance
  * paths surfaces as a 500 rather than a 401. Anything this port mapped
  * differently would change what an operator sees on a misbehaving client.
@@ -743,7 +742,7 @@ export function authSessionErrorCode(error: unknown): { status: number; code: st
 }
 
 /**
- * `service/auth_session.go:490` `FormatAuthError`, the audit line. Go formats the
+ * `FormatAuthError`, the audit line. The original implementation formats the
  * sentinel error text only; none of those messages ever contains a secret, and
  * this port keeps that property by passing no value other than the error.
  */

@@ -1,13 +1,12 @@
 /**
  * The `common` crypto helpers the gateway calls by name, ported from
- * `common/crypto.go` and `common/hash.go`.
  *
  * `generateHMACWithKey` is the primitive behind every auth signing key
- * (`service/auth_token.go`) and every webhook signature; `sha256Raw` is the one
- * behind the login-encryption key id (`common/password_crypto.go`).
+ * and every webhook signature; `sha256Raw` is the one
+ * behind the login-encryption key id.
  * `validatePasswordAndHash` is the dual-format reader: an Argon2id row is
  * recognized by its prefix and everything else is bcrypt, which is what lets a
- * database written by the Go gateway keep authenticating during a staged rollout.
+ * database written by the original implementation gateway keep authenticating during a staged rollout.
  */
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -17,7 +16,7 @@ import { validateBcryptPassword, validateBcryptPasswordSync } from './bcrypt';
 
 export { password2Hash, password2HashSync } from './bcrypt';
 
-/** `common.CryptoSecret` — the secret `generateHMAC` uses (`common/init.go:64`). */
+/** `common.CryptoSecret` — the secret `generateHMAC` uses. */
 export const cryptoSecret = { value: '' };
 
 /** `common.Sha256Raw` — the raw 32-byte SHA-256 digest. */
@@ -36,14 +35,14 @@ export function generateHMACWithKey(key: Uint8Array, data: string): string {
 }
 
 /**
- * `common.keyChars` (`common/utils.go:204`), the alphabet of every generated
+ * `common.keyChars`, the alphabet of every generated
  * credential the gateway hands out.
  */
 const KEY_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /**
- * `common.GenerateRandomCharsKey` (`common/utils.go:206`): `length` characters
- * drawn from `KEY_CHARS`. Go takes each character from `crand.Int(reader, 62)`,
+ * `common.GenerateRandomCharsKey`: `length` characters
+ * drawn from `KEY_CHARS`. The original implementation takes each character from `crand.Int(reader, 62)`,
  * which rejects the values that would bias the modulo; the rejection limit here
  * is the same idea — 248 is the largest multiple of 62 a byte can hold, so bytes
  * at or above it are redrawn and the remaining distribution is exactly uniform.

@@ -1,7 +1,7 @@
 /**
- * Tests for `openai-compaction.ts`, port of `relaykit/dto/openai_compaction.go`.
+ * Tests for `openai-compaction.ts`,.
  *
- * `relay/channel/openai/relay_responses_compact.go:19-46` is the only reader of
+ * is the only reader of
  * this envelope and it does two things with it: stop and forward the status when
  * `GetOpenAIError()` reports a typed error, and copy `usage.input_tokens`,
  * `output_tokens`, `total_tokens` plus `input_tokens_details.cached_tokens` and
@@ -36,7 +36,7 @@ describe('OpenAIResponsesCompactionResponse.created_at', () => {
     ['a signed string', '-5', -5],
     ['a plus-signed string', '+5', 5],
   ] as [string, unknown, number][])('reads %s through IntValue', (_name, value, want) => {
-    // Go: values.go:34-55 tries int, then float64 truncated by int(f), then
+    // The original implementation: tries int, then float64 truncated by int(f), then
     // strconv.Atoi on a string.
     expect(compact({ created_at: value }).created_at).toBe(want);
   });
@@ -51,7 +51,7 @@ describe('OpenAIResponsesCompactionResponse.created_at', () => {
     ['a decimal string', '1.5'],
     ['an out-of-range string', '99999999999999999999'],
   ] as [string, unknown][])('leaves the timestamp at zero for %s instead of throwing', (_name, value) => {
-    // Go: IntValue.UnmarshalJSON returns an error but encoding/json has already
+    // The original implementation: IntValue.UnmarshalJSON returns an error but encoding/json has already
     // left the int untouched, and the handler ignores created_at entirely — so
     // a body with an unreadable timestamp must still reach the client with its
     // usage billed rather than fail inside the DTO.
@@ -59,12 +59,12 @@ describe('OpenAIResponsesCompactionResponse.created_at', () => {
   });
 
   it('truncates toward zero rather than rounding', () => {
-    // Go: IntValue(int(f)) at values.go:42 is C-style truncation.
+    // The original implementation: IntValue(int(f)) at is C-style truncation.
     expect(compact({ created_at: -42.9 }).created_at).toBe(-42);
   });
 
   it('takes id and object as strings only', () => {
-    // Go: plain string fields (openai_compaction.go:10-11); a number or null
+    // The original implementation: plain string fields; a number or null
     // leaves the empty string.
     const response = compact({ id: 7, object: null });
     expect(response.id).toBe('');
@@ -77,11 +77,10 @@ describe('getResponsesCompactionOpenAiError', () => {
     ['absent', undefined],
     ['null', null],
   ] as [string, unknown][])('reports no error for an error member that is %s', (_name, value) => {
-    // Go: openai_compaction.go:18-20 hands the `any` field to GetOpenAIError,
-    // which returns nil for an untyped nil (openai_response.go:637-639). A JSON
-    // null decodes into exactly that nil, so "error": null must not be treated
-    // as a failure — relay_responses_compact.go:27 checks `oaiError.Type != ""`
-    // before forwarding the status.
+    // Hands the `any` field to GetOpenAIError, which returns nil for an untyped
+    // nil. A JSON null decodes into exactly that nil, so "error": null must not
+    // be treated as a failure — checks `oaiError.Type!= ""` before forwarding
+    // the status.
     expect(getResponsesCompactionOpenAiError(compact({ error: value }))).toBeNull();
   });
 
@@ -89,12 +88,12 @@ describe('getResponsesCompactionOpenAiError', () => {
     ['zero', 0],
     ['the empty string', ''],
     ['false', false],
-  ] as [string, unknown][])('still reports an error when the member is %s, because a non-nil any is never nil in Go', (_name, value) => {
+  ] as [string, unknown][])('still reports an error when the member is %s, because a non-nil any is never nil', (_name, value) => {
     expect(getResponsesCompactionOpenAiError(compact({ error: value }))).not.toBeNull();
   });
 
   it('reads each member of an error object only when it fits, and copies code whatever its type', () => {
-    // Go: the map[string]any case at openai_response.go:646-661 — param stays
+    // The original implementation: the map[string]any case at — param stays
     // empty when it is null rather than a string, and a present code is copied
     // as-is, including null.
     const response = compact({
@@ -120,7 +119,7 @@ describe('getResponsesCompactionOpenAiError', () => {
     ['true', true, { message: 'true', type: 'unknown_error', param: '', code: '' }],
     ['an array', ['a', 'b'], { message: '[a b]', type: 'unknown_error', param: '', code: '' }],
   ] as [string, unknown, OpenAiError][])('reads %s as its own text', (_name, value, want) => {
-    // Go: the string case (openai_response.go:662-667) types it "error", the
+    // The original implementation: the string case types it "error", the
     // default case (lines 668-673) formats the value with %v and types it
     // "unknown_error".
     expect(getResponsesCompactionOpenAiError(compact({ error: value }))).toEqual(want);
@@ -129,8 +128,8 @@ describe('getResponsesCompactionOpenAiError', () => {
 
 describe('the compaction envelope the handler bills from', () => {
   it('keeps output exactly as the provider sent it', () => {
-    // Go: Output is json.RawMessage (openai_compaction.go:13) and
-    // relay_responses_compact.go:30 copies the original body to the client, so
+    // The original implementation: Output is json.RawMessage and
+    // copies the original body to the client, so
     // nothing here may reshape or drop part of it. An explicit null is raw
     // bytes, not an absent member.
     const output = [{ type: 'compaction', content: 'summary', tokens: 3 }];
@@ -142,8 +141,8 @@ describe('the compaction envelope the handler bills from', () => {
   it.each([
     ['absent', undefined],
     ['null', null],
-  ] as [string, unknown][])('leaves usage unset when it is %s, which Go bills as all zeros', (_name, value) => {
-    // Go: Usage is *Usage (openai_compaction.go:14); relay_responses_compact.go:34
+  ] as [string, unknown][])('leaves usage unset when it is %s, which is billed as all zeros', (_name, value) => {
+    // The original implementation: Usage is *Usage;
     // only copies fields when the pointer is non-nil, so the returned dto.Usage
     // stays zero and no token cost lands.
     const response = compact(value === undefined ? {} : { usage: value });
@@ -152,7 +151,7 @@ describe('the compaction envelope the handler bills from', () => {
   });
 
   it('carries the Responses counts and cache details the handler copies into the settled usage', () => {
-    // Go: relay_responses_compact.go:35-45 reads InputTokens, OutputTokens,
+    // The original implementation: reads InputTokens, OutputTokens,
     // TotalTokens and InputTokensDetails.CachedTokens / CacheWriteTokens off
     // the decoded *dto.Usage. The envelope holds that pointer as-is, so the
     // wire keys input_tokens, output_tokens, total_tokens and
@@ -182,7 +181,7 @@ describe('the compaction envelope the handler bills from', () => {
     const details = WIRE_USAGE.inputTokensDetails as InputTokenDetails;
     expect(details.cachedTokens).toBe(900);
     // The cache-write count is what the cache-creation price multiplies, taken
-    // as the largest of the three reported forms (openai_response.go:372-376).
+    // as the largest of the three reported forms.
     expect(cacheCreationTokensTotal(details)).toBe(300);
   });
 });

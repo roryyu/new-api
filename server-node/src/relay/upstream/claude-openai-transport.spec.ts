@@ -66,8 +66,8 @@ describe('ClaudeOpenAIUpstreamService', () => {
     const [url, init] = fetchSpy.mock.calls[0];
     expect(url).toBe('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions');
     const headers = new Headers(init?.headers);
-    // Go applies the channel header override after the adaptor's auth header
-    // (relay/channel/api_request.go DoApiRequest), so the override wins.
+    // The original implementation applies the channel header override after the adaptor's auth header
+    // ( DoApiRequest), so the override wins.
     expect(headers.get('authorization')).toBe('Bearer overridden');
     expect(headers.get('x-dashscope-plugin')).toBe('orders');
     expect(headers.get('x-dashscope-sse')).toBeNull();
@@ -132,7 +132,7 @@ describe('ClaudeOpenAIUpstreamService', () => {
     });
   });
 
-  it('uses the Go non-streaming fallback without charging tool names as text', async () => {
+  it('uses the original implementation non-streaming fallback without charging tool names as text', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({
       choices: [{
         finish_reason: 'tool_calls',

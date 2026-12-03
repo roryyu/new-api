@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 /**
- * The user two-factor (TOTP) management routes of `router/api-router.go:138-142`
+ * The user two-factor (TOTP) management routes of
  * and `:171-172`, with their Gin gates spelled where the routes are declared.
  *
  * `selfRoute.Use(DisableCache(), UserAuth())` covers the five self-service
@@ -26,11 +26,11 @@ For commercial licensing, please contact support@quantumnous.com
  * `UserCriticalRateLimit("security-verification")`, exactly the chain
  * `auth.module.ts` applies to the step-up Passkey ceremonies. The admin pair
  * runs under `adminRoute.Use(AdminAuth())`, which carries its own authentication
- * and role floor and no cache header, as in Go.
+ * and role floor and no cache header, as.
  *
  * The step-up proof each handler needs (`2fa/setup`, `2fa/disable`,
  * `2fa/backup_codes` and the admin reset) is consumed inside the handlers, where
- * Go's `middleware.RequireSecurityProof` is called, so a route table alone cannot
+ * The original implementation's `middleware.RequireSecurityProof` is called, so a route table alone cannot
  * show it. This module must be added to `AppModule`'s imports to take effect.
  */
 

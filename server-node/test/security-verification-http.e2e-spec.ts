@@ -384,7 +384,7 @@ function describeVerification(label: string, getFixture: () => Fixture | null): 
       expect(reply.headers['cache-control']).toBe('no-store');
     });
 
-    it('matches Go canonical context hashes independently of the port signer', async () => {
+    it('matches the original canonical context hashes independently of the port signer', async () => {
       const vectors: { scope: string; context: unknown; normalized: unknown }[] = [
         { scope: VERIFICATION_SCOPE_PASSKEY_DELETE, context: undefined, normalized: {} },
         { scope: VERIFICATION_SCOPE_CHANNEL_KEY_READ, context: { channel_id: 7 }, normalized: { channel_id: 7 } },
@@ -627,7 +627,7 @@ function describeVerification(label: string, getFixture: () => Fixture | null): 
       expect(reply.body.data.methods[0].reason).toBe('The telegram OAuth provider name is reserved. Ask your administrator to rename the conflicting custom provider.');
     });
 
-    it('issues a password proof with Go-compatible claims and no reusable database token', async () => {
+    it('issues a password proof with original-compatible claims and no reusable database token', async () => {
       const signed = await signedIn('password-proof', { role: ROLE_ADMIN_USER });
       const proof = await issue(signed, VERIFICATION_SCOPE_ADMIN_USER_CREATE, { role: ROLE_ADMIN_USER });
       expect(proof.method).toBe('password');
@@ -885,7 +885,7 @@ function describeVerification(label: string, getFixture: () => Fixture | null): 
     it('fails closed for PAT-backed step-up identities', async () => {
       const signed = await signedIn('pat-fence');
       const patIdentity = { ...signed.identity, sessionId: `pat:${signed.userId}` };
-      // `model/user_access_token.go:267` reports every mismatch of a `pat:` shaped
+      // The gateway reports every mismatch of a `pat:` shaped
       // session id as an inactive session, so the fence closes with that error
       // rather than the login-session one.
       await expect(fx().security.completeSecurityVerification(

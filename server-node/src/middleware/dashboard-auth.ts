@@ -55,7 +55,7 @@ const ACCESS_TOKEN_IDENTITY_KEY = 'access_token_identity';
 const ACCESS_TOKEN_LOOKUP_KEY = 'access_token_lookup';
 const ACCESS_TOKEN_AUDIT_PARAMS_KEY = 'access_token_audit_params';
 
-/** `middleware/auth.go:360` — the value of the `Auth-Version` response header. */
+/** The value of the `Auth-Version` response header. */
 export const AUTH_VERSION_VALUE = '864b7076dbcd0a3c01b5520316720ebf';
 
 export function getAuthIdentity(res: Response): AuthSessionIdentity | null {
@@ -139,9 +139,9 @@ export async function classifyDashboardCredential(
       ? cached as AccessTokenLookup
       : await accessTokens.lookup(raw);
   } catch (error) {
-    // Go records a lookup failure in `accessTokenLookup.err` instead of aborting,
+    // The original implementation records a lookup failure in `accessTokenLookup.err` instead of aborting,
     // so it always reaches `writeDashboardAuthError`; a rejected promise here would
-    // answer a retired legacy token with 500 rather than Go's 401.
+    // answer a retired legacy token with 500 rather than the original implementation's 401.
     return { kind: 'unmatched', user: null, identity: null, lookup: null, error };
   }
   res.locals[ACCESS_TOKEN_LOOKUP_KEY] = lookup;
@@ -193,7 +193,7 @@ export function writeDashboardAuthError(res: Response, error: unknown): void {
     return;
   }
   if (error instanceof LoginSessionRevokedError || error instanceof UserNotFoundError || error instanceof UserSessionNotFoundError) {
-    // Go maps `gorm.ErrRecordNotFound` to revoked, and a deleted session row reaches it unchanged.
+    // The original implementation maps a not-found error to revoked, and a deleted session row reaches it unchanged.
     abortWithWebMessage(res, 401, 'AUTH_SESSION_REVOKED', newMessage('Unauthorized, not logged in and no access token provided'));
     return;
   }
@@ -218,7 +218,7 @@ export async function authHelper(
   // Express matched this gate's parameterised pattern on URL shape alone, so a
   // static sibling route (which Gin would have preferred) is still in play. That
   // route declares its own chain, and this gate must not even authenticate for
-  // it: Go's `userRoute.GET("/groups")` carries no auth middleware at all, so an
+  // it: the original implementation's `userRoute.GET("/groups")` carries no auth middleware at all, so an
   // anonymous request here must reach the handler untouched.
   if (ownsRoute !== undefined && !ownsRoute(req)) {
     next();
@@ -249,7 +249,7 @@ export async function authHelper(
   }
   setDashboardAuthContext(res, user, result.identity!, useAccessToken);
   if (useAccessToken) await setAccessTokenContext(accessTokens, res, result.lookup!);
-  // `middleware/auth.go:88` — admin/root writes get the audit fallback from the
+  // admin/root writes get the audit fallback from the
   // authentication chain itself, so a new privileged route is traced without wiring.
   if (adminAudit !== undefined && minRole >= ROLE_ADMIN_USER) {
     adminAudit(req, res, next);

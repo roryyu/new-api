@@ -1,7 +1,7 @@
 /**
  * AST and parser for the billing expression language.
  *
- * The Go gateway evaluates stored expressions with expr-lang/expr. This port
+ * The original implementation gateway evaluates stored expressions with expr-lang/expr. This port
  * implements the subset that billing expressions actually use, with the same
  * precedence, associativity, and short-circuit behaviour, because request-rule
  * tracing depends on the shape of the syntax tree rather than on the text.
@@ -161,7 +161,7 @@ function unquoteString(literal: string): string {
 
 /**
  * Precedence climbing table mirroring expr-lang: `?:` is the loosest operator,
- * `&&`/`||` and comparisons follow the Go parser, `^`/`**` is right
+ * `&&`/`||` and comparisons follow the original implementation parser, `^`/`**` is right
  * associative, and member/call/index bind tightest.
  */
 const BINARY_PRECEDENCE: Record<string, number> = {

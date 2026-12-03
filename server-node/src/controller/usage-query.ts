@@ -1,9 +1,9 @@
 /**
- * `GET /api/usage/token/` — `middleware/auth.go:459` `TokenAuthReadOnly` plus
- * `controller/token.go:231` `GetTokenUsage`. Go runs them as two chained
+ * `GET /api/usage/token/` — `TokenAuthReadOnly` plus
+ * `GetTokenUsage`. The original implementation runs them as two chained
  * handlers on `usageRoute` (`CORS + CriticalRateLimit` then the token group);
  * here the gate is the shared `middleware/token-auth-read-only` handler mounted
- * in `PublicInfoModule` in Go's order, and this file holds the controller body
+ * in `PublicInfoModule` in the original implementation's order, and this file holds the controller body
  * with the same status codes and message keys.
  */
 
@@ -38,7 +38,7 @@ export class UsageQueryController {
 
   @Get()
   async getTokenUsage(@Req() req: Request, @Res() res: Response): Promise<void> {
-    // A relay token has no user settings row of its own; Go reads only the
+    // A relay token has no user settings row of its own; the original implementation reads only the
     // middleware language and Accept-Language here.
     const lang = statedLang({ userSettingLoaded: false, acceptLanguage: req.headers['accept-language'] as string | undefined });
     await this.renderTokenUsage(lang, req, res);

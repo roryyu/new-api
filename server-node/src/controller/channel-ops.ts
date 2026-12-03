@@ -1,8 +1,6 @@
 /**
- * router/channel-router.go's channel-ops group — vLLM/SGLang status probes,
- * Codex credential refresh and wham usage reads, and the Ollama model
- * management routes (controller/channel_inference.go, controller/codex_usage.go,
- * controller/channel.go's Ollama handlers).
+ * The channel-ops group — vLLM/SGLang status probes, Codex credential refresh
+ * and wham usage reads, and the Ollama model management routes.
  */
 
 import { Controller, Delete, Get, Param, Post, Req, Res, UseGuards } from '@nestjs/common';

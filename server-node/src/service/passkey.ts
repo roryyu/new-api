@@ -784,7 +784,7 @@ export class PasskeyService {
       }
       const authData = parseAuthenticatorData(decodeBase64URL(response.authenticatorData as string));
       return {
-        // Go binds by rawId; id is not an additional credential selector.
+        // The original implementation binds by rawId; id is not an additional credential selector.
         response: {
           id: rawIDText,
           rawId: rawIDText,
@@ -864,7 +864,7 @@ export class PasskeyService {
       throw new PasskeyVerificationError();
     }
 
-    // Go canonicalizes origins but hashes the configured RP ID byte-for-byte.
+    // The original implementation canonicalizes origins but hashes the configured RP ID byte-for-byte.
     const authDataBytes = decodeBase64URL(assertion.response.response.authenticatorData);
     const clientDataHash = createHash('sha256')
       .update(decodeBase64URL(assertion.response.response.clientDataJSON))

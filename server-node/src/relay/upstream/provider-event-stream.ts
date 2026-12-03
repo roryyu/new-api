@@ -1,5 +1,5 @@
 /**
- * `relay/channel/providerplugin/eventstream.go` — the AWS event stream decoder
+ * The AWS event stream decoder
  * for an upstream response whose content type is
  * `application/vnd.amazon.eventstream`. Each message is a prelude, typed
  * headers, a payload and a CRC32 over the whole message.

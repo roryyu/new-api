@@ -3,11 +3,11 @@
  *
  * The envelopes are built here the way the browser and
  * `TestSecurityAccountEncryptedLongPasswordLogin`
- * (`controller/security_account_test.go:544`) build them upstream: RSA-OAEP with
+ * build them upstream: RSA-OAEP with
  * SHA-256, the `password-v2` label on the wrapped key, AES-256-GCM with
  * `password-v2:<keyID>` as additional authenticated data, and the four segments
  * joined with `.` after padded standard base64. Round-tripping those proves the
- * Node gateway decrypts what a Go-fronted client already sends.
+ * Node gateway decrypts what an original-fronted client already sends.
  *
  * The rejection cases are the bypass attempts this layer has to close: a stale or
  * foreign key id, a downgraded or truncated envelope, a tampered tag, and a

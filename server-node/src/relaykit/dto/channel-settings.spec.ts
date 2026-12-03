@@ -1,8 +1,8 @@
 /**
- * `relaykit/dto/channel_settings_test.go` — every case transcribed with Go's
+ * Every case transcribed with the original implementation's
  * exact expected values and error sentences.
  *
- * Two of Go's cases cannot be asserted verbatim here:
+ * Two of the original implementation's cases cannot be asserted verbatim here:
  *
  * - `TestAdvancedCustomRouteModelRegexRulesAreCachedCompiled` inspects
  *   `advancedCustomModelRegexCache`, a package-level `sync.Map`. The cache is an
@@ -14,7 +14,7 @@
  *   that line is covered by the unset-policy case.
  *
  * The engine difference these cases expose is documented on `validateRouteModelRule`:
- * Go compiles model rules with RE2 through moego/regexp, which accepts an inline
+ * The original implementation compiles model rules with RE2 through moego/regexp, which accepts an inline
  * flag group anywhere in the pattern, while V8 only accepts one at the top level
  * and throws otherwise. So the `re:(?i)^OAI-` rule that
  * `TestAdvancedCustomMatchPathForModelRegexRules` saves successfully is rejected
@@ -273,7 +273,7 @@ describe('TestAdvancedCustomMatchPathForModel', () => {
     expect(config.matchPathForModel('/v1/responses', 'gemini-2.5-flash')?.converter).toBe(RESPONSES_TO_GEMINI);
   });
 
-  // Go compiles `(?i)^OAI-` with RE2, where an inline flag group is valid anywhere
+  // The original implementation compiles `(?i)^OAI-` with RE2, where an inline flag group is valid anywhere
   // in the pattern, and sends `oai-test` to the chat route. V8 only accepts one at
   // the top level, so this port rejects the rule at save time instead.
   it('rejects the inline-flag regex rule that RE2 accepts', () => {
@@ -311,7 +311,7 @@ describe('TestAdvancedCustomRouteModelRegexRulesAreCachedCompiled', () => {
     expect(probe.acceptsModel('other-model')).toBe(false);
   });
 
-  it('never matches an invalid rule, which Go caches as nil', () => {
+  it('never matches an invalid rule, which the original implementation caches as nil', () => {
     expect(route('/v1/responses', GEMINI_PATH, undefined, ['re:(']).acceptsModel('anything')).toBe(false);
     expect(probe.acceptsModel('cache-probe-second')).toBe(true);
   });

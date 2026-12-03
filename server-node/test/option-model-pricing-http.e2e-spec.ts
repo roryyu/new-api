@@ -19,13 +19,13 @@ For commercial licensing, please contact support@quantumnous.com
 
 /**
  * The model-pricing and Waffo Pancake option routes against a real gateway and
- * a real SQLite database: `controller/model_pricing_config.go` and the admin
- * configuration half of `controller/topup_waffo_pancake.go`, both registered by
- * `router/api-router.go` under the root-only `optionRoute` group.
+ * a real SQLite database: the model-pricing config controller and the admin
+ * configuration half of the Waffo Pancake controller, both under the
+ * root-only `optionRoute` group.
  *
  * The conversion assertions pin the exact expression text, because a billing
  * expression is persisted verbatim and any rendering drift silently re-prices a
- * model. They are written from `model/model_pricing_conversion.go`: a ratio of
+ * model. They are written from the conversion rules: a ratio of
  * 2 with `common.QuotaPerUnit = 500000` is USD 4 per million tokens, so the base
  * lane is `p * 4` and a completion ratio of 3 is `c * 12`; a cache-write mode of
  * `none` with `ImageRatio = 1` folds the cache read into `p` and drops `img`,
@@ -352,7 +352,7 @@ describe('model pricing option routes', () => {
     });
   });
 
-  it('converts legacy ratios to Go-rendered expressions', async () => {
+  it('converts legacy ratios to equivalent billing expressions', async () => {
     const ratio = await request('POST', '/api/option/model_pricing/convert', {
       body: {
         model_name: RATIO_MODEL,

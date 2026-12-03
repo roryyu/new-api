@@ -1,13 +1,13 @@
 /**
- * `relaykit/relayconvert/kitutil/json.go` — the JSON helpers the kit relies on.
+ * The JSON helpers the kit relies on.
  *
- * Go's versions take `json.RawMessage`, so they answer from the bytes as
+ * The original implementation's versions take `json.RawMessage`, so they answer from the bytes as
  * written: an absent member is empty, `null` is four bytes, and the type is the
  * first non-space character. Here a document is already parsed, so membership
  * comes from `Object.hasOwn` and the type from the value's own kind. The one
- * place bytes beat a parsed value is `jsonText`, where Go would return the
+ * place bytes beat a parsed value is `jsonText`, where the original implementation would return the
  * literal it saw (`42.0`, `[ "a" ]`) and a parsed value can only be
- * re-serialised (`42`, `["a"]`). Go's `SetCodec` swap has no analogue here: V8's
+ * re-serialised (`42`, `["a"]`). The original implementation's `SetCodec` swap has no analogue here: V8's
  * `JSON` is the only engine in the process, so there is nothing to install.
  */
 
@@ -37,7 +37,7 @@ export function jsonType(value: unknown): JsonTypeName {
 export function memberJsonType(body: unknown, key: string): JsonTypeName {
   if (!isRecord(body) || !Object.hasOwn(body, key)) return 'unknown';
   // A body built in code rather than parsed has `undefined` for a field the
-  // provider did not send; Go would have no bytes for it either.
+  // provider did not send; the original implementation would have no bytes for it either.
   if (body[key] === undefined) return 'unknown';
   return jsonType(body[key]);
 }
@@ -60,7 +60,7 @@ export function memberToString(body: unknown, key: string): string {
   return jsonText(value);
 }
 
-/** The text Go would have in hand for a value it re-marshals from bytes. */
+/** The text the original implementation would have in hand for a value it re-marshals from bytes. */
 export function jsonText(value: unknown): string {
   const encoded = JSON.stringify(value);
   return encoded === undefined ? 'null' : encoded;

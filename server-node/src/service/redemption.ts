@@ -17,17 +17,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of the redemption-code control plane: the admin store of
- * `model/redemption.go` as `controller/redemption.go` drives it, and the
- * `Redeem` transaction (`model/redemption.go:136`) that the top-up endpoint
- * (`controller/user.go:1307`) calls. `model/topup.go:90` `creditTopUpQuota`
- * and the `RecordLog` top-up row (`model/log.go:149`) come with it, because
+ * The redemption-code control plane: the admin store of
+ * as drives it, and the
+ * `Redeem` transaction that the top-up endpoint
+ * calls. `creditTopUpQuota`
+ * and the `RecordLog` top-up row come with it, because
  * the credit and the receipt are part of the same redeem contract.
  *
- * The generated Prisma schema has no `count` column for redemptions — Go's
- * `Count` field is `gorm:"-:all"` and only binds request JSON — so the views
- * emit Go's `"count": 0` exactly. The `key` column is returned in full on the
- * admin endpoints, as Go does; only the top-up log keeps codes out of sight.
+ * The generated Prisma schema has no `count` column for redemptions — the original implementation's
+ * `Count` field is an ignored (non-persisted) column and only binds request JSON — so the views
+ * emit the original implementation's `"count": 0` exactly. The `key` column is returned in full on the
+ * admin endpoints, as the original implementation does; only the top-up log keeps codes out of sight.
  */
 
 import { randomInt, randomUUID } from 'node:crypto';
@@ -46,15 +46,15 @@ import { formatQuota } from '../logger/logger';
 import { getPageQuery, type PageInfo } from './token-admin';
 export { getPageQuery };
 
-/** `common/constants.go:265-267` `RedemptionCodeStatus*`. */
+/** `RedemptionCodeStatus*`. */
 export const REDEMPTION_CODE_STATUS_ENABLED = 1;
 export const REDEMPTION_CODE_STATUS_DISABLED = 2;
 export const REDEMPTION_CODE_STATUS_USED = 3;
 
 /**
- * `model/errors.go:26` `ErrRedeemFailed` — every transaction failure collapses
+ * `ErrRedeemFailed` — every transaction failure collapses
  * into this sentinel, so a caller cannot tell which check rejected the code
- * (`controller/user.go:1309` relies on exactly that).
+ * (relies on exactly that).
  */
 export class RedemptionFailedError extends Error {
   constructor(readonly cause: unknown) {
@@ -75,7 +75,7 @@ export class RedemptionOperationError extends Error {
 }
 
 /**
- * `controller/redemption.go:113` — an insert failure after some codes already
+ * An insert failure after some codes already
  * exist responds with the keys created so far under `data`.
  */
 export class RedemptionInsertError extends Error {
@@ -85,7 +85,7 @@ export class RedemptionInsertError extends Error {
   }
 }
 
-/** The fields `controller/redemption.go` binds from the console. */
+/** The fields binds from the console. */
 export interface RedemptionRequestBody {
   id: number;
   name: string;
@@ -94,7 +94,7 @@ export interface RedemptionRequestBody {
   expired_time: number;
 }
 
-/** `common/utils.go:198` `GetUUID` — a UUIDv4 without dashes: 32 hex chars. */
+/** `GetUUID` — a UUIDv4 without dashes: 32 hex chars. */
 export function generateRedemptionKey(): string {
   return randomUUID().replaceAll('-', '');
 }
@@ -104,8 +104,8 @@ function currentSeconds(): bigint {
 }
 
 /**
- * The `model.Redemption` JSON Go returns on the admin endpoints
- * (`model/redemption.go:13`). `DeletedAt` carries no json tag, so gorm's
+ * The `model.Redemption` JSON the original implementation returns on the admin endpoints
+ *. `DeletedAt` carries no json tag, so the ORM's
  * `DeletedAt.MarshalJSON` renders `null` for every row these views can show.
  */
 export interface RedemptionView {
@@ -133,7 +133,7 @@ function redemptionView(redemption: Redemption): RedemptionView {
     quota: redemption.quota,
     created_time: Number(redemption.created_time),
     redeemed_time: Number(redemption.redeemed_time),
-    // Go's `Count` field is `gorm:"-:all"` and never loaded from the database.
+    // The original implementation's `Count` field is an ignored (non-persisted) column and never loaded from the database.
     count: 0,
     used_user_id: redemption.used_user_id,
     DeletedAt: redemption.deleted_at === null ? null : redemption.deleted_at.toISOString().replace('.000Z', 'Z'),
@@ -150,14 +150,14 @@ function redemptionOperationError(error: unknown): never {
   throw new Error(error instanceof Error ? error.message : String(error));
 }
 
-/** `controller/redemption.go:206` `validateExpiredTime`. */
+/** `validateExpiredTime`. */
 function validateExpiredTime(expired: number): void {
   if (expired !== 0 && expired < Math.floor(Date.now() / 1000)) {
     throw new RedemptionOperationError(newMessage('Expiration time cannot be earlier than current time'));
   }
 }
 
-/** `model/topup.go:90` `creditTopUpQuota` — the atomic wallet-ceiling credit. */
+/** `creditTopUpQuota` — the atomic wallet-ceiling credit. */
 async function creditTopUpQuota(
   tx: Prisma.TransactionClient,
   userId: number,
@@ -178,9 +178,9 @@ async function creditTopUpQuota(
 }
 
 /**
- * `model/log.go:149` `RecordLog` for `LogTypeTopup` — the `logs` row Go writes
+ * `RecordLog` for `LogTypeTopup` — the `logs` row the original implementation writes
  * after a successful redeem, with `content_parts` under the public scope of
- * `LogOther` (`model/log_other.go:82`).
+ * `LogOther`.
  */
 const LOG_TYPE_TOPUP = 1n;
 
@@ -188,7 +188,7 @@ const LOG_TYPE_TOPUP = 1n;
 export class RedemptionService {
   constructor(private readonly database: DatabaseService) {}
 
-  /** `controller/redemption.go:16` `GetAllRedemptions` + `model/redemption.go:28`. */
+  /** `GetAllRedemptions` +. */
   async listRedemptions(pageInfo: PageInfo): Promise<PageInfo> {
     try {
       const total = await this.database.main.redemption.count({ where: { deleted_at: null } });
@@ -206,9 +206,9 @@ export class RedemptionService {
   }
 
   /**
-   * `controller/redemption.go:29` `SearchRedemptions` + `model/redemption.go:62`.
+   * `SearchRedemptions` +.
    * The name filter is a raw LIKE with the keyword appended `%`, unescaped —
-   * Go does not sanitize here, so a `%` in the keyword stays a wildcard.
+   * The original implementation does not sanitize here, so a `%` in the keyword stays a wildcard.
    */
   async searchRedemptions(keyword: string, status: string, pageInfo: PageInfo): Promise<PageInfo> {
     try {
@@ -238,7 +238,7 @@ export class RedemptionService {
         Prisma.sql`SELECT COUNT(*) AS total FROM redemptions WHERE ${where}`,
       );
       const startIdx = (pageInfo.page - 1) * pageInfo.page_size;
-      // A negative GORM `Limit` omits the clause; a negative `Offset` is dropped.
+      // A negative the ORM `Limit` omits the clause; a negative `Offset` is dropped.
       const pageClause = pageInfo.page_size > 0
         ? Prisma.sql`LIMIT ${pageInfo.page_size} OFFSET ${startIdx > 0 ? startIdx : 0}`
         : Prisma.empty;
@@ -259,7 +259,7 @@ export class RedemptionService {
     }
   }
 
-  /** `controller/redemption.go:44` `GetRedemption` + `model/redemption.go:126` `GetRedemptionById`. */
+  /** `GetRedemption` + `GetRedemptionById`. */
   async getRedemption(id: number): Promise<RedemptionView> {
     if (id === 0) {
       throw new RedemptionOperationError(newMessage('ID is empty'));
@@ -276,9 +276,9 @@ export class RedemptionService {
   }
 
   /**
-   * `controller/redemption.go:63` `AddRedemption` (after the compliance gate) —
+   * `AddRedemption` (after the compliance gate) —
    * validation order, key generation and the partial-`data` failure response
-   * are Go's.
+   * are the original implementation's.
    */
   async addRedemption(
     userId: number,
@@ -314,7 +314,7 @@ export class RedemptionService {
             key,
             status: REDEMPTION_CODE_STATUS_ENABLED,
             created_time: currentSeconds(),
-            // Go's zero values for an unredeemed code (`model/redemption.go`);
+            // The original implementation's zero values for an unredeemed code;
             // the columns are non-nullable with no database default.
             redeemed_time: BigInt(0),
             used_user_id: 0,
@@ -335,7 +335,7 @@ export class RedemptionService {
   }
 
   /**
-   * `controller/redemption.go:145` `UpdateRedemption` + `model/redemption.go:206`
+   * `UpdateRedemption` +
    * `Update`'s `Select("name", "status", "quota", "redeemed_time", "expired_time")`.
    */
   async updateRedemption(request: RedemptionRequestBody, statusOnly: boolean): Promise<RedemptionView> {
@@ -364,7 +364,7 @@ export class RedemptionService {
           expired_time: BigInt(request.expired_time),
         };
       } else {
-        // `model/redemption.go:206` `Update` re-validates the stored quota even
+        // `Update` re-validates the stored quota even
         // for a status-only toggle.
         if (clean.quota <= 0) {
           throw new RedemptionOperationError(newMessage('Redemption quota must be positive'));
@@ -383,7 +383,7 @@ export class RedemptionService {
     }
   }
 
-  /** `controller/redemption.go:131` `DeleteRedemption` + `model/redemption.go:224`. */
+  /** `DeleteRedemption` +. */
   async deleteRedemption(id: number): Promise<void> {
     if (id === 0) {
       throw new RedemptionOperationError(newMessage('ID is empty'));
@@ -404,8 +404,8 @@ export class RedemptionService {
   }
 
   /**
-   * `controller/redemption.go:192` `DeleteInvalidRedemption` +
-   * `model/redemption.go:236` `DeleteInvalidRedemptions` — used and disabled
+   * `DeleteInvalidRedemption` +
+   * `DeleteInvalidRedemptions` — used and disabled
    * codes, plus enabled codes already past their expiry.
    */
   async deleteInvalidRedemptions(): Promise<number> {
@@ -431,8 +431,8 @@ export class RedemptionService {
   }
 
   /**
-   * `controller/redemption.go:213` `DeleteRedemptionBatch` +
-   * `model/redemption.go:243` `BatchDeleteRedemptions` — the binding layer
+   * `DeleteRedemptionBatch` +
+   * `BatchDeleteRedemptions` — the binding layer
    * rejects empty/out-of-range/non-positive ids first; these checks repeat
    * that contract behind the service boundary.
    */
@@ -455,15 +455,15 @@ export class RedemptionService {
   }
 
   /**
-   * `model/redemption.go:136` `Redeem` — single-use under concurrency: the row
+   * `Redeem` — single-use under concurrency: the row
    * lock (no-op on SQLite, where the immediate transaction already holds the
    * write lock) is backed by a compare-and-swap on `status`, so only one
    * transaction flips enabled → used and credits the wallet
-   * (`model/redemption.go:161`). Every failure collapses into
+   *. Every failure collapses into
    * `RedemptionFailedError`; the wallet ceiling comes from
    * `creditTopUpQuota`, and the top-up log row is written after the commit.
    *
-   * Go's `syncCreditUserQuotaCache` (`model/redemption.go:183`) has no Node
+   * The original implementation's `syncCreditUserQuotaCache` has no Node
    * mapping: the port has no Redis user-quota cache (`src/model/user.ts:12`).
    */
   async redeem(userId: number, key: string): Promise<{ quota: number; redemptionId: number }> {
@@ -476,9 +476,9 @@ export class RedemptionService {
     try {
       await this.database.main.$transaction(async (tx) => {
         const engine = this.database.mainSource.engine;
-        // `model/redemption.go:151` — the `lockForUpdate` read before the CAS:
+        // the `lockForUpdate` read before the CAS:
         // locks the matching row (a no-op statement on SQLite) and reports
-        // whether the row exists at all, matching GORM's soft-delete-scoped
+        // whether the row exists at all, matching the ORM's soft-delete-scoped
         // `First`.
         const locked = await lockForUpdate(
           tx,
@@ -520,7 +520,7 @@ export class RedemptionService {
     return { quota, redemptionId };
   }
 
-  /** `model/log.go:149` `RecordLog(userId, LogTypeTopup, …)` after the commit. */
+  /** `RecordLog(userId, LogTypeTopup, …)` after the commit. */
   private async writeTopupLog(userId: number, quota: number, redemptionId: number): Promise<void> {
     const message = newMessage('Topped up {{quota}} with a redemption code, code ID {{id}}', {
       quota: formatQuota(quota),

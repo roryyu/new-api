@@ -487,10 +487,10 @@ export class OpenAIUpstreamService {
       if (!headers.has('originator')) headers.set('originator', 'codex_cli_rs');
       headers.set('Content-Type', 'application/json');
       // chatgpt.com/backend-api/codex is strict about Accept, and Node's fetch
-      // would otherwise send its `*/*` default (relay/channel/codex/adaptor.go:193).
+      // would otherwise send its `*/*` default.
       if (streaming) headers.set('Accept', 'text/event-stream');
-      // Go checks req.Get("Accept") == "", which is true both when the header
-      // is absent and when it is present but empty (relay/channel/codex/adaptor.go:196).
+      // The original implementation checks req.Get("Accept") == "", which is true both when the header
+      // is absent and when it is present but empty.
       else if (!headers.get('Accept')) headers.set('Accept', 'application/json');
       secrets.push(oauth.accessToken, oauth.accountId, headers.get('chatgpt-account-id') ?? '');
       if (!passthroughBody) outbound = codexResponsesRequest(channel, outbound, endpoint === 'responses/compact');
@@ -1331,8 +1331,7 @@ export class OpenAIUpstreamService {
       onFirstResponse?.();
     };
     // Forwarding the read chunk instead of the event would leak bytes of the
-    // event after [DONE], which Go's scanner never reads
-    // (relay/helper/stream_scanner.go:317-323).
+    // event after [DONE], which the original implementation's scanner never reads
     const rawRelay = !rewriteEvents && eventConverter === undefined;
     try {
       while (true) {
@@ -2020,7 +2019,7 @@ function geminiStreamingUrl(value: string): string {
 }
 
 /**
- * Go `common.ChannelType2APIType` (common/api_type.go). Channel types that the
+ * `common.ChannelType2APIType`. Channel types that the
  * switch does not name fall back to APITypeOpenAI.
  */
 function channelApiType(channelType: number): number {
@@ -2048,14 +2047,14 @@ function channelApiType(channelType: number): number {
   }
 }
 
-/** Go `common.SupportsResponsesCompact` (common/api_type.go:97). */
+/** `common.SupportsResponsesCompact`. */
 const RESPONSES_COMPACT_API_TYPES: ReadonlySet<number> = new Set([0, 34, 35, 36, 37, 38]);
 
 /**
- * Rejects the endpoints a channel adaptor cannot serve. Go's distributor picks
+ * Rejects the endpoints a channel adaptor cannot serve. The original implementation's distributor picks
  * a channel by model/group alone and lets the adaptor answer, so an unsupported
  * endpoint surfaces as a conversion/URL error (400/500) rather than a
- * model_not_found selection miss. Messages and codes mirror Go.
+ * model_not_found selection miss. Messages and codes mirror the original implementation.
  */
 function assertChannelEndpointSupport(
   channelType: number,
@@ -2098,7 +2097,7 @@ function assertChannelEndpointSupport(
     }, true);
   }
   // Jina's adaptor only resolves a URL for rerank and embeddings
-  // (relay/channel/jina/adaptor.go:46-53); DoApiRequest wraps the rest as
+  //; DoApiRequest wraps the rest as
   // do_request_failed.
   if (channelType === CHANNEL_TYPE_JINA && endpoint !== 'rerank' && endpoint !== 'embeddings') {
     throw new RelayError(500, {
@@ -2143,9 +2142,9 @@ function upstreamUrl(
         target = '/api/v1/services/rerank/text-rerank/text-rerank';
         break;
       // Ali's adaptor has no rejection arm: every other relay mode lands on
-      // compatible-mode chat (relay/channel/ali/adaptor.go:112-114). Image and
-      // audio requests fail later in conversion (adaptor.go:163-186), and
-      // compact fails the endpoint gate (common/api_type.go:97).
+      // compatible-mode chat. Image and
+      // audio requests fail later in conversion, and
+      // compact fails the endpoint gate.
       case 'chat/completions':
       case 'edits':
       case 'moderations':
@@ -2180,7 +2179,7 @@ function upstreamUrl(
       ? channelSpecialBases[baseUrlKey]
       : undefined;
     // The special plan only replaces the base for the OpenAI chat relay format
-    // (relay/channel/moonshot/adaptor.go:51-58); other formats keep the channel
+    //; other formats keep the channel
     // base URL and fall through to the relay-mode switch below.
     if (specialPlan !== undefined && (endpoint === 'chat/completions' || endpoint === 'completions' ||
       endpoint === 'edits' || endpoint === 'moderations')) {
@@ -2201,10 +2200,9 @@ function upstreamUrl(
     return url.toString();
   }
   if (channelType === CHANNEL_TYPE_XAI) {
-    // xAI forwards the original request path (relay/channel/xai/adaptor.go:57).
-    // Audio and embeddings fail in conversion (adaptor.go:36-39,103-106), rerank
-    // has no conversion (adaptor.go:99-101), and compact fails the endpoint gate
-    // (common/api_type.go:97).
+    // xAI forwards the original request path.
+    // Audio and embeddings fail in conversion, rerank
+    // has no conversion, and compact fails the endpoint gate
     if (endpoint === 'embeddings' || endpoint === 'rerank' || endpoint === 'responses/compact' ||
       endpoint === 'audio/speech' || endpoint === 'audio/transcriptions' || endpoint === 'audio/translations') {
       throw invalidRequest('channel does not support this endpoint');

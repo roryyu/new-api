@@ -1,8 +1,7 @@
 /**
- * The frontend build location, from the `//go:embed web/dist` directives in
- * `main.go`.
+ * The frontend build location. The original binary embeds `web/dist`.
  *
- * The Go binary carries the build inside itself; the Node port reads the same
+ * The original implementation binary carries the build inside itself; the Node port reads the same
  * directory from disk, which is where `web/AGENTS.md` builds it and the Docker
  * image ships it. `FRONTEND_PATH` overrides it for a relocated deployment.
  */

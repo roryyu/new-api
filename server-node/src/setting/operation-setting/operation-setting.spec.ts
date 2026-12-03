@@ -1,7 +1,7 @@
 /**
  * The settings layer as the control plane sees it: the modules register
  * themselves into `globalConfig`, an option row then rewrites a live field, and
- * `GetMonitorSetting` keeps applying the environment overrides Go applies.
+ * `GetMonitorSetting` keeps applying the environment overrides the original implementation applies.
  */
 
 import { globalConfig } from '../config/config-manager';
@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe('the settings registry', () => {
-  it('holds every operation_setting struct Go registers', () => {
+  it('holds every operation_setting struct the original implementation registers', () => {
     expect(globalConfig.names().filter((name) => registeredNames.includes(name))).toEqual(registeredNames);
     expect(Object.keys(globalConfig.exportAllConfigs())).toEqual(
       expect.arrayContaining([
@@ -81,7 +81,7 @@ describe('the settings registry', () => {
     expect(maxRangeSeconds()).toBe(365 * 86400);
   });
 
-  it('carries the amount discount map whose Go keys are integers', () => {
+  it('carries the amount discount map whose the original implementation keys are integers', () => {
     // `map[int]float64` arrives through JSON, so the port holds string keys and
     // the amount is the text a reader looks up.
     globalConfig.loadFromDb({ 'payment_setting.amount_discount': '{"100":0.9,"50":0.95}' });

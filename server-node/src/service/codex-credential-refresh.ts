@@ -12,7 +12,7 @@ const CODEX_CREDENTIAL_REFRESH_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 const CODEX_CREDENTIAL_REFRESH_BATCH_SIZE = 200;
 
 /**
- * `service/codex_credential_refresh_task.go`: the master node alone renews the
+ * The master node alone renews the
  * OAuth credential of every single-key Codex channel that has no usable expiry
  * or expires within a day, so channels stop failing on demand at 401.
  */

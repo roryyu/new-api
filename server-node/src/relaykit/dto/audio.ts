@@ -1,5 +1,5 @@
 /**
- * `relaykit/dto/audio.go` — the speech and transcription request DTOs.
+ * The speech and transcription request DTOs.
  *
  * `getTokenCountMeta` decides which counter prices the request: only a model name
  * containing `gpt` goes through the tokenizer, everything else is billed on the
@@ -37,7 +37,7 @@ export class AudioRequest {
     };
   }
 
-  /** Go's `IsStream(c *http.Request)` ignores its argument; SSE is the only streaming form. */
+  /** The original implementation's `IsStream(c *http.Request)` ignores its argument; SSE is the only streaming form. */
   isStream(): boolean {
     return this.stream_format === 'sse';
   }
@@ -59,9 +59,9 @@ const AUDIO_RAW_KEYS = [
 ] as const;
 
 /**
- * `AudioRequest` as Go's decoder leaves it. A member whose JSON kind cannot reach
- * the field's type keeps the Go zero value there instead of failing, because
- * nothing in relaykit reports the decode error; `relay/helper/valid_request.go`
+ * `AudioRequest` as the original implementation's decoder leaves it. A member whose JSON kind cannot reach
+ * the field's type keeps the zero value there instead of failing, because
+ * nothing in relaykit reports the decode error;
  * then applies the `model is required` and transcription `response_format`
  * defaults, which belong to the host rather than to this DTO.
  */

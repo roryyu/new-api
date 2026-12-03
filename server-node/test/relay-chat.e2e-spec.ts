@@ -279,7 +279,7 @@ async function postResponses(key: string, model: string, stream = false, fields:
 
 /**
  * fetch (undici) always sends a wildcard Accept header, which the gateway
- * forwards just like Go forwards the client Accept. node:http sends no Accept
+ * forwards just like the original forwards the client Accept. node:http sends no Accept
  * at all, so this exercises the adaptor's own default Accept header (see Codex).
  */
 function postResponsesWithoutAccept(key: string, model: string, fields: Record<string, unknown> = {}): Promise<{ status: number; body: string; requestId: string }> {
@@ -2212,7 +2212,7 @@ describe('the real chat relay', () => {
         prompt_cache_options: { ttl: '24h' },
         prompt_cache_retention: '24h',
         // service_tier is forwarded by the compact DTO but stripped by
-        // RemoveDisabledFields unless the channel allows it (relay/common/relay_info.go:1229).
+        // RemoveDisabledFields unless the channel allows it.
       },
     });
     const after = await accountState(coreUserId, coreTokenId);
@@ -2244,7 +2244,7 @@ describe('the real chat relay', () => {
   });
 
   it('records zero compact usage instead of estimating when upstream omits it', async () => {
-    // Go's calculateTextQuotaSummary trusts the (non-nil, zero) usage from the
+    // The original calculateTextQuotaSummary trusts the (non-nil, zero) usage from the
     // compaction handler and never estimates from the raw instructions/input,
     // so an omitted usage block bills nothing for a per-token model.
     const before = await accountState(coreUserId, coreTokenId);
@@ -2488,7 +2488,7 @@ describe('the real chat relay', () => {
     expect(upstreamRequests.at(-1)?.path).toBe('/openai/deployments/gpt-4.1/chat/completions?api-version=2025-04-01-preview');
   });
 
-  it('routes every supported Azure OpenAI endpoint through its Go-compatible path', async () => {
+  it('routes every supported Azure OpenAI endpoint through its original-compatible path', async () => {
     const cases: Array<{ send: () => Promise<{ response: Response }>; path: string }> = [
       {
         send: () => postTextEndpoint('skcoree2e', 'completions', { model: 'azure-completion', prompt: 'hi', max_tokens: 0, n: 0 }),
@@ -2907,7 +2907,7 @@ describe('the real chat relay', () => {
     expect(upstreamRequestHeaders.at(-1)?.authorization).toBe('Bearer override');
 
     const requestCount = upstreamRequests.length;
-    // Go selects the channel by model/group and lets the adaptor answer, so
+    // The gateway selects the channel by model/group and lets the adaptor answer, so
     // these surface as conversion/URL errors instead of model_not_found.
     const unsupported: Array<[string, Record<string, unknown>, number, Record<string, unknown>]> = [
       ['responses', { model: 'submodel-chat', input: 'hi' }, 500, {
@@ -3230,11 +3230,11 @@ describe('the real chat relay', () => {
     }
   });
 
-  it('matches Go endpoint support for SiliconFlow Responses, Moderations and Edits', async () => {
-    // Go selects the SiliconFlow channel and lets the adaptor answer: its
+  it('matches the original endpoint support for SiliconFlow Responses, Moderations and Edits', async () => {
+    // The gateway selects the SiliconFlow channel and lets the adaptor answer: its
     // ConvertOpenAIResponsesRequest is unimplemented (500), while moderations
     // and edits are forwarded. (Node's /v1/edits is a working text endpoint,
-    // unlike Go's, which 400s on an internal DTO mismatch.)
+    // unlike the original's, which 400s on an internal DTO mismatch.)
     const invalidResponses = await fetch(`${origin}/v1/responses`, {
       method: 'POST',
       headers: { authorization: 'Bearer skcoree2e', 'content-type': 'application/json' },
@@ -3416,9 +3416,9 @@ describe('the real chat relay', () => {
     expect(row).toMatchObject({ model_name: 'gpt-4o-edit', quota: 33n, prompt_tokens: 10n, completion_tokens: 4n });
   });
 
-  it('patches zero usage for text edits with the Go token estimate', async () => {
+  it('patches zero usage for text edits with the original token estimate', async () => {
     const promptTokens = count('gpt-4o-edit-estimate', 'source text') + 3;
-    // Go estimates edits from choices[].message.content, so top-level text does not contribute.
+    // The gateway estimates edits from choices[].message.content, so top-level text does not contribute.
     const completionTokens = 0;
     const { response, body } = await postTextEndpoint('skcoree2e', 'edits', {
       model: 'gpt-4o-edit-estimate',
@@ -3564,7 +3564,7 @@ describe('the real chat relay', () => {
     expect(unmarshal(row.other)).toMatchObject({ image_count: 2, model_price: 0.02 });
   });
 
-  it('prefers the standard image field and preserves Go-compatible image MIME detection', async () => {
+  it('prefers the standard image field and preserves the original-compatible image MIME detection', async () => {
     const preferred = Buffer.from('preferred-image');
     const { response } = await postImageEdit('skimagee2e', 'image-fixed', {}, [
       ['image', preferred, 'application/octet-stream', 'preferred.jp2'],
@@ -3942,7 +3942,7 @@ describe('the real chat relay', () => {
     expect(after.token.used_quota).toBe(before.token.used_quota);
   });
 
-  it('enforces the total request window with the Go 429 error shape', async () => {
+  it('enforces the total request window with the original 429 error shape', async () => {
     const token = await createRateLimitIdentity('rate-total', 'skratetotal');
     await configureRateLimit(1, 0);
     expect((await postChat(token.key, 'gpt-4o')).response.status).toBe(200);
@@ -5411,7 +5411,7 @@ describe('the real chat relay', () => {
       });
     });
 
-    it('accepts alternate model credentials with Go-compatible precedence', async () => {
+    it('accepts alternate model credentials with the original-compatible precedence', async () => {
       const cases: Array<[string, Record<string, string>, number]> = [
         ['/v1/models', {}, 401],
         ['/v1/models', { 'x-api-key': baseKey }, 200],

@@ -850,7 +850,7 @@ function describePasskeyLogin(label: string, getFixture: () => Fixture | null): 
       expect(rejected.body).toMatchObject({ success: false, code: 'PASSKEY_RP_ID_UNAVAILABLE' });
     });
 
-    it('preserves Go scheme detection when the first forwarded protocol is empty', async () => {
+    it('preserves the original scheme detection when the first forwarded protocol is empty', async () => {
       await setOption(fx(), 'passkey.rp_id', 'localhost');
       await setOption(fx(), 'passkey.origins', '');
       const target = new URL('/api/user/passkey/login/begin', fx().baseUrl);
@@ -1829,7 +1829,7 @@ function describePasskeyLogin(label: string, getFixture: () => Fixture | null): 
           expect((await fx().database.main.user.findUniqueOrThrow({
             where: { id: target.id },
           })).auth_version).toBe(1n);
-          // `middleware/audit.go:123` — the handler records no target-attributed
+          // The handler records no target-attributed
           // audit here; AdminAuth's fallback still traces the failed admin write.
           expect(await securityAudits(fx(), target.id, 'user.reset_passkey')).toHaveLength(0);
           const fallback = await securityAudits(fx(), admin.id, 'user.reset_passkey');

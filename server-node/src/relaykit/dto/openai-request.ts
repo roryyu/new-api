@@ -1,12 +1,12 @@
 /**
- * `relaykit/dto/openai_request.go` — the Chat Completions and Responses request
- * DTOs, plus `request_common.go` and `reasoning_state.go`.
+ * The Chat Completions and Responses request
+ * DTOs, plus and.
  *
  * The wire shape is the specification here: what an upstream provider receives
  * is produced by `marshalDto` over the field tables at the bottom of this file,
  * so a key a client sent as `0` or `false` must still be there after a
- * parse→marshal round trip (`openai_request_zero_value_test.go`). Messages keep
- * Go's lazy content parsing with its cache, because both the token-count text
+ * parse→marshal round trip. Messages keep
+ * The original implementation's lazy content parsing with its cache, because both the token-count text
  * and the per-part file sources come from it.
  */
 
@@ -119,7 +119,7 @@ export class MessageInputAudio {
   }
 }
 
-/** `dto.MessageFile`. The wire keys are `filename`, `file_data` and `file_id`; Go's field names differ. */
+/** `dto.MessageFile`. The wire keys are `filename`, `file_data` and `file_id`; the original implementation's field names differ. */
 export class MessageFile {
   filename: string;
   file_data: string;
@@ -145,13 +145,13 @@ export class MessageVideoUrl {
 export class MediaContent {
   type: string;
   text: string;
-  /** `any` in Go (`json:"image_url,omitempty"`): a `MessageImageUrl` or a raw object. */
+  /** `any` (`json:"image_url,omitempty"`): a `MessageImageUrl` or a raw object. */
   image_url?: unknown;
-  /** `any` in Go (`json:"input_audio,omitempty"`). */
+  /** `any` (`json:"input_audio,omitempty"`). */
   input_audio?: unknown;
-  /** `any` in Go (`json:"file,omitempty"`). */
+  /** `any` (`json:"file,omitempty"`). */
   file?: unknown;
-  /** `any` in Go (`json:"video_url,omitempty"`). */
+  /** `any` (`json:"video_url,omitempty"`). */
   video_url?: unknown;
   /** `json.RawMessage` for OpenRouter. */
   cache_control?: unknown;
@@ -166,7 +166,7 @@ export class MediaContent {
     if (fields.cache_control !== undefined) this.cache_control = fields.cache_control;
   }
 
-  /** `GetImageMedia`, which normalises both shapes Go accepts. */
+  /** `GetImageMedia`, which normalises both shapes the original implementation accepts. */
   getImageMedia(): MessageImageUrl | null {
     if (this.image_url === null || this.image_url === undefined) return null;
     if (this.image_url instanceof MessageImageUrl) return this.image_url;
@@ -243,10 +243,10 @@ export class MediaContent {
   }
 }
 
-/** `dto.Message`. `parsedContent` is Go's unexported cache field. */
+/** `dto.Message`. `parsedContent` is the original implementation's unexported cache field. */
 export class Message {
   role: string = '';
-  /** `any` in Go (`json:"content"`): a string, a `MediaContent[]`, or the parsed array. */
+  /** `any` (`json:"content"`): a string, a `MediaContent[]`, or the parsed array. */
   content?: unknown;
   name?: string;
   prefix?: boolean;
@@ -265,7 +265,7 @@ export class Message {
   /** `StringContent`: the concatenated text parts, ignoring anything that is not a text object. */
   stringContent(): string {
     if (typeof this.content === 'string') return this.content;
-    // Go's switch has two cases, `string` and `[]any`. A list assigned by
+    // The original implementation's switch has two cases, `string` and `[]any`. A list assigned by
     // `SetMediaContent` is a `[]MediaContent`, which matches neither, so it
     // contributes no text; inside a `[]any`, only a `map[string]any` element does.
     if (!Array.isArray(this.content) || isMediaContentList(this.content)) return '';
@@ -353,7 +353,7 @@ export class Message {
     return this.tool_calls.map(decodeToolCallRequest);
   }
 
-  /** `SetToolCalls`: Go marshals the value into raw bytes, which here means a deep copy. */
+  /** `SetToolCalls`: the original implementation marshals the value into raw bytes, which here means a deep copy. */
   setToolCalls(toolCalls: unknown): void {
     this.tool_calls = structuredClone(toolCalls);
   }
@@ -709,7 +709,7 @@ export interface MediaInput {
 }
 
 /**
- * One item of a content array, as Go reads it: a value that is not a JSON object
+ * One item of a content array, as the original implementation reads it: a value that is not a JSON object
  * contributes nothing, and a `url` member may be text or an object with `url`.
  * Only the four types the switch in `ParseInput` names are ever appended.
  */
@@ -919,7 +919,7 @@ export class OpenAIResponsesRequest {
   }
 }
 
-/** Go's zero `dto.MediaInput`, so only the fields a branch fills are non-empty. */
+/** The original implementation's zero `dto.MediaInput`, so only the fields a branch fills are non-empty. */
 function newMediaInput(type: string, fields: Partial<Pick<MediaInput, 'text' | 'file_url' | 'image_url' | 'detail'>> = {}): MediaInput {
   return { type, text: '', file_url: '', image_url: '', detail: '', ...fields };
 }
@@ -931,7 +931,7 @@ function readMemberUrl(value: unknown): string {
   return '';
 }
 
-/** `dto.Request`. Go's `IsStream` ignores its `*http.Request`, so the parameter is optional here. */
+/** `dto.Request`. The original implementation's `IsStream` ignores its `*http.Request`, so the parameter is optional here. */
 export interface RelayRequest {
   getTokenCountMeta(): TokenCountMeta;
   isStream(c?: unknown): boolean;
@@ -1028,7 +1028,7 @@ export function getOpenAiChatCapabilities(modelName: string, reasoningEffort: st
 }
 
 /**
- * `IsOpenAIModelSnapshot`. Go parses the suffix with `time.DateOnly`, which is
+ * `IsOpenAIModelSnapshot`. The original implementation parses the suffix with `time.DateOnly`, which is
  * strict about the digit counts and rejects an impossible day, so
  * `gpt-5.1-2025-1-2` and `gpt-5.1-2025-13-45` are not snapshots.
  */
@@ -1080,7 +1080,7 @@ export function marshalGeneralOpenAIRequest(request: GeneralOpenAIRequest): Reco
   const value = dtoFieldsOf(request);
   if (!isQwenThinkingBudgetModel(request.model)) delete value['thinking_budget'];
 
-  // Go marshals `Tools []ToolCallRequest`, so each element goes through its own
+  // The original implementation marshals `Tools []ToolCallRequest`, so each element goes through its own
   // MarshalJSON rather than the plain-object path.
   if (request.tools.length > 0) value['tools'] = request.tools.map(marshalToolCallRequest);
 
@@ -1100,7 +1100,7 @@ export function marshalGeneralOpenAIRequest(request: GeneralOpenAIRequest): Reco
 }
 
 function isToolLoadingMessage(message: Message): boolean {
-  // Go's `len(Tools) > 0 && Content == nil`: an absent member and a JSON null
+  // The original implementation's `len(Tools) > 0 && Content == nil`: an absent member and a JSON null
   // both leave the `any` field nil.
   return hasRawBytes(message.tools) && (message.content === null || message.content === undefined);
 }
@@ -1147,7 +1147,7 @@ export function parseGeneralOpenAIRequest(text: string): GeneralOpenAIRequest {
 /** `OpenAIResponsesRequest` from a body read as text. */
 export function parseOpenAIResponsesRequest(text: string): OpenAIResponsesRequest {
   // `tools` is `json.RawMessage` here, so an array the client sent keeps its
-  // bytes exactly as it does in Go.
+  // bytes exactly as it does.
   return Object.assign(new OpenAIResponsesRequest(), decodeDto(OPENAI_RESPONSES_FIELDS, JSON.parse(text)));
 }
 
@@ -1167,23 +1167,23 @@ function decodeToolCallRequests(raw: unknown): ToolCallRequest[] | null {
   return raw.map(decodeToolCallRequest);
 }
 
-/** Shallow copy of an instance's own properties, excluding Go's unexported cache field. */
+/** Shallow copy of an instance's own properties, excluding the original implementation's unexported cache field. */
 function dtoFieldsOf(value: object): Record<string, unknown> {
   return { ...value };
 }
 
-/** `json.RawMessage` length as Go measures it: absent or `undefined` is empty. */
+/** `json.RawMessage` length as the original implementation measures it: absent or `undefined` is empty. */
 function hasRawBytes(value: unknown): boolean {
   return value !== null && value !== undefined && jsonText(value) !== '';
 }
 
-/** Go's `strings.CutPrefix`. */
+/** The original implementation's `strings.CutPrefix`. */
 function trimPrefix(text: string, prefix: string): string | null {
   if (!text.startsWith(prefix)) return null;
   return text.slice(prefix.length);
 }
 
-/** `GetJsonType` over a parsed value: `unknown` is what Go has no bytes for. */
+/** `GetJsonType` over a parsed value: `unknown` is what the original implementation has no bytes for. */
 function jsonTypeOf(value: unknown): string {
   if (value === null || value === undefined) return 'unknown';
   return jsonType(value);

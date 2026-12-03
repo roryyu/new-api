@@ -65,7 +65,7 @@ export function hashBackupCode(code: string): Promise<string> {
 }
 
 /**
- * `common/totp.go:50` `GenerateBackupCodes` — `BackupCodeCount` codes of
+ * `GenerateBackupCodes` — `BackupCodeCount` codes of
  * `BackupCodeLength` characters from `A-Z0-9`, written as `XXXX-XXXX`. The
  * plaintext is returned once to the caller and only its bcrypt hash is stored, so
  * this randomness is the entire strength of the factor.
@@ -81,10 +81,10 @@ export function generateBackupCodes(): string[] {
 }
 
 /**
- * `common/totp.go:26` `GenerateTOTPSecret`, reduced to the value the gateway
+ * `GenerateTOTPSecret`, reduced to the value the gateway
  * keeps: `otp.Key.Secret()` is the unpadded base32 of a 20-byte key, which is
  * what `two_fas.secret` stores verbatim and what `validateTOTPCode` decodes
- * again. The issuer and account name Go passes here only decorate the key's own
+ * again. The issuer and account name the original implementation passes here only decorate the key's own
  * URL, which this port builds in `generateQRCodeData` instead.
  */
 export function generateTOTPSecret(): string {
@@ -92,7 +92,7 @@ export function generateTOTPSecret(): string {
 }
 
 /**
- * `common/totp.go:146` `GenerateQRCodeData`. Go interpolates the label without
+ * `GenerateQRCodeData`. The original implementation interpolates the label without
  * percent-encoding it, and authenticator apps accept the spaces and parentheses
  * as written, so the URI stays byte-identical to the gateway's.
  */

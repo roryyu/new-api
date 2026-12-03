@@ -1,10 +1,9 @@
 /**
- * Port of `common/disk_cache.go` + `common/disk_cache_config.go`.
  *
  * The disk cache spills large bodies and downloaded files to disk under the
  * `performance_setting` thresholds instead of holding them in memory. The
  * configuration lives in the registered performance setting (the config manager
- * mutates that object in place, so reads are always live, exactly like Go's
+ * mutates that object in place, so reads are always live, exactly like the original implementation's
  * `syncToCommon` atomic mirror).
  */
 
@@ -52,7 +51,7 @@ export function ensureDiskCacheDir(): void {
 }
 
 /**
- * `common.DiskCacheStats`. Field names match the Go JSON tags because
+ * `common.DiskCacheStats`. Field names match the JSON tags because
  * `/api/performance` serves this object verbatim.
  */
 export interface DiskCacheStats {

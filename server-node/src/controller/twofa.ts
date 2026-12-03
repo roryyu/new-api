@@ -18,19 +18,19 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 /**
- * Port of `controller/twofa.go:22-225` — user two-factor (TOTP) management.
+ * User two-factor (TOTP) management.
  *
- * Routes are `router/api-router.go:138-142` and `:171-172`; their Gin gates
+ * Routes are and `:171-172`; their Gin gates
  * (`DisableCache()`, `UserAuth()`, `UserCriticalRateLimit("security-verification")`,
  * `AdminAuth()`, and the step-up proof each handler asks for) are attached in
- * `src/twofa.module.ts` and by `consumeSecurityProof` here, in Go's order.
+ * `src/twofa.module.ts` and by `consumeSecurityProof` here, in the original implementation's order.
  *
  * Only the `2fa/...` paths and the administrative `:id/2fa` route are declared
  * in this file, so the `/api/user` CRUD controller cannot collide with them.
  *
  * Nothing here echoes a credential: `status` reports booleans and a count, the
  * `setup` and `backup_codes` responses carry the secret material exactly once as
- * Go does, and every failure path answers with a fixed English key the console
+ * The original implementation does, and every failure path answers with a fixed English key the console
  * translates.
  */
 
@@ -63,7 +63,7 @@ import {
 } from '../service/security-verification';
 import { authRotationData, writeSecurityOperationError } from './auth-response';
 
-/** `controller/twofa.go:17-20` `Verify2FARequest`; `code` is `binding:"required"`. */
+/** `Verify2FARequest`; `code` is `binding:"required"`. */
 interface VerifyTwoFARequest {
   code: string;
   flowToken: string;
@@ -77,7 +77,7 @@ export class TwoFactorController {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /** `controller/twofa.go:85` `Get2FAStatus`. */
+  /** `Get2FAStatus`. */
   @Get('2fa/status')
   async status(@Req() req: Request, @Res() res: Response): Promise<void> {
     try {
@@ -87,7 +87,7 @@ export class TwoFactorController {
     }
   }
 
-  /** `controller/twofa.go:22` `Setup2FA` — stage a credential, prove it next. */
+  /** `Setup2FA` — stage a credential, prove it next. */
   @Post('2fa/setup')
   async setup(@Req() req: Request, @Res() res: Response): Promise<void> {
     const authorization = await consumeSecurityProof(req, res, this.securityVerification, {
@@ -104,7 +104,7 @@ export class TwoFactorController {
     }
   }
 
-  /** `controller/twofa.go:37` `Enable2FA` — the verified code is what enables the factor. */
+  /** `Enable2FA` — the verified code is what enables the factor. */
   @Post('2fa/enable')
   async enable(@Req() req: Request, @Res() res: Response): Promise<void> {
     const identity = getStepUpIdentity(res);
@@ -126,7 +126,7 @@ export class TwoFactorController {
     }
   }
 
-  /** `controller/twofa.go:62` `Disable2FA`. */
+  /** `Disable2FA`. */
   @Post('2fa/disable')
   async disable(@Req() req: Request, @Res() res: Response): Promise<void> {
     const authorization = await consumeSecurityProof(req, res, this.securityVerification, {
@@ -143,7 +143,7 @@ export class TwoFactorController {
     }
   }
 
-  /** `controller/twofa.go:121` `RegenerateBackupCodes` — the codes are shown once. */
+  /** `RegenerateBackupCodes` — the codes are shown once. */
   @Post('2fa/backup_codes')
   async backupCodes(@Req() req: Request, @Res() res: Response): Promise<void> {
     const authorization = await consumeSecurityProof(req, res, this.securityVerification, {
@@ -173,7 +173,7 @@ export class TwoFactorAdminController {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /** `controller/twofa.go:161` `Admin2FAStats`. */
+  /** `Admin2FAStats`. */
   @Get('2fa/stats')
   async stats(@Req() req: Request, @Res() res: Response): Promise<void> {
     try {
@@ -183,7 +183,7 @@ export class TwoFactorAdminController {
     }
   }
 
-  /** `controller/twofa.go:176` `AdminDisable2FA`. */
+  /** `AdminDisable2FA`. */
   @Delete(':id/2fa')
   async disable(
     @Req() req: Request,
@@ -206,7 +206,7 @@ export class TwoFactorAdminController {
       writeTwoFactorError(req, res, error);
       return;
     }
-    // `controller/user.go:383` `canManageTargetRole`: root may act on equals,
+    // `canManageTargetRole`: root may act on equals,
     // anyone else only on a strictly lower role.
     const operatorRole = res.locals['role'] as number;
     if (operatorRole !== ROLE_ROOT_USER && operatorRole <= target.role) {
@@ -264,7 +264,7 @@ function decodeVerifyRequest(req: Request): VerifyTwoFARequest | null {
   return { code, flowToken: typeof flowToken === 'string' ? flowToken : '' };
 }
 
-/** `strconv.Atoi` with Go's `userId <= 0` rejection folded in. */
+/** `strconv.Atoi` with the original implementation's `userId <= 0` rejection folded in. */
 function parseUserId(value: string): number | null {
   if (!/^[+-]?\d+$/.test(value)) return null;
   const userId = Number(value);
@@ -272,7 +272,7 @@ function parseUserId(value: string): number | null {
 }
 
 /**
- * `controller/secure_verification.go:102-110` — the two 2FA states that have no
+ * The two 2FA states that have no
  * error value of their own to carry, then the shared security mapping.
  */
 function writeTwoFactorError(req: Request, res: Response, error: unknown): void {

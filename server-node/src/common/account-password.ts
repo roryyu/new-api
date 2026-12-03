@@ -1,15 +1,15 @@
 /**
- * Account password storage, ported from `common/account_password.go`.
+ * Account password storage, ported from.
  *
- * Login passwords are stored as Argon2id with the parameters Go writes —
+ * Login passwords are stored as Argon2id with the parameters the original implementation writes —
  * `m=19456,t=2,p=1`, a 16-byte salt, a 32-byte key — in the PHC string layout
  * `$argon2id$v=19$<parameters>$<salt>$<key>`, with salt and key in
  * `base64.RawStdEncoding` (RFC 4648 alphabet, no padding). Node's built-in
- * `crypto.argon2Sync` computes the same function as Go's `argon2.IDKey`, so a
- * database migrated from the Go gateway authenticates in either process.
+ * `crypto.argon2Sync` computes the same function as the original implementation's `argon2.IDKey`, so a
+ * database migrated from the original implementation gateway authenticates in either process.
  *
  * `hashAccountPassword` reads `ACCOUNT_PASSWORD_HASH_ALGORITHM` at call time
- * rather than from the startup environment, mirroring Go's `os.Getenv` inside this
+ * rather than from the startup environment, mirroring the original implementation's `os.Getenv` inside this
  * function: it is the operator's staged rollout switch and may be set after the
  * process started.
  */
@@ -22,14 +22,14 @@ import { password2Hash } from './bcrypt';
 export const MIN_ACCOUNT_PASSWORD_LENGTH = 8;
 export const MAX_ACCOUNT_PASSWORD_LENGTH = 128;
 
-/** `common.accountPasswordMemory` / `Time` / `SaltBytes` / `KeyBytes`, plus the threads Go passes. */
+/** `common.accountPasswordMemory` / `Time` / `SaltBytes` / `KeyBytes`, plus the threads the original implementation passes. */
 const ARGON2_MEMORY_KIB = 19 * 1024;
 const ARGON2_TIME = 2;
 const ARGON2_PARALLELISM = 1;
 const ARGON2_SALT_BYTES = 16;
 const ARGON2_KEY_BYTES = 32;
 
-/** The parameter section Go's `fmt.Sprintf` writes, and the only one readers accept. */
+/** The parameter section the original implementation's `fmt.Sprintf` writes, and the only one readers accept. */
 const ARGON2_PARAMETERS = `m=${ARGON2_MEMORY_KIB},t=${ARGON2_TIME},p=${ARGON2_PARALLELISM}`;
 
 /** `common.ErrAccountPasswordLength`. */
@@ -151,7 +151,7 @@ function decodeRawStd(value: string): Buffer | null {
   return encodeRawStd(decoded) === value ? decoded : null;
 }
 
-/** Go's `utf8.ValidString`: a lone surrogate has no UTF-8 encoding. */
+/** The original implementation's `utf8.ValidString`: a lone surrogate has no UTF-8 encoding. */
 function isUtf8(value: string): boolean {
   return !/\p{Surrogate}/u.test(value);
 }

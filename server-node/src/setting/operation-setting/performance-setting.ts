@@ -1,8 +1,8 @@
 /**
- * `setting/performance_setting/config.go` — disk-cache sizing and the
+ * Disk-cache sizing and the
  * performance monitor thresholds.
  *
- * Go registers the struct in `config.GlobalConfig` and `syncToCommon` mirrors
+ * The original implementation registers the struct in `config.GlobalConfig` and `syncToCommon` mirrors
  * the monitor fields into `common.SetPerformanceMonitorConfig` (an atomic
  * copy). The Node config manager mutates the registered object in place, so
  * the monitor reads this object directly and every update is live without the

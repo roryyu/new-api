@@ -17,10 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `controller/usedata.go`, bound to the `/api/data` group of
- * `router/api-router.go:361-367`.
+ * Bound to the `/api/data` group of
  *
- * Two input rules differ between the halves of this group and both are Go's.
+ * Two input rules differ between the halves of this group and both are the original implementation's.
  * The bucket endpoints parse their timestamps leniently — junk or an absent
  * value becomes 0 — and then query `created_at >= start AND created_at <= end`
  * with those zeros, so `GET /api/data/` without an end timestamp legitimately
@@ -119,7 +118,7 @@ export class DataController {
   async flowSelf(@Req() req: Request, @Res() res: Response): Promise<void> {
     const range = parseFlowQuotaTimeRange(req, res);
     if (range === null) return;
-    // Go checks the range but queries with the caller's own bounds, so only an
+    // The original implementation checks the range but queries with the caller's own bounds, so only an
     // over-long window is refused.
     const limited = limitLogTimeRange(range.start, range.end);
     if (limited.error !== null) {
@@ -135,7 +134,7 @@ export class DataController {
 }
 
 /**
- * `controller/usedata.go:13` `parseFlowQuotaTimeRange` — both bounds are required
+ * `parseFlowQuotaTimeRange` — both bounds are required
  * to parse and be positive, and the range must be ordered. `null` means the
  * caller already got its error answer.
  */

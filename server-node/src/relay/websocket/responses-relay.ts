@@ -1,8 +1,6 @@
 /**
- * The Responses API over WebSocket — the Node port of
- * `relay/responses_websocket.go` (`ResponsesWebSocketHelper` and its session,
- * lines 39-1111) with the URL/header rules of
- * `relay/channel/openai/adaptor.go:114-251` for `RelayModeResponses`.
+ * The Responses API over WebSocket — `ResponsesWebSocketHelper` and its
+ * session, with the URL/header rules for `RelayModeResponses`.
  *
  * One client WebSocket carries many generations. A `response.create` reserves
  * the single in-flight slot (a second create while one runs is answered with
@@ -121,7 +119,7 @@ export interface ResponsesRelayOptions {
   client: WebSocketConnection;
   access: RelayAccess;
   requestId: string;
-  /** The client request path, as the Go relay sees it (`/v1/responses`). */
+  /** The client request path, as the original implementation relay sees it (`/v1/responses`). */
   requestPath: string;
   clientHeaders: Record<string, string>;
   azureDefaultApiVersion: string;
@@ -188,7 +186,7 @@ function parseResponsesWsEnvelope(text: string): ResponsesWsEnvelope {
   }
   let streamId = '';
   if (streamRaw !== undefined) {
-    // Go re-unmarshals the raw member into a string: anything but a JSON
+    // The original implementation re-unmarshals the raw member into a string: anything but a JSON
     // string, including an explicit null, is rejected.
     if (typeof streamRaw !== 'string' || streamRaw.length < 1 || streamRaw.length > 256) {
       throw new Error('stream_id must contain 1-256 ASCII letters, digits, underscores, hyphens, or periods');
@@ -275,7 +273,7 @@ function buildResponsesWsCreateEvent(
 }
 
 /**
- * `buildResponsesWSErrorPayload` (lines 1045-1061). Go's `ToOpenAIError`
+ * `buildResponsesWSErrorPayload` (lines 1045-1061). The original implementation's `ToOpenAIError`
  * additionally appends upstream addresses as error metadata; the Node
  * `RelayError` carries no upstream URL list, so none is attached here.
  */
@@ -393,12 +391,12 @@ function hashImageResult(result: string): string {
 }
 
 /**
- * `service.ResponsesUsageAccumulator` (service/responses_usage.go) as the
+ * `service.ResponsesUsageAccumulator` as the
  * Node HTTP responses path bills it: terminal usage through `parseOpenAIUsage`,
  * output text deltas for the missing-usage estimate, the prompt estimate when
  * the stream started without a reported failure, image counts with alias
  * dedupe, and vendor tool counts read once at the terminal event. Unlike the
- * Go relay info, protocol `web_search_call` output items are not billed here,
+ * The original implementation relay info, protocol `web_search_call` output items are not billed here,
  * matching the Node HTTP stream handler.
  */
 class ResponsesUsageAccumulator {
@@ -590,7 +588,7 @@ type ResponsesChannel = Pick<
 
 /**
  * `openai.Adaptor.GetRequestURL` for `RelayModeResponses`
- * (`relay/channel/openai/adaptor.go:126-189`): Azure uses the versioned
+ * Azure uses the versioned
  * `/openai/(v1/)responses` endpoint, everything else keeps the client request
  * path on the channel base URL.
  */
@@ -624,7 +622,7 @@ export function responsesUpstreamUrl(
 
 /**
  * `openai.Adaptor.SetupRequestHeader` for non-realtime relay
- * (`relay/channel/openai/adaptor.go:192-251`): for Responses WebSocket the key
+ * for Responses WebSocket the key
  * always travels in the Authorization header; the client subprotocol is not
  * forwarded upstream.
  */
@@ -682,7 +680,7 @@ export async function relayResponsesWebsocket(options: ResponsesRelayOptions): P
   try {
     await session.run();
   } finally {
-    // Go's deferred helper closes the peers and waits for the workers.
+    // The original implementation's deferred helper closes the peers and waits for the workers.
     await session.dispose();
   }
 }
@@ -724,7 +722,7 @@ class ResponsesWsSession {
       try {
         envelope = parseResponsesWsEnvelope(text);
       } catch (error) {
-        // Go's partial unmarshal still populates EventID before failing on
+        // The original implementation's partial unmarshal still populates EventID before failing on
         // an invalid type, so answer with the client's event id when present.
         this.sendError(eventIdOfRaw(text), '', invalidRequest(errorMessage(error)));
         continue;
@@ -744,7 +742,7 @@ class ResponsesWsSession {
         continue;
       }
       const state = newCallState();
-      // `tryReserveCurrent`: a second in-flight create answers with Go's
+      // `tryReserveCurrent`: a second in-flight create answers with the original implementation's
       // HTTP-409 error event and the connection stays open.
       if (this.current !== null) {
         this.sendError(
@@ -776,7 +774,7 @@ class ResponsesWsSession {
 
   private pushControl(state: CallState, body: string): boolean {
     if (state.done) return false;
-    // Go uses a buffered channel of one; a second pending control is rejected.
+    // The original implementation uses a buffered channel of one; a second pending control is rejected.
     if (state.events.some((event) => event.kind === 'control')) return false;
     this.pushEvent(state, { kind: 'control', body });
     return true;
@@ -853,7 +851,7 @@ class ResponsesWsSession {
         await reservation?.complete(apiError === null);
       }
     } catch (error) {
-      // Go recovers a panicking request into a skip-retry error and a close.
+      // The original implementation recovers a panicking request into a skip-retry error and a close.
       apiError = error instanceof RelayError ? error : internalPanicError('responses websocket request panic', error);
       state.closeCode = WS_CLOSE_INTERNAL_SERVER_ERROR;
     }
@@ -975,7 +973,7 @@ class ResponsesWsSession {
         }
       }
     } catch (error) {
-      // A failed request refunds its reservation, like Go's
+      // A failed request refunds its reservation, like the original implementation's
       // `RefundFailedRequestBilling`; a settled session's refund is a no-op.
       if (session !== null) await this.refundQuietly(session);
       if (error instanceof RelayError) return error;
@@ -999,7 +997,7 @@ class ResponsesWsSession {
         estimatedPromptTokens,
       });
     } catch (error) {
-      // A settlement failure ends like a Go panic in `ConsumeResponsesQuota`:
+      // A settlement failure ends like the original panic in `ConsumeResponsesQuota`:
       // the reservation is refunded and the connection closes.
       if (session !== null) await this.refundQuietly(session);
       if (error instanceof RelayError) return error;
@@ -1009,10 +1007,10 @@ class ResponsesWsSession {
   }
 
   /**
-   * The response pump: Go's event loop (lines 439-619). It settles the
+   * The response pump: the original implementation's event loop (lines 439-619). It settles the
    * response and writes the consume log on every exit path; the request
    * plugins' reply check has no WebSocket analog in the Node port, so events
-   * go out untouched like Go's no-plugin path.
+   * go out untouched like the original implementation's no-plugin path.
    */
   private async pumpResponse(input: {
     state: CallState;
@@ -1136,7 +1134,7 @@ class ResponsesWsSession {
       } catch {}
       const type = payload !== null && typeof payload.type === 'string' ? payload.type : '';
       if (payload === null) {
-        // Go records the decode failure and forwards the raw frame.
+        // The original implementation records the decode failure and forwards the raw frame.
         logError(ctx, 'invalid upstream websocket event');
       } else {
         if (type !== 'error' && typeof payload.stream_id === 'string' && payload.stream_id !== '' &&
@@ -1259,7 +1257,7 @@ class ResponsesWsSession {
   }
 
   /**
-   * `restoreConnectionContext` (lines 652-720). Go additionally revalidates the
+   * `restoreConnectionContext` (lines 652-720). The original implementation additionally revalidates the
    * multi-key status list, the provider-plugin pin and the full advanced-custom
    * route; the Node port rechecks what its channel row exposes (status,
    * Responses WebSocket setting, credential, base URL, proxy and the
@@ -1424,7 +1422,7 @@ function accessDeniedError(message: string): RelayError {
   return new RelayError(403, { message, type: 'permission_error', param: '', code: 'access_denied' }, true);
 }
 
-/** Go answers a dial raced by a session end with `context.Canceled`. */
+/** The original implementation answers a dial raced by a session end with `context.Canceled`. */
 function canceledError(): RelayError {
   return new RelayError(500, {
     message: 'context canceled',

@@ -17,10 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * The `/api/token` and `/api/redemption` groups of `router/api-router.go:292`,
- * expressed as Nest route middleware.
+ * The `/api/token` and `/api/redemption` groups, expressed as Nest route
+ * middleware.
  *
- * Go attaches its gates where a route is declared — `tokenRoute.Use(UserAuth(),
+ * The original implementation attaches its gates where a route is declared — `tokenRoute.Use(UserAuth,
  * TokenOperationAudit())`, `SearchRateLimit()` on the token search,
  * `CriticalRateLimit()+DisableCache()` on both key views, and a bare
  * `AdminAuth()` group for redemption — and a port that moved those gates into
@@ -35,10 +35,10 @@ For commercial licensing, please contact support@quantumnous.com
  * `forRoutes` entry, and only overlapping mounts of a single entry share a
  * once-per-request guard.
  *
- * The redemption group carries no audit middleware in Go; its operation
- * audits are handler-side (`controller/audit.go:144`), which the controllers
- * invoke. The redeem half of the table — Go's `POST /api/user/topup`
- * (`controller/user.go:1307`) — stays with the top-up controller, which
+ * The redemption group carries no audit middleware; its operation
+ * audits are handler-side, which the controllers
+ * invoke. The redeem half of the table — the original implementation's `POST /api/user/topup`
+ * stays with the top-up controller, which
  * consumes the exported `RedemptionService`.
  */
 
@@ -70,11 +70,11 @@ import { createAuthMiddleware } from './middleware/dashboard-auth';
 import { disableCache } from './middleware/disable-cache';
 
 /**
- * `middleware/rate-limit.go:265` `SearchRateLimit` — a per-user fixed window
- * keyed `SR:user:<id>`, off by default via `SEARCH_RATE_LIMIT_ENABLE`. The Go
+ * `SearchRateLimit` — a per-user fixed window
+ * keyed `SR:user:<id>`, off by default via `SEARCH_RATE_LIMIT_ENABLE`. The original implementation
  * gateway fronts this with Redis when available; the Node port has no shared
  * store for this limiter, so it is the in-memory branch
- * (`middleware/rate-limit.go:232`) with the same `429` + `Retry-After` shape.
+ * with the same `429` + `Retry-After` shape.
  */
 function createSearchRateLimit(
   limiter: InMemoryModelRequestRateLimiter,
@@ -104,7 +104,7 @@ function createSearchRateLimit(
   imports: [AuthModule],
   providers: [RedemptionService, TokenAdminService],
   controllers: [RedemptionController, TokenController],
-  // The top-up controller (`controller/user.go:1307`'s port) redeems through here.
+  // The top-up controller redeems through here.
   exports: [RedemptionService],
 })
 export class TokenModule implements NestModule, OnModuleDestroy {

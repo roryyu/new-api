@@ -3,6 +3,6 @@ export interface LocalFileData {
   mimeType: string;
   base64Data: string;
   url: string;
-  /** Bytes, which Go keeps as `int64`. */
+  /** Bytes, which the original implementation keeps as `int64`. */
   size: number;
 }

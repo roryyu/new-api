@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 /**
- * `setting/console_setting/validation.go` — the checks an administrator's
+ * The checks an administrator's
  * console JSON must pass before `controller.UpdateOption` persists it. The
  * values reach the public status page as links, colours and free text, so this
  * is the boundary that keeps a malformed or script-bearing entry out of every
@@ -38,7 +38,7 @@ const SLUG_PATTERN = /^[a-zA-Z0-9_-]+$/;
 /** `time.Parse(time.RFC3339, …)`: the zone offset is required, not optional. */
 const RFC3339_PATTERN = /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/;
 
-/** `console_setting.dangerousChars`, compared case-insensitively as Go does. */
+/** `console_setting.dangerousChars`, compared case-insensitively as the original implementation does. */
 const DANGEROUS_CHARS = ['<script', '<iframe', 'javascript:', 'onload=', 'onerror=', 'onclick='];
 
 /** `console_setting.validColors` */
@@ -53,7 +53,7 @@ const VALID_ANNOUNCEMENT_TYPES = new Set(['default', 'ongoing', 'success', 'warn
 interface ConsoleListRules {
   /** The `parseJSONArray` failure key for this list. */
   formatErrorKey: string;
-  /** `len(list) > maxEntries` in Go. */
+  /** `len(list) > maxEntries`. */
   maxEntries: number;
   /** The `<Name> cannot exceed N entries` key, which takes no parameter. */
   tooManyEntriesKey: string;
@@ -99,7 +99,7 @@ const GROUP_MESSAGES: ItemMessages = {
   unsafeContent: 'Group #{{index}} contains disallowed content',
 };
 
-/** `console_setting.ValidateConsoleSettings` — throws the message Go returns. */
+/** `console_setting.ValidateConsoleSettings` — throws the message the original implementation returns. */
 export function validateConsoleSettings(settingsStr: string, settingType: string): void {
   if (settingsStr === '') return;
   switch (settingType) {
@@ -211,7 +211,7 @@ function validateUptimeKumaGroups(groupsStr: string): void {
 
 /**
  * `console_setting.parseJSONArray` plus the entry cap. A value that is not an
- * array of objects is the same format failure Go reports from `json.Unmarshal`
+ * array of objects is the same format failure the original implementation reports from `json.Unmarshal`
  * into `[]map[string]any`.
  */
 function parseJsonList(jsonStr: string, rules: ConsoleListRules): Record<string, unknown>[] {
@@ -229,7 +229,7 @@ function parseJsonList(jsonStr: string, rules: ConsoleListRules): Record<string,
   return list;
 }
 
-/** A field Go reads with `value, ok := item[key].(string)` and requires non-empty. */
+/** A field the original implementation reads with `value, ok:= item[key].(string)` and requires non-empty. */
 function requireText(item: Record<string, unknown>, field: string, messageKey: string, index: number): string {
   const value = item[field];
   if (typeof value !== 'string' || value === '') throw newMessage(messageKey, { index });

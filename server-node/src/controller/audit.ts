@@ -17,8 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `controller/access_token.go:345` `GetAuditLogs`, bound to
- * `router/api-router.go:335-336`.
+ * `GetAuditLogs`, bound to
  *
  * One handler answers both routes and the route decides the viewer: the admin
  * route is `AdminAuth` plus the `authz.AuditRead` permission, the self route is
@@ -58,7 +57,7 @@ export class AuditReadGuard extends PermissionGuard {
 export class AuditController implements OnModuleInit {
   constructor(private readonly audits: AuditLogService) {}
 
-  /** Go declares the admin audit route through `DeclareAccessTokenPermissionRoute`. */
+  /** The original implementation declares the admin audit route through `DeclareAccessTokenPermissionRoute`. */
   onModuleInit(): void {
     registerAccessTokenPermissionRoute('GET', '/api/audit', AUDIT_READ);
   }
@@ -78,7 +77,7 @@ export class AuditController implements OnModuleInit {
   }
 
   /**
-   * The shared body. `selfView` follows Go's `c.FullPath() == "/api/audit/self"`
+   * The shared body. `selfView` follows the original implementation's `c.FullPath == "/api/audit/self"`
    * check, which is why the two routes are one function.
    */
   private async render(req: Request, res: Response, selfView: boolean): Promise<void> {
@@ -144,7 +143,7 @@ export class AuditController implements OnModuleInit {
 /**
  * `strconv.ParseInt(raw, 10, 64)`, with the two failure modes (not a number, out
  * of int64 range) folded into `null`. Values past `Number.MAX_SAFE_INTEGER` but
- * inside int64 keep Go's accept-but-imprecise reading.
+ * inside int64 keep the original implementation's accept-but-imprecise reading.
  */
 function parseGoInt64(raw: string): number | null {
   if (!/^[+-]?\d+$/.test(raw)) return null;

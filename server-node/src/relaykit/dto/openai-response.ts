@@ -1,14 +1,14 @@
 /**
- * `relaykit/dto/openai_response.go` — the OpenAI-format response DTOs.
+ * The OpenAI-format response DTOs.
  *
  * These are the shapes a provider answers with, plus the predicates and
  * accessors the relay reads off them. Field names follow the house convention
- * (Go's `PromptTokens` becomes `promptTokens`); the wire keys live in the field
+ * (`PromptTokens` becomes `promptTokens`); the wire keys live in the field
  * tables written separately, so nothing here serialises itself.
  *
  * A `json.RawMessage` or `any` field holds the parsed JSON value: `undefined`
  * means the provider omitted it and an explicit `null` means it sent null, the
- * distinction Go keeps by leaving a nil pointer or a nil `any`. An embedded
+ * distinction the original implementation keeps by leaving a nil pointer or a nil `any`. An embedded
  * struct (`Usage`, `Message`) is flattened into the interface or typed by its
  * own declaration, because TypeScript has no embedding.
  */
@@ -17,7 +17,7 @@ import { formatGoValue } from '../kit/go-format';
 import { jsonType, memberToString, objectMember } from '../kit/json';
 import type { OpenAiError } from '../types/error';
 // Owned by sibling DTOs: `BillingUsage` (`billing-usage.ts`) and the request-side
-// types Go embeds or references here, used through their camelCase port names.
+// types the original implementation embeds or references here, used through their camelCase port names.
 import type { BillingUsage } from './billing-usage';
 import type { Message, Reasoning } from './openai-request';
 
@@ -26,7 +26,7 @@ export const ResponsesOutputTypeImageGenerationCall = 'image_generation_call';
 
 /** `dto.SimpleResponse` — the embedded `Usage` is spread inline. */
 export interface SimpleResponse extends Usage {
-  /** `any` in Go. */
+  /** `any`. */
   error?: unknown;
 }
 
@@ -56,10 +56,10 @@ export interface OpenAITextResponse extends Usage {
   id: string;
   model: string;
   object: string;
-  /** `any` in Go: a number for OpenAI, a string for some providers. */
+  /** `any`: a number for OpenAI, a string for some providers. */
   created?: unknown;
   choices: OpenAITextResponseChoice[];
-  /** `any` in Go, `omitempty`. */
+  /** `any`, `omitempty`. */
   error?: unknown;
 }
 
@@ -82,7 +82,7 @@ export interface OpenAIEmbeddingResponse extends Usage {
   model: string;
 }
 
-/** `dto.FlexibleEmbeddingResponseItem` — `embedding` is `any` in Go. */
+/** `dto.FlexibleEmbeddingResponseItem` — `embedding` is `any`. */
 export interface FlexibleEmbeddingResponseItem {
   object: string;
   index: number;
@@ -100,7 +100,7 @@ export interface FlexibleEmbeddingResponse {
 /** `dto.ChatCompletionsStreamResponseChoice`. */
 export interface ChatCompletionsStreamResponseChoice {
   delta: ChatCompletionsStreamResponseChoiceDelta;
-  /** `*any` in Go: the box keeps a present-but-null value apart from an absent one. */
+  /** `*any`: the box keeps a present-but-null value apart from an absent one. */
   logprobs?: { value: unknown } | null;
   finishReason?: string | null;
   index: number;
@@ -114,7 +114,7 @@ export interface ChatCompletionsStreamResponseChoiceDelta {
   role: string;
   toolCalls?: ToolCallResponse[];
   /**
-   * `json.RawMessage` in Go. An OpenAI-compatible streaming extension supported
+   * `json.RawMessage`. An OpenAI-compatible streaming extension supported
    * by providers such as OpenRouter, kept so streaming URL citations survive a
    * Claude round-trip.
    */
@@ -136,7 +136,7 @@ export function getDeltaContentString(delta: ChatCompletionsStreamResponseChoice
 export function getDeltaReasoningContent(delta: ChatCompletionsStreamResponseChoiceDelta): string {
   const { reasoningContent, reasoning } = delta;
   if (isNil(reasoningContent) && isNil(reasoning)) return '';
-  // A present-but-empty reasoning_content still answers "", as Go's nil check does.
+  // A present-but-empty reasoning_content still answers "", as the original implementation's nil check does.
   if (!isNil(reasoningContent)) return reasoningContent;
   return reasoning as string;
 }
@@ -148,10 +148,10 @@ export function setDeltaReasoningContent(delta: ChatCompletionsStreamResponseCho
 
 /** `dto.ToolCallResponse`. */
 export interface ToolCallResponse {
-  /** Absent only outside a chat completion chunk object, where Go leaves it nil. */
+  /** Absent only outside a chat completion chunk object, where the original implementation leaves it nil. */
   index?: number;
   id: string;
-  /** `any` in Go. */
+  /** `any`. */
   type?: unknown;
   function: FunctionResponse;
 }
@@ -165,7 +165,7 @@ export function setToolCallIndex(call: ToolCallResponse, index: number): void {
 export interface FunctionResponse {
   description: string;
   name: string;
-  /** `any` in Go, the request-side field. */
+  /** `any`, the request-side field. */
   parameters?: unknown;
   /** The response-side field: the arguments as the provider wrote them. */
   arguments: string;
@@ -214,7 +214,7 @@ export function clearToolCalls(response: ChatCompletionsStreamResponse): void {
 }
 
 /**
- * `ChatCompletionsStreamResponse.Copy` — Go copies the choices slice and shares
+ * `ChatCompletionsStreamResponse.Copy` — the original implementation copies the choices slice and shares
  * every choice, so the nested delta and its tool calls stay the same objects.
  */
 export function copyChatStreamResponse(response: ChatCompletionsStreamResponse): ChatCompletionsStreamResponse {
@@ -269,7 +269,7 @@ export interface Usage {
   // claude cache 1h
   claudeCacheCreation5mTokens: number;
   claudeCacheCreation1hTokens: number;
-  /** `any` in Go — the OpenRouter cost field. */
+  /** `any` — the OpenRouter cost field. */
   cost?: unknown;
 }
 
@@ -317,7 +317,7 @@ export interface CacheWriteTokenDetails {
   ttl12hTokens: number;
 }
 
-/** `CacheWriteTokenDetails.HasTokens`, including Go's answer for a nil receiver. */
+/** `CacheWriteTokenDetails.HasTokens`, including the original implementation's answer for a nil receiver. */
 export function hasCacheWriteTokens(details: CacheWriteTokenDetails | null | undefined): boolean {
   if (isNil(details)) return false;
   return details.ttl30mTokens !== 0 || details.ttl12hTokens !== 0;
@@ -333,7 +333,7 @@ export interface CachedTokenDetails {
   audioTokens?: number | null;
 }
 
-/** `CachedTokenDetails.HasTokens`, including Go's answer for a nil receiver. */
+/** `CachedTokenDetails.HasTokens`, including the original implementation's answer for a nil receiver. */
 export function hasCachedTokens(details: CachedTokenDetails | null | undefined): boolean {
   if (isNil(details)) return false;
   return (
@@ -351,7 +351,7 @@ function hasReportedTokens(value: number | null | undefined): boolean {
 export function cloneInputTokenDetails(details: InputTokenDetails): InputTokenDetails {
   const cloned: InputTokenDetails = { ...details };
   if (!isNil(cloned.cachedTokensDetails)) {
-    // Go copies each pointer field too, so no count is shared with the original.
+    // The original implementation copies each pointer field too, so no count is shared with the original.
     cloned.cachedTokensDetails = { ...cloned.cachedTokensDetails };
   }
   if (!isNil(cloned.cacheWriteTokensDetails)) {
@@ -397,10 +397,10 @@ export interface OutputTokenDetails {
 export interface OpenAIResponsesResponse {
   id: string;
   object: string;
-  /** `IntValue` in Go: an int, a float truncated toward zero, or a numeric string. */
+  /** `IntValue`: an int, a float truncated toward zero, or a numeric string. */
   createdAt: number;
   status?: unknown;
-  /** `any` in Go, `omitempty`. */
+  /** `any`, `omitempty`. */
   error?: unknown;
   incompleteDetails?: IncompleteDetails | null;
   instructions?: unknown;
@@ -458,7 +458,7 @@ export interface ResponsesOutput {
   caller?: unknown;
   serverLabel: string;
   output?: unknown;
-  /** Wire key `error`, renamed in Go to keep it apart from a protocol error. */
+  /** Wire key `error`, renamed to keep it apart from a protocol error. */
   itemError?: unknown;
   approvalRequestId: string;
   mcpTools?: unknown;
@@ -468,17 +468,17 @@ export interface ResponsesOutput {
  * `ResponsesOutput.MarshalJSON` — hosted-tool variants stay inside their
  * protocol-specific schemas, because the fields of messages, images and function
  * calls must not leak into `web_search_call`, `mcp_call` or `custom_tool_call`.
- * The keys are Go's tags: these bodies come from anonymous structs inside the
+ * The keys are the original implementation's tags: these bodies come from anonymous structs inside the
  * marshaler rather than the orchestrator's field tables. The default and
- * `reasoning` branches cover Go's type alias, which keeps every field; a value
- * with no bytes is left out there as Go omits an empty `json.RawMessage`, so
+ * `reasoning` branches cover the original implementation's type alias, which keeps every field; a value
+ * with no bytes is left out there as the original implementation omits an empty `json.RawMessage`, so
  * those branches still need the field table to apply `omitempty` per type.
  */
 export function marshalResponsesOutput(output: ResponsesOutput): Record<string, unknown> {
   switch (output.type) {
     case 'custom_tool_call': {
       let input = output.input;
-      // Go substitutes the empty JSON string when no raw bytes came through.
+      // The original implementation substitutes the empty JSON string when no raw bytes came through.
       if (isEmptyRaw(input)) input = '';
       const body: Record<string, unknown> = {
         type: output.type,
@@ -527,7 +527,7 @@ export function marshalResponsesOutput(output: ResponsesOutput): Record<string, 
 /**
  * `NormalizeResponsesWebSearchAction` — validate and canonicalize the Responses
  * `web_search_call` action union. Claude emits `{ query }`; the Responses form
- * additionally requires a discriminator. The result uses wire keys, since Go
+ * additionally requires a discriminator. The result uses wire keys, since the original implementation
  * builds it from anonymous structs whose tags are the only shape left.
  */
 export function normalizeResponsesWebSearchAction(raw: unknown): Record<string, unknown> {
@@ -572,10 +572,9 @@ function trimMember(body: unknown, key: string): string {
 }
 
 /**
- * Go decodes `queries` into `[]string`, so a non-string element fails the whole
+ * The original implementation decodes `queries` into `[]string`, so a non-string element fails the whole
  * unmarshal before any trimming happens; an absent member stays nil, which
  * re-marshals as absent. An entry that trims to nothing is rejected at its index
- * (`openai_response.go:513-515`).
  */
 function readQueries(body: unknown): string[] {
   const value = objectMember(body, 'queries');
@@ -604,7 +603,7 @@ export function responsesArgumentsString(arguments_: unknown): string {
   return memberToString({ arguments: arguments_ }, 'arguments');
 }
 
-/** `dto.ResponsesOutputContent` — the annotation elements are `any` in Go. */
+/** `dto.ResponsesOutputContent` — the annotation elements are `any`. */
 export interface ResponsesOutputContent {
   type: string;
   text: string;
@@ -666,7 +665,7 @@ export interface ResponsesStreamResponse {
 export function getOpenAiError(errorField: unknown): OpenAiError | null {
   if (errorField === undefined || errorField === null) return null;
 
-  // Go's first two cases match a value or pointer of the concrete
+  // The original implementation's first two cases match a value or pointer of the concrete
   // `types.OpenAIError` type, which only code built it can carry; a body parsed
   // from JSON is always a map. `asOpenAiError` marks such a value.
   if (isRecord(errorField) && errorField.__openAiError === true) {
@@ -699,14 +698,14 @@ export function getOpenAiError(errorField: unknown): OpenAiError | null {
 }
 
 /**
- * Tag an `OpenAiError` built in code so `getOpenAiError` reads it as Go's
+ * Tag an `OpenAiError` built in code so `getOpenAiError` reads it as the original implementation's
  * concrete `types.OpenAIError` instead of an unknown value.
  */
 export function asOpenAiError(error: OpenAiError): OpenAiError {
   return { ...error, __openAiError: true } as OpenAiError;
 }
 
-/** Go's `len(raw) == 0`: an absent field and JSON `null` both count as empty bytes. */
+/** The original implementation's `len(raw) == 0`: an absent field and JSON `null` both count as empty bytes. */
 function isEmptyRaw(value: unknown): boolean {
   return value === undefined || value === null;
 }

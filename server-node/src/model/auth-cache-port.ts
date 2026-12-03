@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 /**
  * The seam between the persistence layer and the Redis authentication cache.
  *
- * In Go the cache lives in the same `model` package as the queries, so
+ * In the original implementation the cache lives in the same `model` package as the queries, so
  * `GetUserCache` and `IncrementUserAuthVersionWithTx` reach Redis directly. In
  * Node the cache needs a connection, configuration and a lifecycle, which makes
  * it a service, and a service cannot be imported by `model/` without inverting
@@ -27,7 +27,7 @@ For commercial licensing, please contact support@quantumnous.com
  * cache publishes itself here at startup, and the model layer calls whatever it
  * finds. With no registration — a process that never started the cache, or a
  * unit test — every model function keeps reading the database, which is the
- * behaviour of Go when `common.RedisEnabled` is false.
+ * behaviour of the original implementation when `common.RedisEnabled` is false.
  */
 
 import type { Prisma } from '../../generated/sqlite';
@@ -35,27 +35,27 @@ import type { Prisma } from '../../generated/sqlite';
 import type { UserBase } from './user';
 
 /**
- * `model/user_cache.go:100` `GetUserCache` plus the two fences of
- * `model/user_auth_cache.go`. Implementations must fail closed: a snapshot
+ * `GetUserCache` plus the two fences of
+ *. Implementations must fail closed: a snapshot
  * older than the published version floor is an error, never a fallback.
  */
 export interface AuthCachePort {
   /** Authorize from the cache when it is trustworthy, otherwise from the database. */
   readUser(executor: Prisma.TransactionClient, userId: number): Promise<UserBase>;
 
-  /** `model/user_auth_cache.go:136` `SetUserAuthVersionFence`, before a restrictive write commits. */
+  /** `SetUserAuthVersionFence`, before a restrictive write commits. */
   fenceUserVersion(userId: number, authVersion: number): Promise<void>;
 
-  /** `model/user_auth_cache.go:233` `PublishUserAuthCache`, after a committed metadata change. */
+  /** `PublishUserAuthCache`, after a committed metadata change. */
   publishUser(executor: Prisma.TransactionClient, userId: number): Promise<void>;
 
-  /** `model/user_cache.go:75` `invalidateUserCache`, when no readable snapshot may survive. */
+  /** `invalidateUserCache`, when no readable snapshot may survive. */
   invalidateUser(userId: number): Promise<void>;
 
-  /** `model/user_auth_cache.go:160` `publishCommittedUserAuthVersion`, for a row no longer readable. */
+  /** `publishCommittedUserAuthVersion`, for a row no longer readable. */
   publishCommittedVersion(userId: number, authVersion: number): Promise<void>;
 
-  /** `model/user_cache.go:174` `cacheApplyUserQuotaDelta`, the atomic cached-balance delta. */
+  /** `cacheApplyUserQuotaDelta`, the atomic cached-balance delta. */
   incrQuota(userId: number, delta: number): Promise<unknown>;
 }
 
@@ -70,7 +70,7 @@ export function authCachePort(): AuthCachePort | null {
 }
 
 /**
- * `model/user_auth_cache.go:233` `PublishUserAuthCache`, spelled the way the Go
+ * `PublishUserAuthCache`, spelled the way the original implementation
  * call sites are. A process without a registered cache has nothing to publish:
  * the database is the only authority there, exactly as when Redis is disabled.
  */
@@ -81,7 +81,7 @@ export async function publishUserCache(
   await authCachePort()?.publishUser(executor, userId);
 }
 
-/** `model/user_auth_cache.go:160` `publishCommittedUserAuthVersion`. */
+/** `publishCommittedUserAuthVersion`. */
 export async function publishCommittedUserAuthVersion(
   userId: number,
   authVersion: number,
@@ -89,7 +89,7 @@ export async function publishCommittedUserAuthVersion(
   await authCachePort()?.publishCommittedVersion(userId, authVersion);
 }
 
-/** `model/user_cache.go:75` `invalidateUserCache`. */
+/** `invalidateUserCache`. */
 export async function invalidateUserCache(userId: number): Promise<void> {
   await authCachePort()?.invalidateUser(userId);
 }

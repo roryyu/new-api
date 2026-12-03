@@ -1,5 +1,5 @@
 /**
- * Go's `time.Duration.String()` for the latency column of the access log, which
+ * The original implementation's `time.Duration.String` for the latency column of the access log, which
  * Gin formats with `%v` and therefore prints exactly this text.
  */
 
@@ -10,7 +10,7 @@ function trimZeros(digits: string): string {
   return digits.replace(/0+$/, '');
 }
 
-/** Format a duration given in nanoseconds, matching Go's unit selection and trimming. */
+/** Format a duration given in nanoseconds, matching the original implementation's unit selection and trimming. */
 export function formatGoDuration(nanoseconds: number): string {
   const total = Math.trunc(nanoseconds);
   if (total === 0) return '0s';

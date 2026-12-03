@@ -1,16 +1,16 @@
 /**
- * `setting/operation_setting/general_setting.go` — the site-wide display settings.
+ * The site-wide display settings.
  *
  * `quota_display_type` decides how every quota the gateway prints is rendered,
  * so `logQuota`/`formatQuota` and the console's money columns all read this one
- * struct. Go registers it into `config.GlobalConfig` in `init()`, which is how a
+ * struct. The original implementation registers it into `config.GlobalConfig` in `init`, which is how a
  * write from the console replaces a field; the registry is here too, and the
  * option rows that feed it arrive with the control plane.
  */
 
 import { globalConfig, type ConfigSchema } from '../config/config-manager';
 
-/** `operation_setting.QuotaDisplayType*` (`general_setting.go:6-11`). */
+/** `operation_setting.QuotaDisplayType*`. */
 export const QuotaDisplayType = {
   USD: 'USD',
   CNY: 'CNY',
@@ -32,7 +32,7 @@ export interface GeneralSetting {
   customCurrencyExchangeRate: number;
 }
 
-/** The defaults of `general_setting.go:26-33`. */
+/** The defaults of. */
 export const generalSetting: GeneralSetting = {
   docsLink: 'https://docs.newapi.pro',
   pingIntervalEnabled: false,

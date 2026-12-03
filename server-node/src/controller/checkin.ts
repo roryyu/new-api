@@ -1,12 +1,12 @@
 /**
- * The daily check-in endpoints of `controller/checkin.go`, with the model layer
- * of `model/checkin.go` (`UserCheckin`, `GetUserCheckinStats`) inlined — they
- * exist only for this controller. The receipt row is `model/log.go:149`
+ * The daily check-in endpoints, with the model layer
+ * (`UserCheckin`, `GetUserCheckinStats`) inlined — they
+ * exist only for this controller. The receipt row is
  * `RecordLog(userId, LogTypeSystem, …)` with the shared log-database routing.
  *
- * `selfRoute.Use(DisableCache(), UserAuth())` from `router/api-router.go` is
+ * `selfRoute.Use(DisableCache, UserAuth)` is
  * applied by `PublicInfoModule`; the POST route adds `TurnstileCheck()` after
- * the user auth, as Go does.
+ * the user auth, as the original implementation does.
  */
 
 import { Controller, Get, Post, Query, Req, Res } from '@nestjs/common';
@@ -109,7 +109,7 @@ async function userCheckin(
     : setting.minQuota;
 
   const row = { user_id: userId, checkin_date: today, quota_awarded: quotaAwarded, created_at: currentSeconds() };
-  // SQLite gets the same sequential write + manual rollback Go uses; the other
+  // SQLite gets the same sequential write + manual rollback the original implementation uses; the other
   // engines take the atomic transaction.
   if (database.mainSource.engine === 'sqlite') {
     try {

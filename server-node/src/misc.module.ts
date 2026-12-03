@@ -1,6 +1,6 @@
 /**
- * `misc.module.ts` — the public console routes of `router/api-router.go`'s
- * status/setup/notice group plus the authz catalog of `router/authz-router.go`.
+ * `misc.module.ts` — the public console routes: the
+ * status/setup/notice group plus the authz catalog.
  */
 
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';

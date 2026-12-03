@@ -19,8 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 
 /**
  * Regression tests for the ported two-factor (TOTP) management flow:
- * `controller/twofa.go:22-225`, `service/twofa.go:19-66`,
- * `model/twofa_enrollment.go:15-114` and `model/twofa.go:144-363`.
  *
  * The database is an in-memory stand-in for the Prisma client that keeps the
  * semantics this flow depends on: predicate matching, `WHERE`-scoped
@@ -30,7 +28,7 @@ For commercial licensing, please contact support@quantumnous.com
  * auth-version bump. The step-up authorisation and the session rotation are
  * stubbed, because those controls live in `SecurityVerificationService` and
  * `AuthSessionService` and have their own suites; what is asserted here is that
- * this flow demands them, in Go's order, and only after the version moved.
+ * this flow demands them, in the original implementation's order, and only after the version moved.
  *
  * The cases are the security ones: a used authenticator code cannot be replayed,
  * a used or replaced backup code stops working, an expired or already-spent flow
@@ -112,7 +110,7 @@ function buildHarness(options: { enabled?: boolean } = {}): Harness {
       const user = tables.user.find((row) => row.id === current.userId);
       const session = tables.userSession.find((row) => row.sid === current.sessionId);
       const stored = Number(user?.auth_version);
-      // `service/auth-session.go:206` refuses a rotation whose version did not
+      // refuses a rotation whose version did not
       // move, so a flow that forgot to advance it cannot report a new session.
       if (!session || !Number.isInteger(stored) || stored <= current.userAuthVersion) {
         throw new Error('auth version did not advance');

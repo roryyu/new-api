@@ -1,7 +1,7 @@
 /**
- * `setting/operation_setting/payment_setting_old.go` — the legacy payment vars.
+ * The legacy payment vars.
  *
- * The file is Go's own note of why it is legacy: new parameters belong in
+ * The file is the original implementation's own note of why it is legacy: new parameters belong in
  * `payment_setting.ts`. These are package vars the option layer writes, and
  * `USDExchangeRate` is the one the log lines use to turn quota into ¥, so it is
  * read rather than recomputed.
@@ -9,7 +9,7 @@
 
 import { cannotUnmarshal } from '../../relaykit/dto/values';
 
-/** The package vars of `payment_setting_old.go:12-18`. */
+/** The package vars of. */
 export const paymentSettingOld = {
   payAddress: '',
   customCallbackAddress: '',
@@ -20,7 +20,7 @@ export const paymentSettingOld = {
   usdExchangeRate: 7.3,
 };
 
-/** `PayMethods` — the default list the console shows (`payment_setting_old.go:20-37`). */
+/** `PayMethods` — the default list the console shows. */
 export const payMethods: Record<string, string>[] = [
   { name: '支付宝', icon: 'SiAlipay', type: 'alipay' },
   { name: '微信', icon: 'SiWechat', type: 'wxpay' },
@@ -28,7 +28,7 @@ export const payMethods: Record<string, string>[] = [
 ];
 
 /**
- * `UpdatePayMethodsByJsonString`: Go empties the slice first, so a body that
+ * `UpdatePayMethodsByJsonString`: the original implementation empties the slice first, so a body that
  * fails to decode leaves the console with no methods at all rather than the old
  * ones, and the error travels back to the option write.
  */

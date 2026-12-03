@@ -35,7 +35,7 @@ interface AuditLogRow {
 }
 
 /**
- * `model/audit_other.go:39` `AuditFields` — action parameters are arbitrary
+ * `AuditFields` — action parameters are arbitrary
  * decoded JSON, so a value Prisma's JSON input type cannot carry still has to be
  * written rather than dropped: losing the parameter of a security audit event is
  * an auditing gap, not a formatting choice.
@@ -56,7 +56,7 @@ function jsonInputValue(value: unknown): LogPrisma.InputJsonValue | null {
   return value;
 }
 
-/** `model/audit_log.go:53` `AuditLogFilter` — the `/api/audit` query set. */
+/** `AuditLogFilter` — the `/api/audit` query set. */
 export interface AuditLogFilter {
   selfView: boolean;
   userId: number;
@@ -70,7 +70,7 @@ export interface AuditLogFilter {
   success: boolean | null;
 }
 
-/** `model/audit_log.go:30` `AuditLog` — one audit row as the console sees it. */
+/** `AuditLog` — one audit row as the console sees it. */
 export interface AuditLogView {
   id: number;
   event_id: string;
@@ -93,13 +93,13 @@ export interface AuditLogView {
   other: Record<string, unknown>;
 }
 
-/** `model/audit_log.go:12` — the four categories the console may filter by. */
+/** The four categories the console may filter by. */
 export const AUDIT_CATEGORY_LOGIN = 'login';
 export const AUDIT_CATEGORY_SECURITY = 'security';
 export const AUDIT_CATEGORY_OPERATION = 'operation';
 export const AUDIT_CATEGORY_ACCESS_TOKEN = 'access_token';
 
-/** `model/audit_log.go:265` `ValidAuditCategory`. */
+/** `ValidAuditCategory`. */
 export function validAuditCategory(category: string): boolean {
   return (
     category === '' ||
@@ -110,14 +110,14 @@ export function validAuditCategory(category: string): boolean {
   );
 }
 
-/** `model/audit_log.go:271` `ValidTokenFingerprint` — a SHA-256 hex ref. */
+/** `ValidTokenFingerprint` — a SHA-256 hex ref. */
 export function validTokenFingerprint(value: string): boolean {
   if (value === '') return true;
   return value.length === 64 && /^[0-9a-f]+$/.test(value);
 }
 
 /**
- * `model/audit_log.go:28` — the `AuditOther` keys each audience may read. A
+ * The `AuditOther` keys each audience may read. A
  * row's privileged blocks are dropped per viewer, never per row owner, so an
  * administrator sees the operator of a change but not root-only internals.
  */
@@ -126,8 +126,8 @@ const AUDIT_ADMIN_INFO = 'admin_info';
 const AUDIT_AUDIT_INFO = 'audit_info';
 
 /**
- * `model/audit_log.go:186` — the visibility projection of one row's `other`
- * document. Go nils struct fields; this deletes the equivalent JSON keys, so a
+ * The visibility projection of one row's `other`
+ * document. The original implementation nils struct fields; this deletes the equivalent JSON keys, so a
  * document that never carried them is returned unchanged.
  */
 function projectAuditOther(other: Record<string, unknown>, visibility: 'user' | 'admin' | 'root'): Record<string, unknown> {
@@ -149,7 +149,7 @@ function auditVisibility(selfView: boolean, viewerRole: number): 'user' | 'admin
 }
 
 /**
- * `controller/audit.go:20` `auditContentTemplates` — the language-neutral English
+ * `auditContentTemplates` — the language-neutral English
  * baseline rendered into a row's `content` for exports and other non-localized
  * consumers. A `${name}` placeholder is filled from that action's params, so each
  * instrumentation site passes its params once instead of also writing the sentence.
@@ -209,9 +209,9 @@ const AUDIT_CONTENT_TEMPLATES: Record<string, string> = {
 };
 
 /**
- * `controller/audit.go:106` `auditContentEN` — render the template for `action`;
+ * `auditContentEN` — render the template for `action`;
  * an unregistered action renders as itself. A placeholder with no matching param
- * expands to the empty string, exactly like Go's `os.Expand`.
+ * expands to the empty string, exactly like the original implementation's `os.Expand`.
  */
 export function auditContentEN(action: string, params: Record<string, unknown>): string {
   const template = AUDIT_CONTENT_TEMPLATES[action];
@@ -222,7 +222,7 @@ export function auditContentEN(action: string, params: Record<string, unknown>):
 }
 
 /**
- * `controller/audit.go:138` `markAuditLogged` — the handler recorded a precise
+ * `markAuditLogged` — the handler recorded a precise
  * audit row, so the admin fallback in `createAdminAuditMiddleware` must skip this request.
  */
 export function markAuditLogged(res: Response): void {
@@ -230,7 +230,7 @@ export function markAuditLogged(res: Response): void {
 }
 
 /**
- * `middleware/audit.go:190` `auditResponseSuccess` — the HTTP status decides first,
+ * `auditResponseSuccess` — the HTTP status decides first,
  * then a JSON envelope's `success` field; an unparseable body falls back to the status.
  */
 export function auditResponseSuccess(status: number, body: Buffer): boolean {
@@ -244,12 +244,12 @@ export function auditResponseSuccess(status: number, body: Buffer): boolean {
       if (typeof success === 'boolean') return success;
     }
   } catch {
-    // A truncated or non-JSON body is judged by status alone, as Go does.
+    // A truncated or non-JSON body is judged by status alone, as the original implementation does.
   }
   return true;
 }
 
-/** `model/audit_log.go:30` — the columns a row is read with, in struct order. */
+/** The columns a row is read with, in struct order. */
 const AUDIT_LOG_COLUMNS = [
   'id',
   'event_id',
@@ -315,7 +315,7 @@ export class AuditLogService {
   constructor(private readonly database: DatabaseService) {}
 
   /**
-   * `controller/audit.go:164` `recordUserSecurityAudit` — a security event owned
+   * `recordUserSecurityAudit` — a security event owned
    * by the acting user, so no `admin_info` block is written and the row stays in
    * the `security` category.
    */
@@ -335,7 +335,7 @@ export class AuditLogService {
     const errorCode = res.locals['security_error_code'];
     if (typeof errorCode === 'string' && errorCode !== '') recordParams['code'] = errorCode;
     if (res.locals['use_access_token'] === true) recordParams['token_ref'] = res.locals['access_token_ref'] ?? '';
-    // Go attaches an `audit_info` block only when the instrumentation declared an
+    // The original implementation attaches an `audit_info` block only when the instrumentation declared an
     // outcome; otherwise the row keeps the record-audit default of 200/true.
     const declaresOutcome = typeof recordParams['success'] === 'boolean';
     const status = declaresOutcome ? res.statusCode : 200;
@@ -382,7 +382,7 @@ export class AuditLogService {
     const role = res.locals['role'];
     const operatorRole = typeof role === 'number' ? role : 0;
     const route = `${req.baseUrl}${req.route?.path ?? ''}`;
-    // `controller/audit.go:150` `recordManageAuditFor`: the target is part of the
+    // `recordManageAuditFor`: the target is part of the
     // structured params before the English baseline is rendered.
     const recordParams: Record<string, unknown> =
       targetUserId > 0 && targetUserId !== userId && !('target_user_id' in params)
@@ -422,7 +422,7 @@ export class AuditLogService {
   }
 
   /**
-   * `model/audit_log.go` via `controller/audit.go` — an operation row owned by the
+   * Via — an operation row owned by the
    * acting user with the operator identity in `admin_info` and, when supplied, the
    * route outcome in `audit_info`. An operator block is always written, so the row
    * is always in the `operation` category.
@@ -513,7 +513,7 @@ export class AuditLogService {
   }
 
   /**
-   * `model/audit_log.go:137` `GetAuditLogs` — the audit feed the console reads.
+   * `GetAuditLogs` — the audit feed the console reads.
    * A viewer below root never sees an event whose actor held root, because a
    * root actor's session is not the administrator's own chain of custody.
    */
@@ -598,7 +598,7 @@ export class AuditLogService {
       query: sql,
       format: 'JSONEachRow',
       query_params: params,
-      // `model/audit_log.go:145` asks for the same settings so that a 64-bit
+      // asks for the same settings so that a 64-bit
       // value inside the JSON document reaches the console as a number.
       clickhouse_settings: { output_format_json_quote_64bit_integers: 0 },
     });

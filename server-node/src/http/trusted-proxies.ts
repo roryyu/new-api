@@ -1,10 +1,10 @@
 /**
- * `TRUSTED_PROXIES` resolution, ported from `common/trusted_proxies.go`.
+ * `TRUSTED_PROXIES` resolution, ported from.
  *
  * Gin refuses to start on an invalid value, so the Node port validates the same
  * way instead of letting Express fail per request. Entry validation is
  * `gin@v1.9.1` `prepareTrustedCIDRs`, which reads an entry as a CIDR when it
- * holds a `/` and otherwise as a bare address, and reports Go's
+ * holds a `/` and otherwise as a bare address, and reports the original implementation's
  * `net.ParseError` text; `common.ConfigureTrustedProxies` prefixes it with
  * `invalid TRUSTED_PROXIES: `.
  */

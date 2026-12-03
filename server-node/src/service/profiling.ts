@@ -1,5 +1,5 @@
 /**
- * `common/pprof.go` and the `ENABLE_PPROF` branch of `main.go:200-207`.
+ * And the `ENABLE_PPROF` branch of the original gateway.
  *
  * Both halves only exist when the operator opts in, and both answer a question an
  * operator asks while the gateway is under load: the debug listener serves a live
@@ -7,16 +7,16 @@
  * was already saturated. The thresholds and intervals here are what to tune when
  * either answers too much or too little.
  *
- * Deliberate divergences from Go:
+ * Deliberate divergences from the original implementation:
  *
- * - `net/http/pprof` and `runtime/pprof` speak Go's protobuf profile format. V8 has
+ * - `net/http/pprof` and `runtime/pprof` speak the original implementation's protobuf profile format. V8 has
  *   no equivalent, so `/debug/pprof/profile` serves a Chrome DevTools CPU profile
- *   and `/debug/pprof/heap` a `.heapsnapshot`, while `goroutine`, `allocs`, `block`,
+ * and `/debug/pprof/heap` a `.heapsnapshot`, while `background task`, `allocs`, `block`,
  *   `threadcreate` and `trace` answer 404 because no V8 counterpart exists.
- *   `/debug/pprof/cmdline` keeps Go's NUL-separated body.
+ * `/debug/pprof/cmdline` keeps the original implementation's NUL-separated body.
  * - Written files carry `.cpuprofile` rather than `.pprof` for the same reason, and
- *   Go's 10-second `StartCPUProfile` window becomes the `Profiler.stop` deadline.
- * - `runtime.SetMutexProfileFraction` / `SetBlockProfileRate` (`common/pyro.go`) have
+ * The original implementation's 10-second `StartCPUProfile` window becomes the `Profiler.stop` deadline.
+ * - `runtime.SetMutexProfileFraction` / `SetBlockProfileRate` have
  *   no Node analogue and continuous Pyroscope upload is not ported: a configured
  *   `PYROSCOPE_URL` is reported at startup instead of silently uploading nothing.
  */
@@ -32,10 +32,10 @@ import { logWriter } from '../common/log-writer';
 import { logText } from '../common/log-text';
 import { sysError, sysLog } from '../common/sys-log';
 
-/** `main.go:203` — `net.JoinHostPort(host, "8005")`. */
+/** The original gateway — `net.JoinHostPort(host, "8005")`. */
 const PPROF_PORT = 8005;
 
-/** `common/pprof.go:18` — the percent above which a profile is written. */
+/** The percent above which a profile is written. */
 const CPU_THRESHOLD_PERCENT = 80;
 
 /** `cpu.Percent(time.Second, false)` — the sampling window of that call. */
@@ -55,7 +55,7 @@ interface CpuTimes {
   total: number;
 }
 
-/** Go's `time.Format("20060102150405")` in local time. */
+/** The original implementation's `time.Format("20060102150405")` in local time. */
 export function pprofTimestamp(when: Date): string {
   const pad = (value: number): string => String(value).padStart(2, '0');
   return (
@@ -142,9 +142,9 @@ export async function captureHeapSnapshot(): Promise<string> {
 }
 
 /**
- * `common/pprof.go`'s file branch: make `pprof` if it is missing, then keep one
+ * File branch: make `pprof` if it is missing, then keep one
  * `cpu-<timestamp>` profile in it. A failure at either step is logged and skipped
- * so the loop survives it, exactly as Go's `continue` does — a gateway that cannot
+ * so the loop survives it, exactly as the original implementation's `continue` does — a gateway that cannot
  * write its profile directory still serves traffic.
  */
 export async function recordCpuProfile(
@@ -176,19 +176,19 @@ export async function recordCpuProfile(
 }
 
 /**
- * `common/pprof.go:Monitor`, one iteration: sample the machine over a second and,
+ * `Monitor`, one iteration: sample the machine over a second and,
  * above 80%, announce it and keep a profile of the saturated moment.
  */
 export async function sampleCpuOnce(): Promise<string | null> {
   const before = cpuTimes();
   await delay(SAMPLE_WINDOW_MS);
   if (cpuPercentBetween(before, cpuTimes()) <= CPU_THRESHOLD_PERCENT) return null;
-  // Go prints this with `fmt.Println`, so it is a console line, not a [SYS] entry.
+  // The original implementation prints this with `fmt.Println`, so it is a console line, not a [SYS] entry.
   logWriter.write(`${logText('cpu usage too high')}\n`);
   return recordCpuProfile();
 }
 
-/** Go's `debug/pprof` index, reduced to what this port can serve. */
+/** The original implementation's `debug/pprof` index, reduced to what this port can serve. */
 function pprofIndex(): string {
   return [
     '<html><head><title>pprof</title></head><body>',
@@ -203,8 +203,8 @@ function pprofIndex(): string {
 }
 
 /**
- * The `net/http/pprof` mux that `main.go:202` serves on port 8005. `seconds` keeps
- * Go's default of 30 and its answer-when-the-window-closes behaviour.
+ * The `net/http/pprof` mux that the original gateway serves on port 8005. `seconds` keeps
+ * The original implementation's default of 30 and its answer-when-the-window-closes behaviour.
  */
 export async function handlePprofRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   const path = (req.url ?? '/').split('?')[0];
@@ -255,8 +255,8 @@ export interface ProfilingHandle {
 }
 
 /**
- * `main.go`'s profiling branch: the listener first, then the monitor, then the
- * startup line, in Go's order. Nothing is created unless `ENABLE_PPROF=true`, so a
+ * The original gateway's profiling branch: the listener first, then the monitor, then the
+ * startup line, in the original implementation's order. Nothing is created unless `ENABLE_PPROF=true`, so a
  * default deployment pays no port and no timer.
  */
 export function startProfiling(env: ServerEnv = loadEnv()): ProfilingHandle {

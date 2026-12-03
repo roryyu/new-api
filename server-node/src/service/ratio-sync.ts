@@ -1,10 +1,10 @@
 /**
- * Port of `controller/ratio_sync.go` — the upstream-ratio synchronisation
+ * The upstream-ratio synchronisation
  * console.
  *
  * `fetchUpstreamRatios` only fetches and previews: it never writes settings.
  * Applying a fetched price is a separate console action against the option
- * endpoints, exactly as in Go. Outbound requests go through the channel HTTP
+ * endpoints, exactly as. Outbound requests go through the channel HTTP
  * layer, so a channel's configured proxy and TLS setting apply to its own
  * fetch, while preset upstreams (the official ratio preset and models.dev)
  * dial directly.
@@ -173,7 +173,7 @@ function channelBaseURL(channel: Pick<Channel, 'base_url' | 'type'>): string {
 }
 
 /**
- * `controller/ratio_sync.go:effectivePricingSyncData` — follows the billing
+ * `effectivePricingSyncData` — follows the billing
  * engine's mode precedence. An inactive expression and numeric settings covered
  * by an active expression are not separate prices and must not appear as
  * synchronization differences.
@@ -235,7 +235,7 @@ function modelPricingSyncValues(data: Record<string, unknown>, name: string): Re
 }
 
 /**
- * `controller/ratio_sync.go:buildDifferences` — the per-model comparison table
+ * `buildDifferences` — the per-model comparison table
  * the console renders, including the 37.5/1.0 untrusted-pricing heuristic and
  * the pruning of channels whose values all agree.
  */
@@ -618,7 +618,7 @@ function convertModelsDevToRatioData(bodyText: string): Record<string, unknown> 
 }
 
 /**
- * `controller/ratio_sync.go:416-569` — the two upstream body formats:
+ * The two upstream body formats:
  *   type1: `/api/ratio_config` — `data` is a map already holding the ratio maps
  *   type2: `/api/pricing`      — `data` is a pricing list converted to type1's shape
  */
@@ -801,7 +801,7 @@ function parseFetchRequest(body: unknown): FetchRequest | null {
 export class RatioSyncService {
   constructor(private readonly database: DatabaseService) {}
 
-  /** `controller/ratio_sync.go:GetSyncableChannels`. */
+  /** `GetSyncableChannels`. */
   async getSyncableChannels(res: Response): Promise<void> {
     let channels: Channel[];
     try {
@@ -845,7 +845,7 @@ export class RatioSyncService {
     apiSuccess(res, syncableChannels);
   }
 
-  /** `controller/ratio_sync.go:FetchUpstreamRatios` — fetch and preview only. */
+  /** `FetchUpstreamRatios` — fetch and preview only. */
   async fetchUpstreamRatios(body: unknown, res: Response): Promise<void> {
     const req = parseFetchRequest(body);
     if (req === null) {
@@ -976,7 +976,7 @@ export class RatioSyncService {
   }
 
   /**
-   * `controller/ratio_sync.go:getLocalPricingSyncData` — the gateway's own
+   * `getLocalPricingSyncData` — the gateway's own
    * pricing maps, including the billing-engine mode/expression copies that
    * follow the builtin tiered expressions.
    */
@@ -1043,7 +1043,7 @@ export class RatioSyncService {
         headers['Authorization'] = `Bearer ${usingKey.trim()}`;
       }
 
-      // The request context deadline covers every retry attempt, as Go's does.
+      // The request context deadline covers every retry attempt, as the original implementation's does.
       const controller = new AbortController();
       const timer = setTimeout(
         () => controller.abort(new Error('context deadline exceeded')),

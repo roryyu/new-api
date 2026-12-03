@@ -1,6 +1,6 @@
 /**
- * controller/codex_usage.go's `fetchCodexChannelWhamData` and
- * service/codex_wham_usage.go — the three ChatGPT-backend `wham` reads the
+ * `fetchCodexChannelWhamData` and
+ * the three ChatGPT-backend `wham` reads the
  * channel console offers on a Codex channel: usage, rate-limit reset credits,
  * and consuming one reset credit. The console-facing failures whose text is a
  * fixed translatable sentence throw `CodexWhamUserError`; channel problems and

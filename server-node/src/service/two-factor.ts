@@ -18,13 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 /**
- * Port of the user two-factor (TOTP) management flow.
+ * The user two-factor (TOTP) management flow.
  *
- * Sources: `service/twofa.go:11-66` (`TwoFASetup`, `StartTwoFASetup`,
- * `FinishTwoFASetup`), `model/twofa_enrollment.go:15-114` (the enrollment flow
- * token), `model/twofa.go:144-274` (backup-code replacement and disable),
- * `model/twofa.go:340-363` (statistics), `common/totp.go:26-151` (secret,
- * backup-code and otpauth generation) and `controller/twofa.go:22-225` for the
+ * Sources: (`TwoFASetup`, `StartTwoFASetup`,
+ * `FinishTwoFASetup`), (the enrollment flow
+ * token), (backup-code replacement and disable),
+ * (statistics), (secret,
+ * backup-code and otpauth generation) and for the
  * behaviour each entry point must present.
  *
  * The properties this service exists to keep:
@@ -33,16 +33,15 @@ For commercial licensing, please contact support@quantumnous.com
  *   stages a disabled pending row plus its recovery codes and hands out a flow
  *   token; only `enableTwoFA` flips `is_enabled`, and it does so in the same
  *   transaction that consumes that token and advances `users.auth_version`
- *   (`model/twofa_enrollment.go:70-114`).
  * - The flow token is single-use and expiring. Consumption is a
  *   `consumed_at IS NULL AND expires_at > now()` claim, and a rejected code
  *   rolls the whole transaction back so the same token may be retried — the
- *   retry behaviour of `model/twofa_enrollment.go:68-69`.
+ * retry behaviour of.
  * - The pending secret is never trusted from the payload: the payload carries an
  *   HMAC of it under `twofa-enrollment:` + `SessionSecret`
- *   (`model/twofa_enrollment.go:53`), compared in constant time before the code
+ * compared in constant time before the code
  *   is checked, so a swapped or re-created row cannot be approved.
- * - `two_fas.secret` holds the base32 secret exactly as Go writes it and is
+ * - `two_fas.secret` holds the base32 secret exactly as the original implementation writes it and is
  *   `json:"-"` there; it leaves this process only in the `setup` response, and
  *   backup codes only in the `setup` and `backup_codes` responses, once each.
  *   Audit rows and logs carry no secret material.
@@ -98,13 +97,13 @@ import {
   TwoFAAlreadyEnabledError,
 } from './security-verification';
 
-/** `service/twofa.go:35` — a setup that is not confirmed within five minutes dies. */
+/** A setup that is not confirmed within five minutes dies. */
 const TWO_FA_SETUP_TTL_MS = 5 * 60 * 1000;
 
-/** `common/constants.go:15` `SystemName`, the issuer used when the option is unset. */
+/** `SystemName`, the issuer used when the option is unset. */
 const DEFAULT_SYSTEM_NAME = 'New API';
 
-/** `model/twofa_enrollment.go:15-19` `twoFAEnrollmentPayload`. */
+/** `twoFAEnrollmentPayload`. */
 interface TwoFAEnrollmentPayload {
   twofa_id: number;
   secret_hash: string;
@@ -120,7 +119,7 @@ interface TwoFAEnrollmentPayload {
   };
 }
 
-/** `service/twofa.go:11-17` `TwoFASetup` — the response body of `2fa/setup`. */
+/** `TwoFASetup` — the response body of `2fa/setup`. */
 export interface TwoFASetupData {
   secret: string;
   qr_code_data: string;
@@ -138,7 +137,7 @@ export class TwoFactorService {
   ) {}
 
   /**
-   * `service/twofa.go:19` `StartTwoFASetup`. The factor is only staged here: the
+   * `StartTwoFASetup`. The factor is only staged here: the
    * caller still has to prove it holds the secret with a verified code.
    */
   async startTwoFASetup(
@@ -165,8 +164,8 @@ export class TwoFactorService {
   }
 
   /**
-   * `service/twofa.go:43` `FinishTwoFASetup`, followed by the session rotation
-   * `controller/twofa.go:52` asks for. A code that fails verification leaves the
+   * `FinishTwoFASetup`, followed by the session rotation
+   * asks for. A code that fails verification leaves the
    * setup usable, because the consuming transaction rolls back.
    */
   async enableTwoFA(
@@ -178,14 +177,14 @@ export class TwoFactorService {
     return this.authSession.advanceCurrentSessionToUserVersion(identity, 'twofa_enabled');
   }
 
-  /** `controller/twofa.go:68-72` — remove the factor and rotate the session. */
+  /** Remove the factor and rotate the session. */
   async disableTwoFA(identity: AuthSessionIdentity): Promise<AuthBundle | null> {
     await disableTwoFAForSession(this.database.main, this.database.mainSource.engine, identity);
     return this.authSession.advanceCurrentSessionToUserVersion(identity, 'twofa_disabled');
   }
 
   /**
-   * `controller/twofa.go:121-153`. The new codes are returned here and nowhere
+   *The new codes are returned here and nowhere
    * else: only their bcrypt hashes are stored, and the previous set is retired
    * in the same transaction that advances the auth version.
    */
@@ -215,7 +214,7 @@ export class TwoFactorService {
     return { backupCodes, bundle };
   }
 
-  /** `controller/twofa.go:85-118` `Get2FAStatus` — state, never the secret. */
+  /** `Get2FAStatus` — state, never the secret. */
   async status(userId: number): Promise<Record<string, unknown>> {
     const status: Record<string, unknown> = { enabled: false, locked: false };
     const twoFA = await getTwoFAByUserId(this.database.main, userId);
@@ -234,13 +233,13 @@ export class TwoFactorService {
     return status;
   }
 
-  /** `controller/twofa.go:162` `Admin2FAStats`. */
+  /** `Admin2FAStats`. */
   async stats(): Promise<Record<string, unknown>> {
     return twoFAStats(this.database.main);
   }
 
   /**
-   * `controller/twofa.go:206-217`: drop the factor and invalidate every session
+   * Drop the factor and invalidate every session
    * of the target account. The auth version already moved inside the disable
    * transaction, so access tokens issued under the old configuration fail too.
    */
@@ -255,7 +254,7 @@ export class TwoFactorService {
   }
 
   /**
-   * `model/twofa_enrollment.go:23` `CreateTwoFAEnrollment`. Re-running setup
+   * `CreateTwoFAEnrollment`. Re-running setup
    * replaces the previous pending credential and its codes, so an abandoned
    * setup cannot leave a second secret live.
    */
@@ -282,7 +281,7 @@ export class TwoFactorService {
         ? await tx.twoFA.findFirst({ where: { user_id: identity.userId, deleted_at: null } })
         : null;
       if (existing !== null && existing.is_enabled) throw new TwoFAAlreadyEnabledError();
-      // Go deletes a stale pending row `Unscoped()`; a repeat setup must not
+      // The original implementation deletes a stale pending row `Unscoped`; a repeat setup must not
       // leave a second secret behind for the unique index to collide with.
       if (existing !== null) await tx.twoFA.deleteMany({ where: { id: existing.id } });
       const now = new Date();
@@ -324,7 +323,7 @@ export class TwoFactorService {
   }
 
   /**
-   * `service/twofa.go:43-66`: read the flow without spending it, re-check the
+   * Read the flow without spending it, re-check the
    * authorisation stored in it, then consume and activate atomically.
    */
   private async finishTwoFASetup(
@@ -358,7 +357,7 @@ export class TwoFactorService {
     await this.enableEnrollment(identity, flowToken, code);
   }
 
-  /** `model/twofa_enrollment.go:70-114` `EnableTwoFAEnrollment`, on one transaction. */
+  /** `EnableTwoFAEnrollment`, on one transaction. */
   private async enableEnrollment(
     identity: AuthSessionIdentity,
     flowToken: string,
@@ -417,7 +416,7 @@ export class TwoFactorService {
     await publishUserCache(this.database.main, identity.userId);
   }
 
-  /** `common/totp.go:116` `Get2FAIssuer`, from the persisted system name. */
+  /** `Get2FAIssuer`, from the persisted system name. */
   private async issuer(): Promise<string> {
     const row = await this.database.main.option.findUnique({
       where: { key: 'SystemName' },
@@ -429,8 +428,8 @@ export class TwoFactorService {
 }
 
 /**
- * `model/twofa_enrollment.go:53` — the key label is part of the HMAC domain, so
- * it stays the literal Go uses. The value is a comparison token, never a secret.
+ * The key label is part of the HMAC domain, so
+ * it stays the literal the original implementation uses. The value is a comparison token, never a secret.
  */
 function enrollmentSecretHash(secret: string): string {
   return generateHMACWithKey(
@@ -439,7 +438,7 @@ function enrollmentSecretHash(secret: string): string {
   );
 }
 
-/** `model/twofa_enrollment.go:24`: a flow only pays out to the session that opened it. */
+/** A flow only pays out to the session that opened it. */
 function sameIdentity(identity: AuthSessionIdentity, authorization: AuthFlowAuthorization): boolean {
   return (
     identity.userId === authorization.userId &&
@@ -451,7 +450,7 @@ function sameIdentity(identity: AuthSessionIdentity, authorization: AuthFlowAuth
 }
 
 /**
- * `model/twofa_enrollment.go:52-56` and `:78-84`. A payload that does not
+ * And `:78-84`. A payload that does not
  * describe one pending credential is a broken setup, not a server fault, so it
  * fails closed with the same answer as an expired token.
  */

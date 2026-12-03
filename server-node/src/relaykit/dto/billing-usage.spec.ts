@@ -1,5 +1,5 @@
 /**
- * Tests for `billing-usage.ts`, transcribed from `billing_usage_test.go`.
+ * Tests for `billing-usage.ts`, transcribed from.
  *
  * The cases pin the two rules that decide what billing settles against: a
  * provider snapshot is only worth carrying when it holds a token count
@@ -33,7 +33,7 @@ import { cacheCreationTokensTotal, cacheWrite12hTokens, type InputTokenDetails, 
 import type { GeminiUsageMetadata } from './gemini';
 import { mergeUsageNonZero, marshalUsage, usageFromJson } from './usage-merge';
 
-/** `kitutil.Unmarshal` into the Go type: declared keys only, nested structs decoded. */
+/** `kitutil.Unmarshal` into the original implementation type: declared keys only, nested structs decoded. */
 function unmarshalUsage(text: string): Usage {
   return usageFromJson(JSON.parse(text));
 }
@@ -53,7 +53,7 @@ function geminiMetadata(partial: Partial<GeminiUsageMetadata>): GeminiUsageMetad
   };
 }
 
-/** An `InputTokenDetails` value, as Go leaves the fields the fixture omits at zero. */
+/** An `InputTokenDetails` value, as the original implementation leaves the fields the fixture omits at zero. */
 function inputDetails(partial: Partial<InputTokenDetails>): InputTokenDetails {
   return {
     cachedTokens: 0,
@@ -76,7 +76,6 @@ function claudeWith(partial: Partial<ClaudeUsage>): ClaudeUsage {
 }
 
 describe('NewGeminiChatBillingUsage', () => {
-  // billing_usage_test.go:11-21
   it('refuses metadata that reports no token content', () => {
     expect(newGeminiChatBillingUsage(null)).toBeNull();
     expect(newGeminiChatBillingUsage(geminiMetadata({}))).toBeNull();
@@ -92,7 +91,6 @@ describe('NewGeminiChatBillingUsage', () => {
 });
 
 describe('NewClaudeMessagesBillingUsage', () => {
-  // billing_usage_test.go:23-38
   it('refuses a usage with no counts, including a cache-creation object of zeros', () => {
     expect(newClaudeMessagesBillingUsage(null)).toBeNull();
     expect(newClaudeMessagesBillingUsage(new ClaudeUsage())).toBeNull();
@@ -118,7 +116,6 @@ describe('NewClaudeMessagesBillingUsage', () => {
 });
 
 describe('NewOpenAIChatBillingUsage', () => {
-  // billing_usage_test.go:40-50
   it('refuses an all-zero usage', () => {
     expect(newOpenAIChatBillingUsage(null)).toBeNull();
     expect(newOpenAIChatBillingUsage(usageWith({}))).toBeNull();
@@ -134,7 +131,7 @@ describe('NewOpenAIChatBillingUsage', () => {
 });
 
 describe('cached token details across usage snapshots', () => {
-  // billing_usage_test.go:52-77 — an image-heavy Responses call must keep the
+  // an image-heavy Responses call must keep the
   // per-modality cache split through cloning, canonicalising and merging.
   const original = () =>
     unmarshalUsage(
@@ -183,7 +180,6 @@ describe('cached token details across usage snapshots', () => {
 });
 
 describe('cache write TTL details across usage snapshots', () => {
-  // billing_usage_test.go:79-108
   const original = () =>
     unmarshalUsage(
       '{"input_tokens":12000,"input_tokens_details":{"cached_tokens":4000,"cache_write_tokens":7000,' +
@@ -232,7 +228,6 @@ describe('cache write TTL details across usage snapshots', () => {
 });
 
 describe('NewEstimatedGeminiChatBillingUsage', () => {
-  // billing_usage_test.go:110-122
   it('rewrites an OpenAI-shaped usage as Gemini metadata and marks it estimated', () => {
     const billing = newEstimatedGeminiChatBillingUsage(
       usageWith({ promptTokens: 11, completionTokens: 7 }),
@@ -246,14 +241,12 @@ describe('NewEstimatedGeminiChatBillingUsage', () => {
 });
 
 describe('CanonicalUsage clamping', () => {
-  // billing_usage_test.go:124-131
   it('clamps a negative completion count derived from total minus prompt', () => {
     const [usage, ok] = canonicalUsage(newGeminiChatBillingUsage(geminiMetadata({ promptTokenCount: 50, totalTokenCount: 30 }))!);
     expect(ok).toBe(true);
     expect(usage.completionTokens).toBe(0);
   });
 
-  // billing_usage_test.go:133-154
   it('fills the prompt details fieldwise from the Responses sidecar', () => {
     const [usage, ok] = canonicalUsage(
       newOpenAIResponsesBillingUsage(
@@ -277,7 +270,6 @@ describe('CanonicalUsage clamping', () => {
 });
 
 describe('marshalBillingUsage', () => {
-  // billing_usage_test.go:156-179
   const nested = (): BillingUsage => ({
     openaiUsage: usageWith({
       promptTokens: 1,
@@ -293,7 +285,7 @@ describe('marshalBillingUsage', () => {
     }),
   });
 
-  it('names each payload after its protocol rather than its Go field', () => {
+  it('names each payload after its protocol rather than its the original implementation field', () => {
     const encoded = JSON.stringify(marshalBillingUsage(nested()));
     expect(encoded).toContain('"openai_usage"');
     expect(encoded).toContain('"claude_usage"');

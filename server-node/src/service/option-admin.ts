@@ -1,13 +1,13 @@
 /**
- * Port of the option control plane: `controller/option.go`,
- * `controller/payment_compliance.go`, `controller/pricing.go:ResetModelRatio`,
- * `model/option.go:UpdateOption`, `model/passkey_option.go`,
- * `model/request_policy.go`, and `service/node_sync.go:GetNodeSyncStatus`'s
+ * The option control plane.
+ * `ResetModelRatio`,
+ * `UpdateOption`,
+ * and `GetNodeSyncStatus`'s
  * option-facing half.
  *
- * Go keeps one in-memory `common.OptionMap` that every package reads; this port
+ * The original implementation keeps one in-memory `common.OptionMap` that every package reads; this port
  * keeps the `options` table as the source of truth (the runtime settings and
- * pricing loaders query rows per request) and mirrors Go's write order exactly:
+ * pricing loaders query rows per request) and mirrors the original implementation's write order exactly:
  * persist, bump the `options` sync topic so the other nodes reload, then apply
  * dotted keys to the registered config structs (`updateOptionMap`'s
  * `handleConfigUpdate` half).
@@ -75,7 +75,7 @@ import { DEFAULT_MODEL_RATIOS } from '../setting/ratio-setting/default-pricing';
 import { loadPricingSettings, resolveCompletionRatioInfo } from '../setting/ratio-setting/pricing';
 import { TOOL_PRICE_OPTION_KEY, validateToolPricesJSON } from '../setting/tool-price-setting';
 
-/** `controller/option.go:completionRatioMetaOptionKeys`. */
+/** `completionRatioMetaOptionKeys`. */
 const COMPLETION_RATIO_META_OPTION_KEYS = [
   'ModelPrice',
   'ModelRatio',
@@ -87,7 +87,7 @@ const COMPLETION_RATIO_META_OPTION_KEYS = [
   'AudioCompletionRatio',
 ];
 
-/** `controller/option.go:GetOptions`' excluded and sensitive-key rules. */
+/** `GetOptions`' excluded and sensitive-key rules. */
 const EXCLUDED_OPTION_KEYS = new Set([
   'theme.frontend',
   'billing_setting.billing_mode',
@@ -103,7 +103,7 @@ const REQUEST_PLUGIN_INSTANCES_OPTION_KEY = 'request_plugin_setting.instances';
 /** `setting/ratio_setting.AutomaticRetryStatusCodeRanges`, as the console edits it. */
 const AUTOMATIC_RETRY_STATUS_CODES_DEFAULT = '100-199,300-399,401-407,409-499,500-503,505-523,525-599';
 
-/** `model/request_policy.go`'s known affinity fields and scalar policy keys. */
+/** Known affinity fields and scalar policy keys. */
 const REQUEST_POLICY_AFFINITY_FIELDS = [
   'enabled',
   'session_mode',
@@ -216,7 +216,7 @@ function parseHTTPStatusCodeToken(rawToken: string): StatusCodeRange | null {
   return { start: code, end: code };
 }
 
-/** `controller/option.go:isPositiveOptionValue`. */
+/** `isPositiveOptionValue`. */
 function isPositiveOptionValue(value: string): boolean {
   const trimmed = value.trim();
   if (/^[+-]?\d+$/.test(trimmed)) return Number(trimmed) > 0;
@@ -224,7 +224,7 @@ function isPositiveOptionValue(value: string): boolean {
   return parsed !== null && parsed > 0;
 }
 
-/** A JSON object value, or an empty object for anything Go's map decode would reject. */
+/** A JSON object value, or an empty object for anything the original implementation's map decode would reject. */
 function objectOf(raw: string | undefined): Record<string, unknown> {
   if (raw === undefined || raw.trim() === '') return {};
   let parsed: unknown;
@@ -272,7 +272,7 @@ function checkGroupRatio(jsonStr: string): void {
   }
 }
 
-/** `setting.CheckModelRequestRateLimitGroup`, without Go's int64 ceiling that a
+/** `setting.CheckModelRequestRateLimitGroup`, without the original implementation's int64 ceiling that a
  * JS number cannot represent; values beyond a safe integer are refused instead. */
 function checkModelRequestRateLimitGroup(jsonStr: string): void {
   let parsed: unknown;
@@ -389,7 +389,7 @@ export class OptionAdminService {
 
   /**
    * `common.OptionMap`: the persisted rows, plus every registered config's
-   * current value for a key no row has written yet — Go seeds the map with the
+   * current value for a key no row has written yet — the original implementation seeds the map with the
    * settings' defaults the same way.
    */
   async optionMap(): Promise<Record<string, string>> {
@@ -514,7 +514,7 @@ export class OptionAdminService {
     if (key === 'EmailProvider' && value !== 'smtp' && value !== 'resend') {
       throw newMessage('Email sending method must be SMTP or Resend');
     }
-    // ResendApiKey/ResendFrom: Go re-checks the whole Resend configuration while
+    // ResendApiKey/ResendFrom: the original implementation re-checks the whole Resend configuration while
     // it is the active provider; the Node email service holds its own runtime
     // state, so the row persists without that cross-field re-check.
     if (key === 'ResendKeyConfigured') {
@@ -633,7 +633,7 @@ export class OptionAdminService {
     globalConfig.loadFromDb(values);
   }
 
-  /** `model.BuildRequestPolicy`'s validation — every rule, in Go's order. */
+  /** `model.BuildRequestPolicy`'s validation — every rule, in the original implementation's order. */
   private buildRequestPolicy(raw: Record<string, string>): void {
     const affinityFields: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(raw)) {
@@ -703,7 +703,7 @@ export class OptionAdminService {
     }
     parseHTTPStatusCodeRanges(raw['AutomaticRetryStatusCodes']);
     parseHTTPStatusCodeRanges(raw['AutomaticDisableStatusCodes']);
-    // AutomaticDisableKeywords is split on newlines without validation, as in Go.
+    // AutomaticDisableKeywords is split on newlines without validation, as.
     for (const key of ['AutomaticEnableChannelEnabled', 'monitor_setting.auto_test_channel_enabled']) {
       if (parseGoBool(raw[key]) === null) throw new Error(`invalid boolean: ${key}`);
     }
@@ -853,11 +853,11 @@ export class OptionAdminService {
   }
 
   // -------------------------------------------------------------------------
-  // Model pricing console (`controller/model_pricing_config.go`)
+  // Model pricing console
   // -------------------------------------------------------------------------
 
   /**
-   * The plugin views Go reads from `jsplugin.DefaultRegistry.Generation()`.
+   * The plugin views the original implementation reads from `jsplugin.DefaultRegistry.Generation`.
    * Node keeps no in-memory pricing maps, so the stored provider overrides come
    * from the option rows and the live generation from the plugin runtime.
    */
@@ -893,7 +893,7 @@ export class OptionAdminService {
     return await getModelPricingSnapshot(this.database.main, names, plugins);
   }
 
-  /** `controller.GetModelPricingIssues` — Go passes the empty plugin key. */
+  /** `controller.GetModelPricingIssues` — the original implementation passes the empty plugin key. */
   async modelPricingIssues(): Promise<TaskPluginPricingIssue[]> {
     return await this.taskPluginPricing.issues('');
   }
@@ -937,7 +937,7 @@ export class OptionAdminService {
   }
 
   // -------------------------------------------------------------------------
-  // Waffo Pancake admin configuration (`controller/topup_waffo_pancake.go`).
+  // Waffo Pancake admin configuration.
   // Only the save route writes options; the others are transient probes.
   // -------------------------------------------------------------------------
 

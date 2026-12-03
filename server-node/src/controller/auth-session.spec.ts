@@ -1,6 +1,6 @@
 /**
  * The `POST /api/user/auth/logout` contract of `controller.AuthLogout`
- * (`controller/auth_session.go:47`), asserted at the handler boundary because the
+ * asserted at the handler boundary because the
  * answer a logout gives is what tells a browser whether its credential is gone.
  *
  * The cases that matter are the ones an attacker or a confused console can produce:

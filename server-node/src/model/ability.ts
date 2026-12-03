@@ -29,7 +29,7 @@ export async function updateAbilities(database: AbilityDatabase, channel: Channe
     }
   }
   await database.ability.deleteMany({ where: { channel_id: channel.id } });
-  // `model/ability.go:324` pairs the chunked insert with
+  // pairs the chunked insert with
   // `clause.OnConflict{DoNothing: true}`, but the key is (group, model, channel_id)
   // and every row of this channel was just deleted, so a conflict needs a second
   // writer between the delete and the insert. Prisma's SQLite client has no

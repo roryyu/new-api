@@ -68,7 +68,7 @@ export class NodeSyncService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * `service/node_sync.go` reads `nodeSync.reloads` to learn which topics this
+   * Reads `nodeSync.reloads` to learn which topics this
    * process keeps; the sync-status endpoint answers per node against that set.
    */
   keptTopics(): string[] {

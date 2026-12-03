@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `middleware/auth_origin.go`: the cross-origin gate in front of the two
+ * The cross-origin gate in front of the two
  * endpoints that act on the HttpOnly refresh cookie.
  *
  * The cookie is the credential, and a browser will attach it to a POST from any
@@ -28,7 +28,7 @@ For commercial licensing, please contact support@quantumnous.com
  *
  * - It runs only when `SESSION_COOKIE_SECURE=true`. In local development the
  *   gateway answers over plain `http` on a port the operator changes freely, and
- *   Go chose to keep the legacy behaviour there rather than lock everyone out;
+ * The original implementation chose to keep the legacy behaviour there rather than lock everyone out;
  *   the port does the same and says so, because "no Origin check" is a real,
  *   documented difference between the two modes.
  * - It never emits CORS response headers. A request that fails the check gets a
@@ -48,7 +48,7 @@ import type { ServerEnv } from '../config/env';
  * `requestBrowserOrigin`.
  *
  * Node folds duplicate `Origin` headers into one comma-joined string, so the two
- * Go refusals — more than one header value, or a value containing a comma —
+ * The original implementation refusals — more than one header value, or a value containing a comma —
  * collapse into the comma check and still reject the request. `Referer` is the
  * fallback only when it is a single, absolute, userinfo-free URL, and only its
  * scheme and host are considered.
@@ -91,17 +91,17 @@ function requestBrowserOrigin(req: Request): { origin: string; ok: boolean } {
 }
 
 /**
- * `isAllowedSessionOrigin`. The comparison is `subtle.ConstantTimeCompare` in Go
+ * `isAllowedSessionOrigin`. The comparison is `subtle.ConstantTimeCompare`
  * and `timingSafeEqual` here, over equal-length buffers only: the lengths of two
  * origins differ in normal use, and the check is a same-origin test, not a secret
- * test — but the port keeps Go's spelling so the audit of this function reads the
+ * test — but the port keeps the original implementation's spelling so the audit of this function reads the
  * same as the original.
  */
 function isAllowedSessionOrigin(req: Request, origin: string, env: ServerEnv): boolean {
-  // Go reads `request.TLS != nil`, which only a real TLS handshake sets. Node's
+  // The original implementation reads `request.TLS!= nil`, which only a real TLS handshake sets. Node's
   // `req.secure` also follows `X-Forwarded-Proto`, so the socket is consulted
   // directly: behind a TLS terminator the operator must list the public origin
-  // in `SESSION_COOKIE_TRUSTED_URL`, exactly as Go requires.
+  // in `SESSION_COOKIE_TRUSTED_URL`, exactly as the original implementation requires.
   const encrypted = Boolean((req.socket as { encrypted?: boolean } | undefined)?.encrypted);
   const scheme = encrypted ? 'https' : 'http';
   const host = req.headers.host ?? '';

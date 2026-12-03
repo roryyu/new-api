@@ -1,5 +1,4 @@
 /**
- * Port of `common/log_text.go`.
  *
  * Server log lines are English source text. `log-text.zh-CN.json` holds the
  * Chinese text of the lines that have one, keyed by their English format, and

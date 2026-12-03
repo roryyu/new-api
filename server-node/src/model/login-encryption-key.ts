@@ -1,5 +1,5 @@
 /**
- * Persistence for `model/password_crypto.go:InitPasswordEncryption`.
+ * Persistence for `InitPasswordEncryption`.
  *
  * The private key belongs in the database, not environment configuration, so
  * every replica and a restarted gateway use the same browser password envelope.

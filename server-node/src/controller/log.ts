@@ -17,12 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `controller/log.go`, bound to the `/api/log` group of
- * `router/api-router.go:332-372`.
+ * Bound to the `/api/log` group of
  *
  * Two shapes are worth naming before you read the handlers. The list and
  * statistics routes answer with the usual console envelope, but an export is a
- * line-delimited stream: Go writes `application/x-ndjson`, one marshalled
+ * line-delimited stream: the original implementation writes `application/x-ndjson`, one marshalled
  * `model.Log` per line, newest first, and closes with the API result object as
  * the last line because the status was already sent. There is no CSV writer in
  * this path. The other quirk is the time window: `limitLogTimeRange` clamps a
@@ -30,7 +29,7 @@ For commercial licensing, please contact support@quantumnous.com
  * fills in a missing start, an export without `start_timestamp` reads only that
  * trailing window on every role.
  *
- * Go puts `AdminAuth()` or `UserAuth()` on each route of this group rather than
+ * The original implementation puts `AdminAuth` or `UserAuth` on each route of this group rather than
  * on the group, so the privilege floor lives on the handlers as guards: a guard
  * runs after routing and binds to exactly one handler, whereas a module path
  * pattern binds by URL shape and would also answer for its static siblings.
@@ -61,7 +60,7 @@ import {
 } from '../service/consume-log';
 
 /**
- * `controller/log.go:18` `logFilterFromQuery`. `username` and `channel` are read
+ * `logFilterFromQuery`. `username` and `channel` are read
  * only for an administrator: a self route must never filter by somebody else.
  */
 export function logFilterFromQuery(req: Request, admin: boolean): LogFilter {
@@ -86,7 +85,7 @@ export function logFilterFromQuery(req: Request, admin: boolean): LogFilter {
 }
 
 /**
- * `controller/log.go:42` `limitLogTimeRange` — the start of a search kept inside
+ * `limitLogTimeRange` — the start of a search kept inside
  * the longest log range. A missing start reaches back over the whole range, and
  * time after now does not count toward it.
  */
@@ -107,7 +106,7 @@ export function goTextQuery(query: Record<string, unknown>, name: string): strin
   return typeof value === 'string' ? value : '';
 }
 
-/** `strconv.Atoi` / `strconv.ParseInt` with Go's `value, _ :=` discard: junk reads as 0. */
+/** `strconv.Atoi` / `strconv.ParseInt` with the original implementation's `value, _:=` discard: junk reads as 0. */
 export function goIntQuery(query: Record<string, unknown>, name: string): number {
   const value = query[name];
   if (typeof value !== 'string' || !/^[+-]?[0-9]+$/.test(value)) return 0;
@@ -127,7 +126,7 @@ export class LogController {
     const role = roleOf(res);
     try {
       const { items, total } = await this.logs.listAll(logFilterFromQuery(req, true), startIdx(pageInfo), pageInfo.page_size);
-      // `controller/log.go:64`: an administrator loses the root-only diagnostics,
+      // an administrator loses the root-only diagnostics,
       // root keeps them; the raw stored document reaches neither caller.
       for (const item of items) item.other = formatLogOtherJson(item.other, role >= ROLE_ROOT_USER ? 'root' : 'admin');
       apiSuccess(res, { ...pageInfo, total, items });
@@ -174,7 +173,7 @@ export class LogController {
       startTimestamp = limited.start;
     }
     try {
-      // Go filters the self statistics by the authenticated username string, not
+      // The original implementation filters the self statistics by the authenticated username string, not
       // by id, so an account renamed since the log row was written falls out.
       const stat = await this.logs.stat({
         logType: goIntQuery(query, 'type'),
@@ -234,7 +233,7 @@ export class LogController {
 
   /**
    * `SearchAllLogs`, deprecated upstream: the shipped console no longer calls it
-   * and Go answers with a fixed failure. Kept registered so a stale client gets
+   * and the original implementation answers with a fixed failure. Kept registered so a stale client gets
    * the same reply rather than a route miss.
    */
   @UseGuards(AdminAuthGuard)
@@ -275,9 +274,9 @@ export class LogController {
   }
 
   /**
-   * `controller/log.go:115` `exportLogs`. One export per user at a time, the whole
+   * `exportLogs`. One export per user at a time, the whole
    * result inside the longest log range, then a row per line and a final result
-   * line. Go marshals the trailing object from a map, so its keys come out sorted.
+   * line. The original implementation marshals the trailing object from a map, so its keys come out sorted.
    */
   private async exportLogs(req: Request, res: Response, filter: LogFilter, all: boolean): Promise<void> {
     const limited = limitLogTimeRange(filter.startTimestamp, filter.endTimestamp);
@@ -333,18 +332,18 @@ export class LogController {
       apiError(res, error.detail);
       return;
     }
-    // A plain error renders as free text with no message key, which is what Go's
+    // A plain error renders as free text with no message key, which is what the original implementation's
     // `errors.As(err, &message)` fails to find.
     apiError(res, error instanceof Error ? error : new Error(String(error)));
   }
 }
 
-/** The result object of an export line, with Go's map key ordering. */
+/** The result object of an export line, with the original implementation's map key ordering. */
 function writeJsonLine(res: Response, value: Record<string, unknown>): void {
   res.write(`${marshal(value, true)}\n`);
 }
 
-/** `common.GetPageQuery`, with the `start_idx` Go's queries offset by. */
+/** `common.GetPageQuery`, with the `start_idx` the original implementation's queries offset by. */
 function pageOf(req: Request): { page: number; page_size: number } {
   const pageInfo = getPageQuery(req.query as Record<string, unknown>);
   return { page: pageInfo.page, page_size: pageInfo.page_size };

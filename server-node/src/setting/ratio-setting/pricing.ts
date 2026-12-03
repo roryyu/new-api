@@ -187,7 +187,7 @@ function completionRatio(model: string, configured: Record<string, number>): num
 }
 
 /**
- * `ratio_setting.ResolveCompletionRatio` (model_ratio.go:456): relay's enforced
+ * `ratio_setting.ResolveCompletionRatio`: relay's enforced
  * (locked) ratio wins, then the configured value, then the hardcoded fallback.
  * It consults no mutable setting, so a pricing draft resolves the same way the
  * relay prices the model.
@@ -204,7 +204,7 @@ export function resolveCompletionRatioInfo(
   return { ratio: hardcoded.ratio, locked: false };
 }
 
-/** Port of `getHardcodedCompletionModelRatio`, including its locked flag. */
+/** `getHardcodedCompletionModelRatio`, including its locked flag. */
 export function hardcodedCompletionRatio(name: string): { ratio: number; locked: boolean } {
   if (name.endsWith('-all') || name.endsWith('-gizmo-*')) return { ratio: 2, locked: false };
   if (name.startsWith('gpt-')) {

@@ -1,10 +1,9 @@
 /**
- * Realtime billing — the Node port of `service.calculateAudioQuota`
- * (`service/quota.go:47-84`) and the deduction half of
- * `service.PreWssConsumeQuota` (`service/quota.go:86-153`).
+ * Realtime billing — `calculateAudioQuota` and the deduction half of
+ * `PreWssConsumeQuota`.
  *
  * A Realtime session has no request body, so nothing can be reserved for a known
- * completion length. Go therefore charges every `response.done` as it arrives and
+ * completion length. The original implementation therefore charges every `response.done` as it arrives and
  * settles the connection total afterwards. The session keeps track of what was
  * already charged so the final settlement moves only the difference once.
  */
@@ -27,7 +26,7 @@ export function emptyRealtimeUsage(): RealtimeUsage {
 }
 
 /**
- * `preConsumeUsage`'s accumulation half (`relay/channel/openai/relay_realtime.go:277-296`):
+ * `preConsumeUsage`'s accumulation half:
  * fold one usage block into a total. Accumulators start at `emptyRealtimeUsage()`
  * or a normalized upstream block, so every detail field is present.
  */
@@ -63,7 +62,7 @@ export function calculateAudioQuota(
     (usage.input_token_details.audio_tokens ?? 0) * ratios.audioRatio +
     (usage.output_token_details.audio_tokens ?? 0) * ratios.audioRatio * ratios.audioCompletionRatio;
   const [quota, clamp] = quotaFromDecimalChecked(raw * ratio);
-  // Go: a priced model that somehow costs nothing still pays one unit.
+  // The original implementation: a priced model that somehow costs nothing still pays one unit.
   if (ratio !== 0 && quota <= 0) return [1, clamp];
   return [quota, clamp];
 }
@@ -77,7 +76,7 @@ export function calculatePriceQuota(pricing: ResolvedPricing): number {
 /**
  * `service.PreWssConsumeQuota`: bill one Realtime response and report the quota it
  * charged. Per-request pricing (`UsePrice`) pays nothing per response, exactly as
- * in Go. Tiered-expression models also return zero here: their price only exists
+ *. Tiered-expression models also return zero here: their price only exists
  * in the settlement expression, so charging a ratio up front would bill them
  * twice, and the whole session total is taken when the connection ends.
  */

@@ -17,14 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `model/model_pricing_conversion.go:PreviewModelPricingConversion`
+ * `PreviewModelPricingConversion`
  * (lines 195-410): the ratio → billing-expression conversion preview behind
  * `POST /api/option/model_pricing/convert`.
  *
  * The preview never writes. It resolves the draft through the same effective
  * pricing the snapshot shows, inspects non-secret routing metadata so an alias
  * cannot hide a task, video or realtime settlement path, and then renders the
- * expression with the exact `shopspring/decimal` arithmetic Go prints, so the
+ * expression with the exact `shopspring/decimal` arithmetic the original implementation prints, so the
  * generated text is byte-identical.
  */
 
@@ -115,7 +115,7 @@ export function declaredEndpointNames(raw: string): string[] {
   throw new Error('invalid endpoints');
 }
 
-/** `model.Channel.MatchesName` (`model/model_meta.go:64`) for one metadata rule. */
+/** `model.Channel.MatchesName` for one metadata rule. */
 function metadataMatchesName(entry: { model_name: string; name_rule: number }, name: string): boolean {
   switch (entry.name_rule) {
     case 1:
@@ -129,7 +129,7 @@ function metadataMatchesName(entry: { model_name: string; name_rule: number }, n
   }
 }
 
-/** `followChannelModelMapping` (`model/task_model_alias.go:216`). */
+/** `followChannelModelMapping`. */
 function followChannelModelMapping(mapping: Record<string, string>, start: string): { model: string; cycle: boolean } {
   let current = start;
   const visited = new Set<string>([current]);
@@ -148,7 +148,7 @@ function followChannelModelMapping(mapping: Record<string, string>, start: strin
 /**
  * `channelRelayConfig(&channel)` for a task-plugin channel: the plugin key comes
  * from the `setting` column and no JavaScript or write happens here, exactly as
- * the Go read avoids `GetSetting`.
+ * The original implementation read avoids `GetSetting`.
  */
 function taskChannelHasRelay(channel: { type: number; setting: string | null }, plugins: ModelPricingPlugins): boolean {
   if (channel.type !== CHANNEL_TYPE_TASK_PLUGIN) return true;
@@ -291,7 +291,7 @@ function fixedPriceExpression(
 }
 
 /**
- * The ratio expression (lines 332-404). `null` is Go's "Configure an input
+ * The ratio expression (lines 332-404). `null` is the original implementation's "Configure an input
  * price before converting this model." case.
  */
 function ratioExpression(
@@ -362,7 +362,7 @@ function ratioExpression(
   return { expression: body, cacheWriteMode };
 }
 
-/** Go's `_, fixedPrice := effective["ModelPrice"]` — a per-call price wins. */
+/** The original implementation's `_, fixedPrice:= effective["ModelPrice"]` — a per-call price wins. */
 function usesFixedModelPrice(effective: PricingValues): boolean {
   return Object.hasOwn(effective, 'ModelPrice');
 }

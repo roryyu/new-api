@@ -6,7 +6,7 @@
  * otherwise rewrites hosts, it rejects a scheme-less `//host/path` (the form
  * `common` produces for a base URL saved without a scheme), it folds an empty
  * query into no query only by accident, and it keeps `%2F` in `pathname` where
- * Go's `u.Path` has already decoded it. Go's own fields are what the masked
+ * the original `u.Path` has already decoded it. The original fields are what the masked
  * output is built from, so they are reproduced here.
  *
  * Only the fields the gateway reads are parsed; this is not a general URL
@@ -27,9 +27,9 @@ export interface GoUrl {
   /** `u.Fragment`: the text after `#`, percent-decoded. */
   fragment: string;
   /**
-   * Whether userinfo precedes the host. Go reports `u.User != nil` only when
+   * Whether userinfo precedes the host. The original implementation reports `u.User!= nil` only when
    * the userinfo carries a name, and an empty `@` is the one case where this
-   * port masks where Go would not — a URL whose authority is `@host` has no
+   * port masks where the original implementation would not — a URL whose authority is `@host` has no
    * credential to leak, and over-masking is the safe direction.
    */
   hasUserinfo: boolean;
@@ -59,7 +59,7 @@ function unescape(text: string): string {
 /**
  * `net/url.Parse` for an absolute `scheme://...` URL, the scheme-less
  * `//host/path` form, and origin-or-path strings that end up with an empty
- * host. Null matches the errors Go returns: a bad percent escape in the path,
+ * host. Null matches the errors the original implementation returns: a bad percent escape in the path,
  * brackets that never close, or a port that is not all digits.
  */
 export function parseGoUrl(text: string): GoUrl | null {
@@ -72,7 +72,7 @@ export function parseGoUrl(text: string): GoUrl | null {
   } else if (text.startsWith('//')) {
     rest = text.slice(2);
   } else {
-    // No authority at all: Go keeps Host empty and puts the text in Path.
+    // No authority at all: the original implementation keeps Host empty and puts the text in Path.
     const queryAt = text.indexOf('?');
     const fragmentAt = text.indexOf('#');
     const authorityEnd = Math.min(
@@ -123,7 +123,7 @@ export function parseGoUrl(text: string): GoUrl | null {
       if (!portPart.startsWith(':') || !/^[0-9]*$/.test(portPart.slice(1))) return null;
       port = portPart.slice(1);
     }
-    // Go drops the zone from Hostname().
+    // The original implementation drops the zone from Hostname.
     const percentAt = host.indexOf('%');
     if (percentAt !== -1) host = host.slice(0, percentAt);
   } else {
@@ -159,10 +159,10 @@ export function parseGoUrl(text: string): GoUrl | null {
 
 /**
  * `url.ParseQuery` reduced to what the masker needs: the decoded keys in
- * insertion order, or null for the errors Go returns, which make it replace
+ * insertion order, or null for the errors the original implementation returns, which make it replace
  * the whole query with `?***`.
  *
- * Go fails on a semicolon inside a pair and on a bad percent escape in a key or
+ * The original implementation fails on a semicolon inside a pair and on a bad percent escape in a key or
  * value, skips empty pairs, and treats a pair without `=` as an empty value.
  * `+` decodes to a space.
  */

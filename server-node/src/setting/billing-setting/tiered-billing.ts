@@ -17,14 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `setting/billing_setting/tiered_billing.go` (lines 20-385) — the
+ * (lines 20-385) — the
  * billing_setting constants, the `plugin::model` option-key helpers and the
  * pre-save expression smoke tests. `src/service/task-plugin-pricing.ts` already
  * ports the two read-side compatibility predicates (`TaskExprCompatible`,
  * `TaskPriceExpr`) next to the pricing views that use them, so this file keeps
  * only what the option write path needs.
  *
- * Numeric formatting follows Go where the message is user-visible (`%f` keeps
+ * Numeric formatting follows the original implementation where the message is user-visible (`%f` keeps
  * six decimals); the `%g` vector labels use JavaScript's shortest form, which
  * differs only in scientific notation for very large values.
  */
@@ -52,7 +52,7 @@ export function pluginBillingExprKey(pluginKey: string, model: string): string {
 
 /**
  * `billing_setting.SplitPluginBillingExprKey` (line 90). The plugin half must
- * match `pkg/jsplugin/registry.go:40-46` (`^[a-z0-9][a-z0-9_-]*$`, at most 30
+ * match (`^[a-z0-9][a-z0-9_-]*$`, at most 30
  * characters) and the model half must be non-blank.
  */
 export function splitPluginBillingExprKey(key: string): { plugin: string; model: string } | null {

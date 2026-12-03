@@ -1,5 +1,5 @@
 /**
- * `pkg/requestpatch/patch.go` — the request changes a plugin returns as
+ * The request changes a plugin returns as
  * effects. A plugin never edits a request: the host checks every effect and
  * applies all of them or none. `json.patch` is an RFC 6902 JSON Patch on the
  * JSON body, `header.patch` changes the business headers.
@@ -187,7 +187,7 @@ export function applyEffects(
   return { body: encoded, headers: nextHeaders };
 }
 
-/** `requestpatch.applyHeaderPatch`. Header names are matched case-insensitively, as Go's `http.Header` does. */
+/** `requestpatch.applyHeaderPatch`. Header names are matched case-insensitively, as the original implementation's `http.Header` does. */
 function applyHeaderPatch(headers: Record<string, string>, effect: RequestEffect, protectedHeader?: (name: string) => boolean): void {
   const check = (name: string): string => {
     const trimmed = name.trim();

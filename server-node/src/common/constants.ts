@@ -1,18 +1,18 @@
 /**
  * The `common` package globals the gateway reads at request time.
  *
- * Go declares each of these as a package variable in `common/constants.go` or
- * `common/init.go` and assigns it during startup (`common.InitEnv`, the flag
+ * The original implementation declares each of these as a package variable in or
+ * and assigns it during startup (`common.InitEnv`, the flag
  * parse, or an option write from the console). A TypeScript `const` cannot be
  * reassigned across modules, so each one is an object holding the value: reading
- * `debugEnabled.value` is `common.DebugEnabled`, and assigning it is Go's
+ * `debugEnabled.value` is `common.DebugEnabled`, and assigning it is the original implementation's
  * `common.DebugEnabled = …`.
  *
  * The option-driven vars are set by the option layer (task #11); this module only
  * declares them and their startup defaults.
  */
 
-/** `common.QuotaPerUnit` — quota points per US dollar (`common/constants.go:22`). */
+/** `common.QuotaPerUnit` — quota points per US dollar. */
 export const quotaPerUnit = { value: 500 * 1000 };
 
 export const MAX_TOKENS_LIMIT = 1_073_741_823;
@@ -21,29 +21,29 @@ export const MAX_TOKENS_LIMIT = 1_073_741_823;
 export const debugEnabled = { value: false };
 
 /**
- * `common.LogDir` — the `--log-dir` flag, default `./logs` (`common/init.go:22`).
- * An empty value means the gateway logs to the console only, which is what Go's
+ * `common.LogDir` — the `--log-dir` flag, default `./logs`.
+ * An empty value means the gateway logs to the console only, which is what the original implementation's
  * `SetupLogger` checks before it opens a file.
  */
 export const logDir = { value: './logs' };
 
 /**
- * `common.UserStatusEnabled` (`common/constants.go:253`). A status, not a holder:
+ * `common.UserStatusEnabled`. A status, not a holder:
  * the gateway never reassigns it, and 0 means "the column was never set" rather
  * than any state, which is why the enabled value is 1.
  */
 export const USER_STATUS_ENABLED = 1;
 
-/** `common.UserStatusDisabled` (`common/constants.go:254`) — the banned state. */
+/** `common.UserStatusDisabled` — the banned state. */
 export const USER_STATUS_DISABLED = 2;
 
-/** `common/constants.go:258-262` — relay token states. */
+/** Relay token states. */
 export const TOKEN_STATUS_ENABLED = 1;
 export const TOKEN_STATUS_DISABLED = 2;
 export const TOKEN_STATUS_EXPIRED = 3;
 export const TOKEN_STATUS_EXHAUSTED = 4;
 
-/** `common/constants.go:271-275` and native relay channel types. */
+/** And native relay channel types. */
 export const CHANNEL_STATUS_UNKNOWN = 0;
 export const CHANNEL_STATUS_ENABLED = 1;
 export const CHANNEL_STATUS_MANUALLY_DISABLED = 2;
@@ -179,7 +179,7 @@ export function getChannelBaseURL(channelType: number): string {
 export const DEEPSEEK_SEARCH_MODEL = 'deepseek-search';
 export const DEEPSEEK_FETCH_MODEL = 'deepseek-fetch';
 
-/** `common/constants.go:201-206` — the four roles a user row may carry. */
+/** The four roles a user row may carry. */
 export const ROLE_GUEST_USER = 0;
 export const ROLE_COMMON_USER = 1;
 export const ROLE_ADMIN_USER = 10;

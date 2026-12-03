@@ -1,5 +1,5 @@
 /**
- * `pkg/jsplugin/provider.go:443-1525` — the relay hooks a provider plugin
+ * The relay hooks a provider plugin
  * exports: `convertRequest`, `prepareRequest`, `convertResponse`,
  * `convertStreamEvent`, `signRequest` and `credentialRejected`. The host builds
  * the hook's `ctx`, runs the export and checks its result before it lets the
@@ -180,7 +180,7 @@ export interface StreamResult {
   tools?: Record<string, number>;
 }
 
-/** The two byte limits a hook result is measured against (`provider.go:1400-1412`). */
+/** The two byte limits a hook result is measured against. */
 export interface ProviderRelayLimits {
   /** `maxConvertedBodyBytes`, from `MAX_REQUEST_BODY_MB`. */
   maxBodyBytes: number;
@@ -415,7 +415,7 @@ function credentialContextValue(ctx: PluginCredentialContext): Record<string, un
   };
 }
 
-/** A `json.RawMessage` member of the Go host is present only when it has bytes. */
+/** A `json.RawMessage` member of the original implementation host is present only when it has bytes. */
 function rawMemberPresent(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (Buffer.isBuffer(value)) return value.length > 0;

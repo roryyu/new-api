@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of `common/message.go`: the text a web-console response shows.
+ * The text a web-console response shows.
  *
  * A `Message` is English source text plus the values that fill its `{{name}}`
  * placeholders. The backend renders only the English (`message.Error()`), and the
@@ -28,7 +28,7 @@ For commercial licensing, please contact support@quantumnous.com
  * at all.
  */
 
-/** `common.Message`. `params` is omitted from JSON when empty, as Go's `omitempty` does. */
+/** `common.Message`. `params` is omitted from JSON when empty, as the original implementation's `omitempty` does. */
 export interface Message {
   key: string;
   params?: Record<string, unknown>;
@@ -43,7 +43,7 @@ export function newMessage(key: string, params?: Record<string, unknown>): Messa
 
 /**
  * `(*common.Message).Error`: one pass over the key, so a parameter value that
- * itself contains `{{name}}` is not substituted again. Go builds the pass with
+ * itself contains `{{name}}` is not substituted again. The original implementation builds the pass with
  * `strings.NewReplacer`; a single regex pass has the same property because
  * `String.replace` never re-scans what it just inserted.
  */
@@ -56,7 +56,7 @@ export function messageText(message: Message): string {
 
 /**
  * `(*common.Message).Fields`: the response fields the console translates. The
- * field names are the wire contract with `web/src/i18n`, so they stay in Go's
+ * field names are the wire contract with `web/src/i18n`, so they stay in the original implementation's
  * snake_case spelling.
  */
 export function messageFields(message: Message): Record<string, unknown> {
@@ -68,10 +68,10 @@ export function messageFields(message: Message): Record<string, unknown> {
 /**
  * `fmt.Sprint` for the values a caller puts in `params`. Those values are
  * display-ready strings and numbers by convention (`logger.FormatQuota` runs
- * before the call), so only the spellings Go prints for them are reproduced: a
- * float that is a whole number loses Go's trailing `.0` only in `%v`-of-int types,
- * and `undefined`/`null` render as the empty text rather than Go's `<nil>`,
- * because no Go caller passes a nil pointer here.
+ * before the call), so only the spellings the original implementation prints for them are reproduced: a
+ * float that is a whole number loses the original implementation's trailing `.0` only in `%v`-of-int types,
+ * and `undefined`/`null` render as the empty text rather than the original implementation's `<nil>`,
+ * because no the original implementation caller passes a nil pointer here.
  */
 function formatValue(value: unknown): string {
   if (typeof value === 'string') return value;

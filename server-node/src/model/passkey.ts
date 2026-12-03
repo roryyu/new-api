@@ -213,7 +213,7 @@ export function relyingPartyIDs(settings: PasskeySettings): string[] {
       if (!ids.includes(id)) ids.push(id);
     }
   } catch {
-    // Go ignores the complete legacy list when any configured entry is invalid.
+    // The original implementation ignores the complete legacy list when any configured entry is invalid.
   }
   return ids;
 }

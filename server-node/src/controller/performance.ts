@@ -1,7 +1,7 @@
 /**
- * Port of `controller/performance.go`. Go reads `runtime.MemStats` and the
+ *the original implementation reads `runtime.MemStats` and the
  * disk-cache subsystem; the Node runtime has neither, so the response keeps the
- * Go field layout with the substitutions noted inline.
+ * The original implementation field layout with the substitutions noted inline.
  */
 
 import { readdirSync, statSync, unlinkSync, statfsSync } from 'node:fs';
@@ -200,7 +200,7 @@ export class PerformanceController {
         toDelete.push(file);
       });
     } else {
-      // Go adds calendar days; this port uses fixed 24-hour days.
+      // The original implementation adds calendar days; this port uses fixed 24-hour days.
       const cutoff = Date.now() - value * 24 * 60 * 60 * 1000;
       for (const file of files) {
         if (Date.parse(file.mod_time) >= cutoff) continue;

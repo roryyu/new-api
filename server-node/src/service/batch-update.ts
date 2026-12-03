@@ -5,7 +5,7 @@ import { logText } from '../common/log-text';
 import { sysError, sysLog } from '../common/sys-log';
 import { DatabaseService } from '../db/database';
 
-/** Go `BatchUpdateType*` ids, kept for the overflow log's `type=%d` field. */
+/** `BatchUpdateType*` ids, kept for the overflow log's `type=%d` field. */
 const BATCH_UPDATE_TYPE_USED_QUOTA = 2;
 const BATCH_UPDATE_TYPE_CHANNEL_USED_QUOTA = 3;
 const BATCH_UPDATE_TYPE_REQUEST_COUNT = 4;
@@ -13,10 +13,10 @@ const BATCH_UPDATE_TYPE_REQUEST_COUNT = 4;
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 
 /**
- * `model/utils.go` batch updater: per-id sums for the hot aggregate counters,
+ * Batch updater: per-id sums for the hot aggregate counters,
  * written to the database every `BATCH_UPDATE_INTERVAL` seconds.
  *
- * Go buffers wallet and token balance deltas too, but only because its Redis
+ * The original implementation buffers wallet and token balance deltas too, but only because its Redis
  * cache tracks balances immediately while the database lags. This port has no
  * quota cache, so the transactional decrement is the only overdraft guard and
  * stays direct; only pure aggregates (used quota, request count, channel used
@@ -45,7 +45,7 @@ export class BatchUpdateService implements OnModuleInit, OnModuleDestroy {
       clearInterval(this.timer);
       this.timer = null;
     }
-    // Go loses buffered deltas at shutdown; draining here keeps the counters
+    // The original implementation loses buffered deltas at shutdown; draining here keeps the counters
     // honest instead.
     await this.flush();
   }
@@ -55,20 +55,20 @@ export class BatchUpdateService implements OnModuleInit, OnModuleDestroy {
     return this.env.cache.batchUpdateEnabled;
   }
 
-  /** Go `UpdateUserUsedQuotaAndRequestCount`. */
+  /** `UpdateUserUsedQuotaAndRequestCount`. */
   recordUserUsedQuotaAndRequestCount(id: number, usedQuota: number, requestCount: number): void {
     if (!this.env.cache.batchUpdateEnabled) return;
     this.add(this.userUsedQuota, BATCH_UPDATE_TYPE_USED_QUOTA, id, usedQuota);
     this.add(this.userRequestCount, BATCH_UPDATE_TYPE_REQUEST_COUNT, id, requestCount);
   }
 
-  /** Go `UpdateUserUsedQuota` — usage without the request count. */
+  /** `UpdateUserUsedQuota` — usage without the request count. */
   recordUserUsedQuota(id: number, usedQuota: number): void {
     if (!this.env.cache.batchUpdateEnabled) return;
     this.add(this.userUsedQuota, BATCH_UPDATE_TYPE_USED_QUOTA, id, usedQuota);
   }
 
-  /** Go `UpdateChannelUsedQuota`. */
+  /** `UpdateChannelUsedQuota`. */
   recordChannelUsedQuota(id: number, quota: number): void {
     if (!this.env.cache.batchUpdateEnabled) return;
     this.add(this.channelUsedQuota, BATCH_UPDATE_TYPE_CHANNEL_USED_QUOTA, id, quota);
@@ -118,7 +118,7 @@ export class BatchUpdateService implements OnModuleInit, OnModuleDestroy {
     sysLog(logText('batch update finished'));
   }
 
-  /** Go `addNewRecord`, saturating at the double-precision boundary. */
+  /** `addNewRecord`, saturating at the double-precision boundary. */
   private add(store: Map<number, number>, type: number, id: number, value: number): void {
     const old = store.get(id) ?? 0;
     if (value > 0 ? old > MAX_SAFE - value : old < -MAX_SAFE - value) {

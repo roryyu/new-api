@@ -1,5 +1,5 @@
 /**
- * Port of `service/auth_token.go`: the two short-lived tokens the dashboard
+ * The two short-lived tokens the dashboard
  * authentication runs on, and the rules that decide whether one of them is ours.
  *
  * The security properties this file is responsible for, each of which is why a
@@ -41,7 +41,6 @@ import {
   AUTH_FLOW_PURPOSE_SECURITY_PROOF,
 } from '../model/auth-flow';
 
-/** `service/auth_token.go:20-23`. */
 export const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000;
 export const SECURITY_PROOF_TTL_MS = 60 * 1000;
 export const LOGIN_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -59,7 +58,7 @@ const AUTH_TOKEN_AUDIENCE = 'new-api-dashboard';
  */
 const CLOCK_LEEWAY_SECONDS = 5;
 
-/** `service/auth_token.go:31-36`, kept verbatim so a log line reads the same. */
+/** Kept verbatim so a log line reads the same. */
 export class AuthTokenError extends Error {
   constructor(message: string, name: string, detail?: string) {
     super(detail === undefined ? message : `${message}: ${detail}`);
@@ -104,7 +103,7 @@ export class ProofConsumedError extends AuthTokenError {
 }
 
 /**
- * `service/security_verification.go:152` `VerificationBinding`, declared here
+ * `VerificationBinding`, declared here
  * because this is the first ported file that needs it. It moves with the file
  * that produces it.
  */
@@ -113,7 +112,7 @@ export interface VerificationBinding {
   contextHash: string;
 }
 
-/** The claims both token uses share, in the JSON spelling Go marshals. */
+/** The claims both token uses share, in the JSON spelling the original implementation marshals. */
 export interface AuthTokenClaims extends Record<string, unknown> {
   token_use?: string;
   sid?: string;
@@ -138,12 +137,12 @@ export interface IssuedToken {
 }
 
 /**
- * `service/auth_token.go:54` `authSigningKey`. The digest is used as raw key
- * material, which is what `hmac.New(sha256.New, …)` plus `Sum` gives Go: 32
+ * `authSigningKey`. The digest is used as raw key
+ * material, which is what `hmac.New(sha256.New, …)` plus `Sum` gives the original implementation: 32
  * bytes, not their hex spelling.
  *
- * Exported because `service/auth_session.go` derives the refresh-token keys from
- * the same function, and in Go both files call one package-level symbol.
+ * Exported because derives the refresh-token keys from
+ * the same function, and both files call one package-level symbol.
  */
 export function authSigningKey(purpose: string): Uint8Array {
   const digestHex = generateHMACWithKey(
@@ -154,7 +153,7 @@ export function authSigningKey(purpose: string): Uint8Array {
 }
 
 /**
- * `service/auth_token.go:60` `IssueAccessToken`. A token with no session, no
+ * `IssueAccessToken`. A token with no session, no
  * user, or a non-positive version fence is refused rather than signed: the
  * verification path treats those numbers as mandatory, so issuing without them
  * would create a token that only ever fails.
@@ -179,7 +178,7 @@ export async function issueAccessToken(identity: AuthSessionIdentity): Promise<I
   return { token, expiresAt };
 }
 
-/** `service/auth_token.go:85` `ParseAccessToken`. */
+/** `ParseAccessToken`. */
 export async function parseAccessToken(raw: string): Promise<AuthSessionIdentity> {
   const claims = await parseAuthClaims(raw, ACCESS_TOKEN_USE);
   const userID = parseSubject(claims.sub);
@@ -193,10 +192,10 @@ export async function parseAccessToken(raw: string): Promise<AuthSessionIdentity
 }
 
 /**
- * `service/auth_token.go:107` `ParseDashboardAccessToken`.
+ * `ParseDashboardAccessToken`.
  *
  * `internal` is the answer to "is this our dashboard credential", and it is
- * decided from claims that are readable without a signature — the same reason Go
+ * decided from claims that are readable without a signature — the same reason the original implementation
  * calls `ParseUnverified` here. An internal token is then verified for real, and
  * its error is returned to the caller, which is what stops the fall-through to
  * another credential class.
@@ -227,10 +226,9 @@ export async function parseDashboardAccessToken(
 }
 
 /**
- * `service/auth_token.go:126` `IssueSecurityProof`. The flow row is the server's
+ * `IssueSecurityProof`. The flow row is the server's
  * record that a proof exists, single-use and expiring; its opaque token becomes
  * the `jti`, so presenting the proof and spending the row are the same act
- * (`service/security_verification.go:522`).
  */
 export async function issueSecurityProof(
   executor: AuthFlowExecutor,
@@ -250,7 +248,7 @@ export async function issueSecurityProof(
   ) {
     throw new AuthTokenInvalidError();
   }
-  // Go truncates to a whole second because the claim is a second-granularity
+  // The original implementation truncates to a whole second because the claim is a second-granularity
   // timestamp; storing the truncated instant keeps the row and the token on the
   // same deadline, so a proof never validates after its row expired.
   const expiresAtMs = Math.floor((Date.now() + SECURITY_PROOF_TTL_MS) / 1000) * 1000;
@@ -281,7 +279,7 @@ export async function issueSecurityProof(
 }
 
 /**
- * `service/auth_token.go:162` `verifySecurityProof`: package-private in Go,
+ * `verifySecurityProof`: package-private,
  * exported here because its caller lives in another file of the same layer. It
  * checks everything the JWT can prove on its own — signature, lifetime, that it
  * belongs to this exact session, and that it was minted for this operation. The
@@ -306,16 +304,16 @@ export async function verifySecurityProof(
   if (scopes.length !== 1 || scopes[0] !== binding.scope) throw new ProofScopeError();
   const contextHash = claims.context_hash ?? '';
   if (contextHash === '') throw new AuthTokenInvalidError();
-  // `hmac.Equal` in Go: constant-time, and unequal lengths are simply not equal.
+  // `hmac.Equal`: constant-time, and unequal lengths are simply not equal.
   if (!hmacEqual(contextHash, binding.contextHash)) throw new ProofContextError();
   return claims;
 }
 
 /**
- * `service/auth_token.go:183` `parseAuthClaims`. The HS256 pin, the issuer and
+ * `parseAuthClaims`. The HS256 pin, the issuer and
  * audience match, the three lifetimes with a 5-second leeway, and the required
  * `exp` are all delegated to `jose`, which reports each as its own error code;
- * `token_use` and `jti` are checked here because Go checks them here too.
+ * `token_use` and `jti` are checked here because the original implementation checks them here too.
  */
 async function parseAuthClaims(raw: string, expectedUse: string): Promise<AuthTokenClaims> {
   const trimmed = raw.trim();
@@ -357,7 +355,7 @@ function asAuthTokenError(error: unknown): AuthTokenError {
   return error instanceof AuthTokenError ? error : new AuthTokenInvalidError(String(error));
 }
 
-/** `strconv.Atoi(claims.Subject)` with Go's `userID <= 0` rejection folded in. */
+/** `strconv.Atoi(claims.Subject)` with the original implementation's `userID <= 0` rejection folded in. */
 function parseSubject(subject: string | undefined): number {
   if (subject === undefined || !/^\d+$/.test(subject)) return -1;
   const parsed = Number(subject);
@@ -386,7 +384,7 @@ async function signClaims(
   return new jose.SignJWT(privateClaims)
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setIssuer(AUTH_TOKEN_ISSUER)
-    // Go marshals `jwt.ClaimStrings`, which is a JSON array even for one
+    // The original implementation marshals `jwt.ClaimStrings`, which is a JSON array even for one
     // audience. Emitting the same shape keeps a token written here readable by
     // the gateway during a staged rollout.
     .setAudience([AUTH_TOKEN_AUDIENCE])

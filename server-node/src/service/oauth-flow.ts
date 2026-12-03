@@ -1,12 +1,10 @@
 /**
  * User-facing OAuth flows and email binding.
  *
- * Ported from the Go gateway:
- * - `controller/oauth.go` (unified provider OAuth: state, callback, bind, verification)
- * - `controller/wechat.go` (WeChat login/bind), `controller/telegram.go` (legacy 410)
- * - `service/email_binding.go` + `model/email_binding.go` (email binding)
- * - `service/oauth_verification.go`, `service/account_security.go`,
- *   `model/account_security.go`, `model/external_identity_claim.go`
+ * The gateway areas covered here:
+ * - unified provider OAuth: state, callback, bind, verification
+ * - WeChat login/bind, and legacy Telegram (410)
+ * - email binding
  *
  * Security model (OWASP ASVS v5 / OAuth cheat sheet): state is a server-generated,
  * single-use, short-expiry token whose HMAC is stored server side and bound to the
@@ -96,8 +94,7 @@ import { parseGoBool } from '../setting/config/config-manager';
 type Executor = AuthFlowExecutor;
 
 // ---------------------------------------------------------------------------
-// Errors (Go: model/account_security.go, service/email_binding.go, oauth/*.go,
-// controller/secure_verification.go mapping table)
+// Errors
 // ---------------------------------------------------------------------------
 
 export class OAuthUserDeletedError extends Error {}
@@ -108,7 +105,7 @@ export class OAuthLegacyBindingNotConfirmedError extends Error {
     super('legacy binding not confirmed');
   }
 }
-/** Go oauth.OAuthError: provider-agnostic failure with a translated message. */
+/** oauth.OAuthError: provider-agnostic failure with a translated message. */
 export class OAuthProviderError extends Error {
   constructor(
     public readonly messageKey: string,
@@ -144,7 +141,7 @@ export class ExternalIdentityAlreadyClaimedError extends Error {}
 export class VerificationFlowInvalidError extends Error {}
 
 // ---------------------------------------------------------------------------
-// Shared helpers (Go: model/user.go, common/str.go, common/constants.go)
+// Shared helpers
 // ---------------------------------------------------------------------------
 
 export const USER_NAME_MAX_LENGTH = 20;
@@ -161,12 +158,12 @@ const EMAIL_DOMAIN_WHITELIST_DEFAULT = [
   'foxmail.com',
 ];
 
-/** Go model.NormalizeEmail. */
+/** model.NormalizeEmail. */
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/** Go common.MaskEmail — masks the local part of an address for audit logs. */
+/** common.MaskEmail — masks the local part of an address for audit logs. */
 export function maskEmail(email: string): string {
   const normalized = email.trim();
   if (normalized === '') return '***masked***';
@@ -188,7 +185,7 @@ function trimNonEmpty(value: string | null | undefined): string {
   return (value ?? '').trim();
 }
 
-/** Go common.GetRandomString over digits: a six-digit numeric verification code. */
+/** common.GetRandomString over digits: a six-digit numeric verification code. */
 function generateNumericCode(length: number): string {
   let code = '';
   for (let i = 0; i < length; i += 1) {
@@ -235,7 +232,7 @@ export interface OptionsSnapshot {
 }
 
 /**
- * `common.OptionMap` read through the database: Go serves these flags from the
+ * `common.OptionMap` read through the database: the original implementation serves these flags from the
  * in-memory map its option sync keeps warm, so every reader of a gateway flag
  * takes the same snapshot instead of re-deriving it per feature.
  */
@@ -250,12 +247,11 @@ export async function loadOptionsSnapshot(executor: Executor, keys: string[]): P
 }
 
 // ---------------------------------------------------------------------------
-// User binding helpers (Go: model/user.go, model/account_security.go,
-// model/external_identity_claim.go)
+// User binding helpers
 // ---------------------------------------------------------------------------
 
 /**
- * Go model.ensureEmailAvailableWithTx: no other live user may own the address.
+ * The original implementation model.ensureEmailAvailableWithTx: no other live user may own the address.
  * Uses LOWER(email) so SQLite / MySQL / PostgreSQL behave identically.
  */
 export async function ensureEmailAvailableWithTx(
@@ -274,7 +270,7 @@ export async function ensureEmailAvailableWithTx(
 }
 
 /**
- * Go model.lockNormalizedEmail: serialize concurrent email changes for the same
+ * The original implementation model.lockNormalizedEmail: serialize concurrent email changes for the same
  * address. PostgreSQL takes a transaction advisory lock, MySQL locks a matching
  * row with FOR UPDATE, SQLite relies on its single-writer model.
  */
@@ -290,7 +286,7 @@ export async function lockNormalizedEmail(tx: Executor, engine: DatabaseEngine, 
   // SQLite: single writer per database; no extra statement is needed.
 }
 
-/** Go model.GetMaxUserId: highest existing id, including soft-deleted users. */
+/** model.GetMaxUserId: highest existing id, including soft-deleted users. */
 async function getMaxUserId(tx: Executor): Promise<number> {
   const row = await tx.user.findFirst({
     orderBy: { id: 'desc' },
@@ -299,7 +295,7 @@ async function getMaxUserId(tx: Executor): Promise<number> {
   return row?.id ?? 0;
 }
 
-/** Go model.GetUserIdByAffCode. */
+/** model.GetUserIdByAffCode. */
 export async function getUserIdByAffCode(executor: Executor, affCode: string): Promise<number> {
   if (affCode === '') return 0;
   const row = await executor.user.findFirst({
@@ -309,7 +305,7 @@ export async function getUserIdByAffCode(executor: Executor, affCode: string): P
   return row?.id ?? 0;
 }
 
-/** Go model.CheckUserExistOrDeleted: username or email, ignoring soft delete. */
+/** model.CheckUserExistOrDeleted: username or email, ignoring soft delete. */
 export async function checkUserExistOrDeleted(
   executor: Executor,
   username: string,
@@ -329,7 +325,7 @@ export async function checkUserExistOrDeleted(
 }
 
 /**
- * Go model.Is*IdAlreadyTaken for builtin columns. GitHub/Discord/Telegram/WeChat
+ * model.Is*IdAlreadyTaken for builtin columns. GitHub/Discord/Telegram/WeChat
  * count include soft-deleted users, OIDC only counts live users, and all of them
  * treat exactly one match as "taken" (multi-row legacy data is tolerated).
  */
@@ -345,7 +341,7 @@ async function isColumnUserIdTaken(
   return count === 1;
 }
 
-/** Go model.FillUserByProviderID for builtin columns: scoped lookup, oldest row. */
+/** model.FillUserByProviderID for builtin columns: scoped lookup, oldest row. */
 async function fillUserByColumn(
   executor: Executor,
   column: 'github_id' | 'discord_id' | 'oidc_id' | 'wechat_id' | 'telegram_id' | 'linux_do_id',
@@ -391,7 +387,7 @@ async function isProviderUserIdTaken(
 }
 
 /**
- * Go model.UpdateUserBindColumnForSessionWithTx: claims a builtin provider id for
+ * model.UpdateUserBindColumnForSessionWithTx: claims a builtin provider id for
  * the authenticated session, rejecting ids owned by somebody else.
  */
 async function updateUserBindColumnForSessionWithTx(
@@ -416,7 +412,7 @@ async function updateUserBindColumnForSessionWithTx(
 }
 
 /**
- * Go model.UpdateUserOAuthBindingForSessionWithTx: upserts the provider subject
+ * model.UpdateUserOAuthBindingForSessionWithTx: upserts the provider subject
  * owned by the authenticated session.
  */
 async function updateUserOAuthBindingForSessionWithTx(
@@ -452,7 +448,7 @@ async function updateUserOAuthBindingForSessionWithTx(
 }
 
 /**
- * Go model.ClaimExternalIdentityWithTx: records the subject in the claims table
+ * model.ClaimExternalIdentityWithTx: records the subject in the claims table
  * and refuses when another user already owns it.
  */
 async function claimExternalIdentityWithTx(
@@ -468,7 +464,7 @@ async function claimExternalIdentityWithTx(
       data: { provider, subject: normalizedSubject, user_id: userId, created_at: new Date() },
     });
   } catch (error) {
-    // Go's OnConflict DoNothing: the row already exists, and the owner read-back
+    // The original implementation's OnConflict DoNothing: the row already exists, and the owner read-back
     // below decides whether this user may keep the subject.
     if (!((error as { code?: string }).code === 'P2002')) throw error;
   }
@@ -489,7 +485,7 @@ async function claimExternalIdentityWithTx(
 }
 
 /**
- * Go model.BindTelegramForSessionWithTx: telegram binds go through the claims
+ * model.BindTelegramForSessionWithTx: telegram binds go through the claims
  * table so the same subject cannot be claimed twice.
  */
 async function bindTelegramForSessionWithTx(
@@ -518,7 +514,7 @@ async function bindTelegramForSessionWithTx(
   }
 }
 
-/** Go model.MigrateLegacyGitHubBindingWithTx. */
+/** model.MigrateLegacyGitHubBindingWithTx. */
 async function migrateLegacyGitHubBindingWithTx(
   tx: Executor,
   userId: number,
@@ -539,7 +535,7 @@ async function migrateLegacyGitHubBindingWithTx(
 }
 
 // ---------------------------------------------------------------------------
-// Account email validation (Go service/email_binding.go / service/account_email.go)
+// Account email validation
 // ---------------------------------------------------------------------------
 
 export interface EmailPolicy {
@@ -562,7 +558,7 @@ export function readEmailPolicy(snapshot: OptionsSnapshot): EmailPolicy {
 }
 
 /**
- * Go ValidateAccountEmail: normalizes and validates the address against the
+ * ValidateAccountEmail: normalizes and validates the address against the
  * administrator's email policy.
  */
 export function validateAccountEmail(email: string, policy: EmailPolicy): string {
@@ -586,7 +582,7 @@ export function validateAccountEmail(email: string, policy: EmailPolicy): string
 }
 
 // ---------------------------------------------------------------------------
-// Email binding state (Go model/email_binding.go)
+// Email binding state
 // ---------------------------------------------------------------------------
 
 const EMAIL_BINDING_TTL_MS = 10 * 60 * 1000;
@@ -628,7 +624,7 @@ function emailBindingMatch(): AuthFlowMatch {
 }
 
 // ---------------------------------------------------------------------------
-// Providers (Go oauth/*.go)
+// Providers
 // ---------------------------------------------------------------------------
 
 export interface OAuthToken {
@@ -692,7 +688,7 @@ interface BuiltinProvider {
   ): Promise<OAuthUser>;
 }
 
-// --- GitHub (Go oauth/github.go) ---
+// -- GitHub ---
 
 const githubProvider: BuiltinProvider = {
   slug: 'github',
@@ -760,7 +756,7 @@ const githubProvider: BuiltinProvider = {
   },
 };
 
-/** Go oauth/github.go GetVerifiedEmails. */
+/** The original implementation GetVerifiedEmails. */
 async function getGitHubVerifiedEmails(token: OAuthToken): Promise<string[]> {
   let response;
   try {
@@ -794,7 +790,7 @@ async function getGitHubVerifiedEmails(token: OAuthToken): Promise<string[]> {
   return emails;
 }
 
-// --- Discord (Go oauth/discord.go) ---
+// -- Discord ---
 
 const discordProvider: BuiltinProvider = {
   slug: 'discord',
@@ -870,7 +866,7 @@ const discordProvider: BuiltinProvider = {
   },
 };
 
-// --- OIDC (Go oauth/oidc.go) ---
+// -- OIDC ---
 
 const oidcProvider: BuiltinProvider = {
   slug: 'oidc',
@@ -958,7 +954,7 @@ const oidcProvider: BuiltinProvider = {
   },
 };
 
-// --- LinuxDO (Go oauth/linuxdo.go) ---
+// -- LinuxDO ---
 
 const linuxDoProvider: BuiltinProvider = {
   slug: 'linuxdo',
@@ -1052,7 +1048,7 @@ const builtinProviders: BuiltinProvider[] = [
   linuxDoProvider,
 ];
 
-// --- Telegram (Go oauth/telegram.go): PKCE flow with a JWT issued by
+// -- Telegram: PKCE flow with a JWT issued by
 // https://oauth.telegram.org; verified against its remote JWKS. ---
 
 const TELEGRAM_ISSUER = 'https://oauth.telegram.org';
@@ -1186,7 +1182,7 @@ async function verifyTelegramIdToken(
   return payload;
 }
 
-// --- Generic custom providers (Go oauth/generic.go) ---
+// -- Generic custom providers ---
 
 interface CustomProviderConfig {
   id: number;
@@ -1392,7 +1388,7 @@ export type ProviderHandle =
       providerId: number;
     };
 
-/** Outcome of the legacy GitHub binding migration check (Go recordLegacyGitHubBindingAudit). */
+/** Outcome of the legacy GitHub binding migration check (recordLegacyGitHubBindingAudit). */
 export interface LegacyGitHubMigration {
   gitHubID: string;
   legacyID: string;
@@ -1531,7 +1527,7 @@ export class OAuthFlowService {
     }));
   }
 
-  /** Go oauth.GetProvider: builtins first (telegram included), then customs by slug. */
+  /** oauth.GetProvider: builtins first (telegram included), then customs by slug. */
   async getProvider(slug: string): Promise<ProviderHandle | null> {
     const snapshot = await this.options(OAuthFlowService.OPTION_KEYS);
     if (slug === 'telegram') {
@@ -1587,7 +1583,7 @@ export class OAuthFlowService {
     return { token, expiresAt: Math.floor(flow.expiresAt.getTime() / 1000) };
   }
 
-  // -- Go GenerateOAuthCode (POST /api/oauth/state) -------------------------
+  // - GenerateOAuthCode (POST /api/oauth/state) -------------------------
 
   async generateOAuthCode(input: {
     provider: string;
@@ -1753,7 +1749,7 @@ export class OAuthFlowService {
     return { kind: 'flow', flowToken: created.token, expiresAt: created.expiresAt };
   }
 
-  // -- Go HandleOAuth (GET /api/oauth/:provider) -----------------------------
+  // - HandleOAuth (GET /api/oauth/:provider) -----------------------------
 
   async handleOAuth(
     input: HandleOAuthInput,
@@ -1921,9 +1917,9 @@ export class OAuthFlowService {
     return this.customGetUserInfo(provider.config, token);
   }
 
-  // -- Telegram sub-flow (Go oauth/telegram.go) ------------------------------
+  // - Telegram sub-flow ------------------------------
 
-  /** Go TelegramConfigurationError: null when usable, otherwise the message. */
+  /** TelegramConfigurationError: null when usable, otherwise the message. */
   private async telegramConfigurationError(
     settings: OptionsSnapshot,
   ): Promise<{ message: string } | null> {
@@ -2060,7 +2056,7 @@ export class OAuthFlowService {
     };
   }
 
-  // -- Custom provider sub-flow (Go oauth/generic.go) -----------------------
+  // - Custom provider sub-flow -----------------------
 
   private async customExchangeToken(config: CustomProviderConfig, code: string): Promise<OAuthToken> {
     const serverAddress = this.serverAddress(await this.options(['ServerAddress']));
@@ -2092,7 +2088,7 @@ export class OAuthFlowService {
     const text = response.body.toString('utf8');
     let parsed = unmarshal(text) as Record<string, unknown> | null;
     if ((parsed === null || typeof parsed !== 'object' || parsed === undefined || !('access_token' in parsed)) && response.status === 200) {
-      // Go oauth/generic.go falls back to url-encoded token responses.
+      // The original implementation falls back to url-encoded token responses.
       const form = new URLSearchParams(text);
       if (form.get('access_token') !== null) {
         parsed = Object.fromEntries(form.entries());
@@ -2166,7 +2162,7 @@ export class OAuthFlowService {
     };
   }
 
-  // -- findOrCreateOAuthUser (Go controller/oauth.go) -----------------------
+  // - findOrCreateOAuthUser -----------------------
 
   async findOrCreateOAuthUser(
     provider: ProviderHandle,
@@ -2206,7 +2202,7 @@ export class OAuthFlowService {
         }
         const verificationState = await getUserVerificationState(executor, this.engine, user.id);
         if (verificationState.hasTwoFA || verificationState.hasPasskey) {
-          // Go defers the rewrite until after 2FA/passkey verification; the Node
+          // The original implementation defers the rewrite until after 2FA/passkey verification; the Node
           // login-verification service has no migration payload, so the legacy
           // binding is kept and login proceeds (see handoff notes).
           return { user, migration: null };
@@ -2239,7 +2235,7 @@ export class OAuthFlowService {
       }
     }
 
-    // New user registration (Go findOrCreateOAuthUser new-user path).
+    // New user registration (findOrCreateOAuthUser new-user path).
     const snapshot = provider.settings;
     const registerEnabled = parseGoBool(snapshot.values.get('RegisterEnabled') ?? '') ?? true;
     if (!registerEnabled) {
@@ -2361,7 +2357,7 @@ export class OAuthFlowService {
     return getUserByOAuthBinding(executor, provider.config.id, providerUserId);
   }
 
-  // -- Bind (Go controller/oauth.go handleOAuthBind) --------------------------
+  // - Bind (handleOAuthBind) --------------------------
 
   async handleOAuthBind(
     identity: AuthSessionIdentity,
@@ -2403,9 +2399,9 @@ export class OAuthFlowService {
     return { notificationWarning: true };
   }
 
-  // -- OAuth verification (Go service/oauth_verification.go) -----------------
+  // - OAuth verification -----------------
 
-  /** Go service/security_verification.go GetOAuthVerificationBinding. */
+  /** The original implementation GetOAuthVerificationBinding. */
   async getOAuthVerificationBinding(
     identity: AuthSessionIdentity,
     scope: string,
@@ -2477,7 +2473,7 @@ export class OAuthFlowService {
     );
   }
 
-  // -- Email binding (Go service/email_binding.go + controller/email_binding.go) --
+  // - Email binding ( +) --
 
   async startEmailBinding(input: {
     identity: AuthSessionIdentity;
@@ -2542,7 +2538,7 @@ export class OAuthFlowService {
       statePayload.old_code_hash = await hashAccountPassword(oldCode);
     }
 
-    // Go model.CreateEmailBinding: validate the account and target address,
+    // model.CreateEmailBinding: validate the account and target address,
     // then create the one-time email binding flow.
     const { token, flow } = await this.database.main.$transaction(async (tx) => {
       await validateEmailBindingAccountWithTx(tx, engine, input.identity, statePayload);
@@ -2630,7 +2626,7 @@ export class OAuthFlowService {
     let boundEmail = '';
     let previousEmail = '';
     await this.database.main.$transaction(async (tx) => {
-      // Go CompleteEmailBinding: lock the target address, then the flow row.
+      // CompleteEmailBinding: lock the target address, then the flow row.
       await lockNormalizedEmail(tx, engine, normalized);
       await tx.$executeRaw`
         UPDATE auth_flows SET payload = payload
@@ -2728,8 +2724,7 @@ export class OAuthFlowService {
     }
   }
 
-  // -- Account security: bindings list + unbind (Go service/account_security.go,
-  // model/account_security.go) ----------------------------------------------
+  // - Account security: bindings list + unbind
 
   async listUserOAuthBindings(identity: AuthSessionIdentity): Promise<
     { provider_id: number; provider: string; name: string; provider_user_id: string; created_at: number }[]
@@ -2788,7 +2783,7 @@ export class OAuthFlowService {
     return bindings;
   }
 
-  /** Go service/account_security.go UnbindAccountOAuth + model.UnbindUserOAuthForSession. */
+  /** The original implementation UnbindAccountOAuth + model.UnbindUserOAuthForSession. */
   async unbindUserOAuth(
     identity: AuthSessionIdentity,
     providerId: number,
@@ -2851,11 +2846,11 @@ export class OAuthFlowService {
     return { provider: config.slug, name: config.name, email: user.email };
   }
 
-  // -- Notifications (Go service/account_security.go) ------------------------
+  // - Notifications ------------------------
 
   /**
-   * Go NotifyAccountSecurityChange: no-op on an empty address, never throws. The
-   * boolean is Go's `err == nil` so a caller can audit delivery separately from
+   * NotifyAccountSecurityChange: no-op on an empty address, never throws. The
+   * boolean is the original implementation's `err == nil` so a caller can audit delivery separately from
    * the change it announced.
    */
   async notifyAccountSecurityChange(
@@ -2881,7 +2876,7 @@ export class OAuthFlowService {
     }
   }
 
-  /** Go AccountMailLanguage(c, userId): stored user language or the stated language. */
+  /** AccountMailLanguage(c, userId): stored user language or the stated language. */
   async accountMailLanguage(identity: AuthSessionIdentity, statedLang: string): Promise<string> {
     const user = await this.database.main.user.findFirst({
       where: { id: identity.userId },
@@ -2896,7 +2891,7 @@ export class OAuthFlowService {
     return statedLang;
   }
 
-  // -- WeChat (Go controller/wechat.go) --------------------------------------
+  // - WeChat --------------------------------------
 
   async getWeChatIdByCode(code: string): Promise<string> {
     const snapshot = await this.options(['WeChatServerAddress', 'WeChatServerToken']);
@@ -2992,7 +2987,7 @@ export class OAuthFlowService {
     return user;
   }
 
-  /** Go controller/wechat.go: the administrator toggle checked before the proof. */
+  /** The original implementation: the administrator toggle checked before the proof. */
   async weChatAuthEnabled(): Promise<boolean> {
     const snapshot = await this.options(['WeChatAuthEnabled']);
     return parseGoBool(snapshot.values.get('WeChatAuthEnabled') ?? '') ?? false;
@@ -3027,8 +3022,7 @@ export class OAuthFlowService {
 }
 
 // ---------------------------------------------------------------------------
-// Email binding account validation (Go model/email_binding.go
-// validateEmailBindingAccountWithTx)
+// Email binding account validation (validateEmailBindingAccountWithTx)
 // ---------------------------------------------------------------------------
 
 async function validateEmailBindingAccountWithTx(

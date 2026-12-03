@@ -199,7 +199,7 @@ export class DashboardTaskController {
 }
 
 /**
- * Mirrors Go's writeTaskArtifacts (controller/task.go): project the plugin artifact
+ * Mirrors the original implementation's writeTaskArtifacts: project the plugin artifact
  * list, attach signed content URLs, and append the legacy compat fields.
  */
 async function buildTaskArtifactResponse(

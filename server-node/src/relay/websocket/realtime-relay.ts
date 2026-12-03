@@ -1,8 +1,6 @@
 /**
- * The OpenAI Realtime relay — the Node port of
- * `relay/channel/openai/relay_realtime.go` (`OpenaiRealtimeHandler`), the dial of
- * `relay/channel/api_request.go:449-508` (`DoWssRequest`) and the URL/header rules
- * of `relay/channel/openai/adaptor.go:113-236`.
+ * The OpenAI Realtime relay — `OpenaiRealtimeHandler`, the WebSocket dial of
+ * `DoWssRequest`, and the URL/header rules.
  *
  * A Realtime session is a pair of pumps. Client events are counted on the way up
  * (they are input the user asked for), upstream events are counted on the way down
@@ -31,7 +29,7 @@ import {
   type WsMessage,
 } from './rfc6455';
 
-/** `relay/channel/api_request.go:515-523` (`toWebSocketURL`). */
+/** (`toWebSocketURL`). */
 export function toWebSocketUrl(rawUrl: string): string {
   if (rawUrl.startsWith('https://')) return `wss://${rawUrl.slice('https://'.length)}`;
   if (rawUrl.startsWith('http://')) return `ws://${rawUrl.slice('http://'.length)}`;
@@ -53,7 +51,7 @@ export interface RealtimeChannel {
 
 /**
  * `openai.Adaptor.GetRequestURL` for `RelayModeRealtime`
- * (`relay/channel/openai/adaptor.go:113-176`): the base URL becomes ws(s), Azure
+ * the base URL becomes ws(s), Azure
  * uses the deployment-scoped realtime endpoint, everything else keeps the client
  * request path.
  */
@@ -90,7 +88,7 @@ const LEGACY_REALTIME_BETA = '-realtime-preview';
 
 /**
  * `openai.Adaptor.SetupRequestHeader` for realtime
- * (`relay/channel/openai/adaptor.go:191-236`). When the client negotiated a
+ *. When the client negotiated a
  * subprotocol, the key travels in it (`openai-insecure-api-key.*`) and no
  * Authorization header is sent; otherwise the key goes in Authorization.
  */

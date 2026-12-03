@@ -645,7 +645,7 @@ describe('OpenAIUpstreamService', () => {
 
         expect(capturedAccept).toBe('text/event-stream');
         expect(result.body).toBeNull();
-        // The scanner stops at [DONE] (relay/helper/stream_scanner.go:320-324),
+        // The scanner stops at [DONE],
         // so bytes the upstream sends after the terminal event are not forwarded.
         expect(Buffer.concat(chunks)).toEqual(raw.subarray(0, raw.length - Buffer.byteLength(trailing)));
         expect(result.getUsage()).toEqual({ prompt_tokens: 4, completion_tokens: 5, total_tokens: 9 });
@@ -1150,7 +1150,7 @@ describe('OpenAIUpstreamService', () => {
     }
   });
 
-  it('normalizes Moonshot cached tokens with Go precedence for JSON and SSE', async () => {
+  it('normalizes Moonshot cached tokens with the original implementation precedence for JSON and SSE', async () => {
     const cases = [
       {
         usage: {
@@ -1468,7 +1468,7 @@ describe('OpenAIUpstreamService', () => {
         new AbortController().signal,
       );
       expect(fetchSpy.mock.calls[0][0]).toBe('https://openrouter.ai/api/v1/chat/completions');
-      // Go only gates responses/compact by api type (relay/responses_request.go:26);
+      // The original implementation only gates responses/compact by api type;
       // every other endpoint on an OpenAI-shaped channel is forwarded as-is.
       await expect(service.forward(
         { type: CHANNEL_TYPE_OPENROUTER, base_url: 'https://openrouter.ai/api', key: 'secret', header_override: null, param_override: null },
@@ -2053,7 +2053,7 @@ describe('OpenAIUpstreamService', () => {
         new AbortController().signal,
       );
       expect(fetchSpy.mock.calls[0][0]).toBe('https://api.x.ai/v1/chat/completions');
-      // xAI forwards the original request path (relay/channel/xai/adaptor.go:57).
+      // xAI forwards the original request path.
       for (const endpoint of ['edits', 'moderations', 'images/generations'] as const) {
         await service.forward(
           { type: 48, base_url: 'https://api.x.ai', key: 'xai-secret', header_override: null, param_override: null },
@@ -2068,7 +2068,7 @@ describe('OpenAIUpstreamService', () => {
         'https://api.x.ai/v1/moderations',
         'https://api.x.ai/v1/images/generations',
       ]);
-      // xAI maps to api type 27, which Go excludes from SupportsResponsesCompact.
+      // xAI maps to api type 27, which the original implementation excludes from SupportsResponsesCompact.
       await expect(service.forward(
         { type: 48, base_url: 'https://api.x.ai', key: 'xai-secret', header_override: null, param_override: null },
         'grok-4',

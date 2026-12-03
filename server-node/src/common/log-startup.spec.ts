@@ -36,7 +36,7 @@ afterAll(() => {
 
 describe('logStartupSuccess', () => {
   it('names a loopback address Local and any other address Network', () => {
-    // `%-8s` is Go's width: 'Local:' gains two spaces, 'Network:' is full.
+    // `%-8s` is the original implementation's width: 'Local:' gains two spaces, 'Network:' is full.
     expect(banner(true, '127.0.0.1')).toContain(
       '  ➜  \x1b[1mLocal:  \x1b[0m http://127.0.0.1:3000/\n',
     );
@@ -50,7 +50,7 @@ describe('logStartupSuccess', () => {
   });
 
   it('prints a hostname as its own Network address rather than the interface list', () => {
-    // Go's `net.ParseIP('localhost')` is nil, and a nil IP is neither
+    // The original implementation's `net.ParseIP('localhost')` is nil, and a nil IP is neither
     // unspecified nor loopback, so this takes the address branch.
     const text = banner(true, 'localhost');
     expect(text).toContain('  ➜  \x1b[1mNetwork:\x1b[0m http://localhost:3000/\n');
@@ -66,7 +66,7 @@ describe('logStartupSuccess', () => {
   });
 
   it('warns before the banner only when the session cookie is not secure', () => {
-    // Go puts the two spaces outside the color escape and names the variable to
+    // The original implementation puts the two spaces outside the color escape and names the variable to
     // set, so both are asserted as printed.
     const warning =
       '\x1b[33mWarning: Refresh cookie is not secure and refresh/logout Origin validation is ' +

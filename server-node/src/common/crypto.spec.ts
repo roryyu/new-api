@@ -2,16 +2,16 @@
  * Primitives for `src/common/crypto.ts`, pinned to published vectors.
  *
  * `generateHMACWithKey` is the primitive behind every signing key in the auth
- * layer (`service/auth_token.go`'s `authSigningKey`, `model/auth_flow.go`'s
- * `authFlowTokenHash`, the webhook signatures), so a wrong digest here silently
+ * layer (`authSigningKey`, `authFlowTokenHash`, the webhook signatures), so a
+ * wrong digest here silently
  * invalidates every token issued by a deployment. The values below come from
  * RFC 4231 cases 1 and 2 and from the HMAC of a block-size key over 100 `0x44`
  * bytes; all three were cross-checked against OpenSSL and a second independent
  * implementation before being written here.
  *
- * There is no Go toolchain in this environment, so pinning the primitives to
- * external published vectors is what proves the Node code and the Go gateway
- * agree — a Node-written flow-token hash must verify against a row the Go
+ * There is no the original implementation toolchain in this environment, so pinning the primitives to
+ * external published vectors is what proves the Node code and the original implementation gateway
+ * agree — a Node-written flow-token hash must verify against a row the original implementation
  * gateway wrote during a staged rollout, and vice versa.
  */
 
@@ -31,7 +31,7 @@ describe('generateHMACWithKey', () => {
   });
 
   it('hashes a key that is exactly the SHA-256 block size', () => {
-    // Go reaches this branch through `common.SessionSecret` values that are 64
+    // The original implementation reaches this branch through `common.SessionSecret` values that are 64
     // bytes or longer; the port must not differ, or a second deployment sharing
     // one secret stops recognising the first one's flows.
     const key = Buffer.from(Array.from({ length: 64 }, (_, i) => i));
@@ -42,7 +42,7 @@ describe('generateHMACWithKey', () => {
 
   it('treats the key as bytes, not as a character count', () => {
     // The auth-flow key is `"auth-flow-v1:" + SESSION_SECRET`, so a non-ASCII
-    // secret must hash over its UTF-8 encoding exactly as Go's `[]byte(string)`
+    // secret must hash over its UTF-8 encoding exactly as the original implementation's `[]byte(string)`
     // conversion does.
     expect(generateHMACWithKey(Buffer.from('密', 'utf8'), 'payload')).toBe(
       generateHMACWithKey(Buffer.from([0xe5, 0xaf, 0x86]), 'payload'),

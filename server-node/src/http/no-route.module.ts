@@ -5,7 +5,7 @@
  * text `Cannot ${method} ${url}`. `PanicFilter` recognizes exactly that and
  * hands the request to the handler below, which runs the JavaScript task-plugin
  * dispatcher before the `FRONTEND_BASE_URL` redirect, the build files, then the
- * JSON 404 or the SPA document, matching `router/main.go` and `router/web-router.go`.
+ * JSON 404 or the SPA document, matching and.
  *
  * A wildcard controller is not used, because a controller registered in an
  * imported module can be mounted before the controllers that will be ported
@@ -18,12 +18,12 @@
  *
  * Not ported yet, and therefore not applied to these paths: the web-path arm
  * of `AccessTokenAudit` (the Node port audits only `/api` requests). The
- * global gzip middleware of `router/web-router.go` is applied by
- * `createWebFallback` for non-build-file answers. `main.go` disables the
+ * global gzip middleware of is applied by
+ * `createWebFallback` for non-build-file answers. the original gateway disables the
  * global gzip middleware because it breaks streaming replies.
  *
  * The frontend mode is resolved once, when Nest builds this service, because
- * `router/main.go` decides it at startup and logs the master-node notice once
+ * decides it at startup and logs the master-node notice once
  * rather than per request.
  */
 
@@ -59,10 +59,10 @@ export class NoRouteService {
   }
 
   async handle(req: Request, res: Response, _next: NextFunction): Promise<void> {
-    // router/web-router.go: GlobalWebRateLimit runs after the plugin
+    // GlobalWebRateLimit runs after the plugin
     // dispatcher, so plugin-matched requests skip it. The one case Node still
     // limits is a wrong-method plugin request: dispatch answers 405 after the
-    // budget is consumed, where Go's dispatcher 405s before the limiter.
+    // budget is consumed, where the original implementation's dispatcher 405s before the limiter.
     if (this.webRateLimit && !this.nativeRoutes.matches(req.method, req.path)) {
       const mark = isFrontendBuildFile(this.frontendPath, req.path) ? 'GS' : 'GW';
       try {

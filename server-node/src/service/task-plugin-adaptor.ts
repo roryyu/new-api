@@ -56,7 +56,7 @@ const ACTION_ALIASES: Record<string, string> = {
   referenceGenerate: 'reference_to_video',
   remixGenerate: 'remix',
 };
-/** Go relay_adaptor.go taskPluginKeys: numeric platform = channel type. */
+/** The original implementation taskPluginKeys: numeric platform = channel type. */
 export const PLATFORM_BY_CHANNEL_TYPE = new Map<number, string>([
   [CHANNEL_TYPE_ALI, 'alibaba'],
   [CHANNEL_TYPE_KLING, 'kling'],
@@ -71,7 +71,7 @@ export const PLATFORM_BY_CHANNEL_TYPE = new Map<number, string>([
   [41, 'vertex-ai'],
 ]);
 
-/** Go relay_adaptor.go taskPluginKeys: a platform alias is resolved to its plugin key. */
+/** The original implementation taskPluginKeys: a platform alias is resolved to its plugin key. */
 export function taskPluginKeyForPlatform(platform: string): string {
   if (platform === 'suno') return 'sunoapi';
   const type = Number(platform);

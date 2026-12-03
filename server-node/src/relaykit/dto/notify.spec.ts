@@ -1,22 +1,22 @@
 /**
- * `relaykit/dto/notify.go` — what a notice looks like once it leaves the gateway.
+ * What a notice looks like once it leaves the gateway.
  *
- * The four fields are value types with no `omitempty` (Go lines 3-8), so every
+ * The four fields are value types with no `omitempty` (lines 3-8), so every
  * one of them is on the wire even when empty, and `NewNotify` copies its four
  * arguments in order (lines 18-25). The three type names are the strings stored
  * in the notification rate-limit key (lines 12-16).
  *
  * `content` reaches the recipient already filled in: each `{{value}}` placeholder
- * takes the next entry of `values` (`service/user_notify.go:130`, `:139`, `:208`;
- * `service/webhook.go:39`), which is why the pair travels together instead of a
+ * takes the next entry of `values` (`:139`, `:208`;
+ *), which is why the pair travels together instead of a
  * finished sentence. A template with more placeholders than values keeps the rest
- * verbatim, because Go replaces one occurrence per value and never a whole run.
+ * verbatim, because the original implementation replaces one occurrence per value and never a whole run.
  */
 
 import { contentValueParam, fillNotifyContent, newNotify, NotifyType } from './notify';
 
 describe('a notify the gateway sends out', () => {
-  // dto.NewNotify (notify.go:18) into a struct whose tags carry no omitempty (notify.go:3-8).
+  // dto.NewNotify into a struct whose tags carry no omitempty.
   it.each([
     {
       name: 'a quota notice writes all four fields',
@@ -59,7 +59,7 @@ describe('the {{value}} placeholder in a notice', () => {
     expect(contentValueParam).toBe('{{value}}');
   });
 
-  // service/user_notify.go:129-131: one Replace with count 1 per value, in order.
+  // one Replace with count 1 per value, in order.
   it.each([
     {
       name: 'two values fill two placeholders',
@@ -80,7 +80,7 @@ describe('the {{value}} placeholder in a notice', () => {
       expected: 'balance {{value}}',
     },
     {
-      name: 'a null value prints as Go prints a nil interface',
+      name: 'a null value prints like a nil interface',
       content: 'channel {{value}}',
       values: [null],
       expected: 'channel <nil>',

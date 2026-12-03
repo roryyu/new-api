@@ -1,6 +1,6 @@
 /**
  * Regression coverage for the ported profiling branch: the CPU arithmetic behind the
- * 80% trigger, the on-disk profile that trigger writes, the part of Go's
+ * 80% trigger, the on-disk profile that trigger writes, the part of the original implementation's
  * `net/http/pprof` mux this port serves, and what `ENABLE_PPROF` / `PYROSCOPE_URL`
  * do at startup.
  *
@@ -27,7 +27,7 @@ import {
   startProfiling,
 } from './profiling';
 
-/** What the port's log writers received, so Go's exact startup lines are checkable. */
+/** What the port's log writers received, so the original implementation's exact startup lines are checkable. */
 function captureLogs(): { lines: string[]; restore: () => void } {
   const lines: string[] = [];
   setLogWriters({ write: (text) => lines.push(text) }, { write: (text) => lines.push(text) });
@@ -77,7 +77,7 @@ describe('cpu sampling', () => {
     }
   });
 
-  it('formats the file timestamp like Go', () => {
+  it('formats the file timestamp like the original implementation', () => {
     expect(pprofTimestamp(new Date(2026, 0, 5, 9, 8, 7))).toBe('20260105090807');
     expect(pprofTimestamp(new Date(2026, 10, 30, 23, 59, 59))).toBe('20261130235959');
   });
@@ -218,7 +218,7 @@ describe('startup', () => {
     }
   });
 
-  it('announces pprof and the pyroscope gap the way main.go does', () => {
+  it('announces pprof and the pyroscope gap the way the original implementation does', () => {
     const logs = captureLogs();
     let handle: { close(): void } | null = null;
     try {

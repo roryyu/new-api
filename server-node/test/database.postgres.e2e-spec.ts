@@ -3,7 +3,7 @@
  *
  * Two things are only checkable here, and both are the kind that show up as money:
  *
- * - `model/main.go:284` refuses to start on a legacy 32-bit wallet. SQLite is
+ * - Startup refuses to start on a legacy 32-bit wallet. SQLite is
  *   skipped by that guard on purpose, and MySQL is not reachable from every
  *   developer's machine, so PostgreSQL is where the rule is proven.
  * - The schema this port generates is what the gateway's own queries expect, so
@@ -149,9 +149,9 @@ describeDatabase('the PostgreSQL data layer', () => {
     expect(await indexNames('prefill_groups')).toContain('uk_prefill_name');
   });
 
-  it('names the anonymous composite index the way the GORM namer does', async () => {
-    // `model/system_task.go:39,41` tags `index:,composite:type_id`, and GORM
-    // v1.25.12 `schema/index.go` turns an empty index name into
+  it('names the anonymous composite index the way the schema namer does', async () => {
+    // `index:,composite:type_id` tags a composite index, and the namer
+    // turns an empty index name into
     // `namer.IndexName(table, composite)` = `idx_<table>_<composite>`, hashed
     // only past 64 bytes. 25 bytes here, so the literal name is what the
     // gateway created and what a `map:` must reproduce.

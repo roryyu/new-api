@@ -1,14 +1,14 @@
 /**
- * `relaykit/dto/user_settings.go` — the per-user preferences the console edits.
+ * The per-user preferences the console edits.
  *
  * Three of these are pointers because "never chosen" is a real answer the
  * gateway treats differently from a chosen `false`: quota warnings are received
  * unless the user turned them off, channel notices go to the root admin only
- * when the flag is unset, and Gotify's priority is the one field Go sends even
+ * when the flag is unset, and Gotify's priority is the one field the original implementation sends even
  * when it is zero (no `omitempty`).
  *
  * The setting is stored as this struct's JSON in the user row
- * (`model/user.go:165-183`), so the table below reproduces every tag for
+ * so the table below reproduces every tag for
  * `marshalDto`: an omitted switch keeps its meaning across a save, while a
  * chosen `false` must survive as `false`.
  */
@@ -27,7 +27,7 @@ export interface UserSetting {
   barkUrl?: string;
   gotifyUrl?: string;
   gotifyToken?: string;
-  /** Go has no `omitempty` here, so a zero priority is still sent. */
+  /** The original implementation has no `omitempty` here, so a zero priority is still sent. */
   gotifyPriority: number;
   upstreamModelUpdateNotifyEnabled?: boolean;
   /** Unset means the root administrator receives channel notices. */
@@ -40,7 +40,7 @@ export interface UserSetting {
   language?: string;
 }
 
-// Rules follow the tags and declared types in user_settings.go:4-20. A `*bool`
+// Rules follow the tags and declared types in A `*bool`
 // with omitempty is 'ptr' (lines 6, 15, 17): absent or null leaves the field nil,
 // an explicit false is kept. A value-type bool/string/float64 with omitempty is
 // 'zero', so choosing the off value stores nothing at all.
@@ -54,7 +54,7 @@ const USER_SETTING_FIELDS: readonly DtoField[] = [
   { key: 'bark_url', field: 'barkUrl', omit: 'zero' },
   { key: 'gotify_url', field: 'gotifyUrl', omit: 'zero' },
   { key: 'gotify_token', field: 'gotifyToken', omit: 'zero' },
-  // user_settings.go:13 — `int` without omitempty, the only always-written scalar.
+  // `int` without omitempty, the only always-written scalar.
   { key: 'gotify_priority', field: 'gotifyPriority', omit: 'value' },
   { key: 'upstream_model_update_notify_enabled', field: 'upstreamModelUpdateNotifyEnabled', omit: 'zero' },
   { key: 'channel_notify_enabled', field: 'channelNotifyEnabled', omit: 'ptr' },
@@ -65,7 +65,7 @@ const USER_SETTING_FIELDS: readonly DtoField[] = [
   { key: 'language', field: 'language', omit: 'zero' },
 ];
 
-/** The JSON stored in the user row by `model/user.go:176-183` (`User.SetSetting`). */
+/** The JSON stored in the user row by (`User.SetSetting`). */
 export function marshalUserSetting(setting: UserSetting): Record<string, unknown> {
   return marshalDto(USER_SETTING_FIELDS, setting as unknown as Record<string, unknown>);
 }

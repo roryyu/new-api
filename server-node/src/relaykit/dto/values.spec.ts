@@ -1,13 +1,13 @@
 /**
- * The lenient scalars against Go's `encoding/json` behaviour.
+ * The lenient scalars against the original implementation's `encoding/json` behaviour.
  *
  * The four accepted `IntValue` inputs are transcribed from
- * `relaykit/dto/values_test.go`. The rest follows from the standard library
+ *The rest follows from the standard library
  * itself: `literalStore` ignores `null` for a primitive target (go1.26.0,
- * src/encoding/json/decode.go:904 — "otherwise, ignore null for
+ * "otherwise, ignore null for
  * primitives/string"), so every one of the three keeps its zero value, and the
  * rejection text is `UnmarshalTypeError.Error()` without a struct or field,
- * `json: cannot unmarshal <kind> into Go value of type <type>` (decode.go:139).
+ * `json: cannot unmarshal <kind> into the original implementation value of type <type>`.
  */
 
 import { toBoolValue, toIntValue, toStringValue } from './values';
@@ -32,7 +32,7 @@ describe('toStringValue', () => {
 });
 
 describe('toIntValue', () => {
-  // The truth table from relaykit/dto/values_test.go.
+  // The truth table from.
   it.each([
     { name: 'integer', input: 1768488160, expected: 1768488160 },
     { name: 'float', input: 1786588600.0, expected: 1786588600 },
@@ -42,7 +42,7 @@ describe('toIntValue', () => {
     expect(toIntValue(input)).toBe(expected);
   });
 
-  it('truncates toward zero as Go int(f) does', () => {
+  it('truncates toward zero as the original implementation int(f) does', () => {
     expect(toIntValue(42.9)).toBe(42);
     expect(toIntValue(-42.9)).toBe(-42);
   });
@@ -58,7 +58,7 @@ describe('toIntValue', () => {
     expect(() => toIntValue('99999999999999999999')).toThrow('strconv.Atoi: parsing "99999999999999999999": value out of range');
   });
 
-  it('accepts the int64 bounds Go parses into', () => {
+  it('accepts the int64 bounds the original implementation parses into', () => {
     expect(toIntValue('9223372036854775807')).toBe(9223372036854775807);
     expect(toIntValue('-9223372036854775808')).toBe(-9223372036854775808);
     expect(toIntValue('+42')).toBe(42);

@@ -1,12 +1,12 @@
 /**
- * `relaykit/dto/openai_response.go` — the response DTO behaviour against Go.
+ * The response DTO behaviour.
  *
- * `token_count_meta_test.go` is not transcribed here: every case in it exercises
- * a request type (`GeneralOpenAIRequest`, `OpenAIResponsesRequest`,
- * `ClaudeRequest`, `GeminiChatRequest`, `EmbeddingRequest`), and no declaration
- * in `openai_response.go` has a `GetTokenCountMeta`. The cache-count cases come
- * from `usage_merge_test.go` and `billing_usage_test.go`, whose assertions are
- * about the methods ported below rather than their JSON decode.
+ * Some request-only upstream tests are not transcribed here: every case in them
+ * exercises a request type (`GeneralOpenAIRequest`, `OpenAIResponsesRequest`,
+ * `ClaudeRequest`, `GeminiChatRequest`, `EmbeddingRequest`), and no response
+ * declaration has a `GetTokenCountMeta`. The cache-count cases come from the
+ * usage-merge and billing-usage tests, whose assertions are about the methods
+ * ported below rather than their JSON decode.
  */
 
 import { formatGoValue } from '../kit/go-format';
@@ -58,7 +58,7 @@ import {
   type ToolCallResponse,
 } from './openai-response';
 
-/** Go's zero value for `dto.InputTokenDetails`. */
+/** The original implementation's zero value for `dto.InputTokenDetails`. */
 const emptyInputDetails: InputTokenDetails = {
   cachedTokens: 0,
   cachedCreationTokens: 0,
@@ -130,7 +130,7 @@ describe('protocol constants', () => {
 });
 
 describe('delta content accessors', () => {
-  // openai_response.go:105-110 — a nil Content answers "".
+  // a nil Content answers "".
   it.each([
     { name: 'absent', content: undefined, expected: '' },
     { name: 'explicit null', content: null, expected: '' },
@@ -146,7 +146,7 @@ describe('delta content accessors', () => {
     expect(part.content).toBe('');
   });
 
-  // openai_response.go:112-120 — reasoning_content wins over reasoning.
+  // reasoning_content wins over reasoning.
   it.each([
     { name: 'both absent', reasoningContent: undefined, reasoning: undefined, expected: '' },
     { name: 'both null', reasoningContent: null, reasoning: null, expected: '' },
@@ -164,7 +164,7 @@ describe('delta content accessors', () => {
     expect(getDeltaReasoningContent(delta({ reasoningContent, reasoning }))).toBe(expected);
   });
 
-  it('SetReasoningContent leaves reasoning untouched (openai_response.go:122-125)', () => {
+  it('SetReasoningContent leaves reasoning untouched', () => {
     const part = delta({ reasoning: 'old' });
     setDeltaReasoningContent(part, 'new');
     expect(part.reasoningContent).toBe('new');
@@ -182,7 +182,6 @@ describe('ToolCallResponse.SetIndex', () => {
 });
 
 describe('ChatCompletionsStreamResponse predicates', () => {
-  // openai_response.go:157-162.
   it.each([
     { name: 'no choices', choices: [], expected: false },
     { name: 'absent finish reason', choices: [{ finishReason: undefined }], expected: false },
@@ -204,7 +203,7 @@ describe('ChatCompletionsStreamResponse predicates', () => {
     expect(isChatStreamFinished(response)).toBe(expected);
   });
 
-  // openai_response.go:164-169 — only the first choice is looked at.
+  // only the first choice is looked at.
   it.each([
     { name: 'no choices', first: undefined, second: [toolCall({})], expected: false },
     { name: 'empty tool calls', first: [], second: undefined, expected: false },
@@ -238,7 +237,7 @@ describe('ChatCompletionsStreamResponse predicates', () => {
     expect(getFirstToolCall(empty)).toBeNull();
   });
 
-  // openai_response.go:178-189 — id, type and function name reset on every choice.
+  // id, type and function name reset on every choice.
   it('ClearToolCalls blanks identity fields and keeps arguments and index', () => {
     const response = streamWithToolCalls([
       toolCall({ index: 0, id: 'c1', function: { description: 'd', name: 'read', arguments: '{"p":1}' } }),
@@ -251,7 +250,7 @@ describe('ChatCompletionsStreamResponse predicates', () => {
     ]);
   });
 
-  it('ClearToolCalls does nothing without a tool call (openai_response.go:179-181)', () => {
+  it('ClearToolCalls does nothing without a tool call', () => {
     const response: ChatCompletionsStreamResponse = {
       id: '',
       object: '',
@@ -263,7 +262,7 @@ describe('ChatCompletionsStreamResponse predicates', () => {
     expect(response.choices[0].delta.toolCalls).toEqual([]);
   });
 
-  // openai_response.go:191-203 — a new slice that shares each choice.
+  // a new slice that shares each choice.
   it('Copy shares the choices and resets only the top-level fields', () => {
     const original: ChatCompletionsStreamResponse = {
       id: 'chatcmpl-1',
@@ -310,7 +309,7 @@ describe('ChatCompletionsStreamResponse predicates', () => {
 });
 
 describe('cache token totals', () => {
-  // usage_merge_test.go:300-335 plus the negative clamp of openai_response.go:338-344.
+  // Also covers the negative clamp.
   it.each([
     { name: 'all zero', details: inputDetails({}), expected: 0 },
     { name: 'cache write only', details: inputDetails({ cacheWriteTokens: 250 }), expected: 250 },
@@ -335,7 +334,7 @@ describe('cache token totals', () => {
     expect(cacheCreationTokensTotal(details)).toBe(expected);
   });
 
-  // billing_usage_test.go:105-107 — the split never bills past the write total.
+  // the split never bills past the write total.
   it.each([
     { name: 'no split reported', details: inputDetails({ cacheWriteTokens: 7000 }), expected: 0 },
     {
@@ -371,7 +370,6 @@ describe('cache token totals', () => {
 });
 
 describe('details presence and cloning', () => {
-  // openai_response.go:289-291.
   it.each([
     { name: 'nil', details: null, expected: false },
     { name: 'both zero', details: { ttl30mTokens: 0, ttl12hTokens: 0 }, expected: false },
@@ -382,7 +380,7 @@ describe('details presence and cloning', () => {
     expect(hasCacheWriteTokens(details)).toBe(expected);
   });
 
-  // openai_response.go:301-304 — a reported zero is not a token count.
+  // a reported zero is not a token count.
   it.each([
     { name: 'nil', details: null, expected: false },
     { name: 'all absent', details: {}, expected: false },
@@ -395,7 +393,7 @@ describe('details presence and cloning', () => {
     expect(hasCachedTokens(details)).toBe(expected);
   });
 
-  // openai_response.go:307-329 — the nested details become separate objects.
+  // the nested details become separate objects.
   it('Clone detaches the nested details but keeps scalars', () => {
     const original = inputDetails({
       cachedTokens: 1200,
@@ -424,7 +422,6 @@ describe('details presence and cloning', () => {
 });
 
 describe('ResponsesOutput marshalling', () => {
-  // openai_response.go:433-446.
   it('custom_tool_call sends only its schema, with input defaulted to ""', () => {
     expect(
       marshalResponsesOutput(
@@ -455,7 +452,7 @@ describe('ResponsesOutput marshalling', () => {
     expect(marshalResponsesOutput(output({ type: 'custom_tool_call', name: 'patch' })).input).toBe('');
   });
 
-  it('custom_tool_call omits the optional members Go tags omitempty', () => {
+  it('custom_tool_call omits the optional members the original implementation tags omitempty', () => {
     expect(marshalResponsesOutput(output({ type: 'custom_tool_call', callId: 'c', name: 'n' }))).toEqual({
       type: 'custom_tool_call',
       call_id: 'c',
@@ -464,7 +461,6 @@ describe('ResponsesOutput marshalling', () => {
     });
   });
 
-  // openai_response.go:447-453.
   it('web_search_call keeps only id, status and action', () => {
     expect(
       marshalResponsesOutput(
@@ -482,7 +478,7 @@ describe('ResponsesOutput marshalling', () => {
     });
   });
 
-  // openai_response.go:454-475 — arguments has no omitempty, so nil becomes null.
+  // arguments has no omitempty, so nil becomes null.
   it('mcp_call sends arguments always and the rest only when set', () => {
     expect(
       marshalResponsesOutput(
@@ -518,7 +514,7 @@ describe('ResponsesOutput marshalling', () => {
     });
   });
 
-  // openai_response.go:476-485 — summary is required on a reasoning item.
+  // summary is required on a reasoning item.
   it('reasoning keeps every field and forces summary to be present', () => {
     const bare = output({ type: 'reasoning', id: 'rs_1' });
     expect(marshalResponsesOutput(bare).summary).toEqual([]);
@@ -536,7 +532,7 @@ describe('ResponsesOutput marshalling', () => {
     expect(body.id).toBe('fc_1');
     expect(body.name).toBe('read');
     expect(body.arguments).toBe('{"p":1}');
-    // Go has no bytes for a `null` error member, so the key is absent here; the
+    // The original implementation has no bytes for a `null` error member, so the key is absent here; the
     // field table emits the tag's value only when the raw message was non-empty.
     expect('error' in body).toBe(false);
     expect('itemError' in body).toBe(false);
@@ -556,7 +552,7 @@ describe('ResponsesOutput marshalling', () => {
 });
 
 describe('NormalizeResponsesWebSearchAction', () => {
-  // openai_response.go:517-519 — a missing discriminator is inferred.
+  // a missing discriminator is inferred.
   it.each([
     { name: 'query only', raw: { query: 'cats' }, expected: { type: 'search', query: 'cats' } },
     { name: 'queries only', raw: { queries: ['a', 'b'] }, expected: { type: 'search', queries: ['a', 'b'] } },
@@ -579,7 +575,6 @@ describe('NormalizeResponsesWebSearchAction', () => {
     expect(normalizeResponsesWebSearchAction(raw)).toEqual(expected);
   });
 
-  // openai_response.go:536-552.
   it.each([
     { name: 'open_page', raw: { type: 'open_page', url: ' https://e.com ' }, expected: { type: 'open_page', url: 'https://e.com' } },
     { name: 'find is rewritten to find_in_page', raw: { type: 'find', url: 'u', pattern: 'p' }, expected: { type: 'find_in_page', url: 'u', pattern: 'p' } },
@@ -597,17 +592,17 @@ describe('NormalizeResponsesWebSearchAction', () => {
     { name: 'unknown type', raw: { type: 'other' }, message: 'unsupported Responses web-search action type other' },
     { name: 'nothing at all', raw: {}, message: 'unsupported Responses web-search action type ' },
     { name: 'empty query list', raw: { queries: [] }, message: 'unsupported Responses web-search action type ' },
-  ])('rejects $name like Go', ({ raw, message }) => {
+  ])('rejects $name', ({ raw, message }) => {
     expect(() => normalizeResponsesWebSearchAction(raw)).toThrow(message);
   });
 
-  it('rejects an empty entry in queries (openai_response.go:513-515)', () => {
+  it('rejects an empty entry in queries', () => {
     expect(() => normalizeResponsesWebSearchAction({ queries: ['a', '  '] })).toThrow(
       'Responses web-search action queries[1] must not be empty',
     );
   });
 
-  it('accepts sources that is null or absent (openai_response.go:527)', () => {
+  it('accepts sources that is null or absent', () => {
     expect(normalizeResponsesWebSearchAction({ query: 'q', sources: null })).toEqual({ type: 'search', query: 'q' });
     expect(normalizeResponsesWebSearchAction({ query: 'q', sources: [] })).toEqual({
       type: 'search',
@@ -616,7 +611,7 @@ describe('NormalizeResponsesWebSearchAction', () => {
     });
   });
 
-  it('fails when queries is not a list of strings, as Go cannot unmarshal it', () => {
+  it('fails when queries is not a list of strings, as the original implementation cannot unmarshal it', () => {
     expect(() => normalizeResponsesWebSearchAction({ query: 'q', queries: 'one' })).toThrow(
       'json: cannot unmarshal string into Go value of type []string',
     );
@@ -627,11 +622,11 @@ describe('NormalizeResponsesWebSearchAction', () => {
 });
 
 describe('arguments string readers', () => {
-  // openai_response.go:564-574 over kitutil.JsonRawMessageToString.
+  // over kitutil.JsonRawMessageToString.
   it.each([
     { name: 'absent', args: undefined, expected: '' },
     { name: 'null', args: null, expected: '' },
-    { name: 'object', args: { path: 'main.go' }, expected: '{"path":"main.go"}' },
+    { name: 'object', args: { path: 'main.ts' }, expected: '{"path":"main.ts"}' },
     { name: 'number', args: 42, expected: '42' },
     { name: 'array', args: [1, 2], expected: '[1,2]' },
   ])('ResponsesArgumentsString returns $expected for $name', ({ args, expected }) => {
@@ -651,7 +646,6 @@ describe('arguments string readers', () => {
 });
 
 describe('GetOpenAIError', () => {
-  // openai_response.go:636-639.
   it.each([
     { name: 'undefined', value: undefined },
     { name: 'null', value: null },
@@ -665,7 +659,7 @@ describe('GetOpenAIError', () => {
   });
 
   it('copies the four members of a decoded map and ignores wrong types', () => {
-    // openai_response.go:646-661 — each member is asserted separately.
+    // each member is asserted separately.
     expect(getOpenAiError({ type: 'invalid_request_error', message: 'bad', param: 'n', code: 'x' })).toEqual({
       type: 'invalid_request_error',
       message: 'bad',
@@ -677,7 +671,7 @@ describe('GetOpenAIError', () => {
     expect(getOpenAiError({ code: { inner: 1 } })).toEqual({ type: '', message: '', param: '', code: { inner: 1 } });
   });
 
-  it('turns a bare string into an error of type error (openai_response.go:662-667)', () => {
+  it('turns a bare string into an error of type error', () => {
     expect(getOpenAiError('quota exceeded')).toEqual({ type: 'error', message: 'quota exceeded', param: '', code: '' });
   });
 
@@ -686,7 +680,7 @@ describe('GetOpenAIError', () => {
     { name: 'boolean', value: true, message: 'true' },
     { name: 'array', value: ['a', { b: 1 }], message: '[a map[b:1]]' },
   ])('falls back to unknown_error for a $value', ({ value, message }) => {
-    // openai_response.go:668-673 — the `%v` text of the value.
+    // the `%v` text of the value.
     expect(getOpenAiError(value)).toEqual({ type: 'unknown_error', message, param: '', code: '' });
     expect(formatGoValue(value)).toBe(message);
   });

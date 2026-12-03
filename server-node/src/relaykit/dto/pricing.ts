@@ -1,5 +1,5 @@
 /**
- * `relaykit/dto/pricing.go` — the model-list entries the gateway publishes.
+ * The model-list entries the gateway publishes.
  *
  * Each provider's list endpoint has its own shape, and the model-plaza page
  * reads the OpenAI one, which is the only one that names the endpoint types a
@@ -9,8 +9,8 @@
  * The three tables below reproduce each struct's tags for `marshalDto`, because
  * these entries are serialized straight into a client response: an untyped
  * `supported_endpoint_types` would let `undefined` vanish from the list JSON
- * instead of arriving as the `null` Go writes (go:11), and `owned_by` has no
- * `omitempty` to hide an unset owner (go:10).
+ * instead of arriving as the `null` the original implementation writes, and `owned_by` has no
+ * `omitempty` to hide an unset owner.
  */
 
 import { marshalDto, type DtoField } from './marshal';
@@ -29,7 +29,7 @@ const OPENAI_MODEL_FIELDS: readonly DtoField[] = [
   { key: 'object', field: 'object', omit: 'value' },
   { key: 'created', field: 'created', omit: 'value' },
   { key: 'owned_by', field: 'ownedBy', omit: 'value' },
-  // Go marshals a nil []EndpointType as null; an empty one as [].
+  // The original implementation marshals a nil []EndpointType as null; an empty one as [].
   { key: 'supported_endpoint_types', field: 'supportedEndpointTypes', omit: 'list' },
 ];
 
@@ -48,7 +48,7 @@ const ANTHROPIC_MODEL_FIELDS: readonly DtoField[] = [
   { key: 'type', field: 'type', omit: 'value' },
 ];
 
-/** `dto.GeminiModel` — Go declares each field `any`; the upstream types them. */
+/** `dto.GeminiModel` — the original implementation declares each field `any`; the upstream types them. */
 export interface GeminiModel {
   name?: unknown;
   baseModelId?: unknown;
@@ -65,7 +65,7 @@ export interface GeminiModel {
   topK?: unknown;
 }
 
-// Every field is `any` with no omitempty (go:21-35), so each one is written even
+// Every field is `any` with no omitempty, so each one is written even
 // when the gateway left it unset, and a null the upstream sent survives verbatim.
 const GEMINI_MODEL_FIELDS: readonly DtoField[] = [
   { key: 'name', field: 'name', omit: 'required' },
@@ -83,17 +83,17 @@ const GEMINI_MODEL_FIELDS: readonly DtoField[] = [
   { key: 'topK', field: 'topK', omit: 'required' },
 ];
 
-/** The `/v1/models` JSON for one model (`controller/model.go:178-194`). */
+/** The `/v1/models` JSON for one model. */
 export function marshalOpenAiModel(model: OpenAiModel): Record<string, unknown> {
   return marshalDto(OPENAI_MODEL_FIELDS, model as unknown as Record<string, unknown>);
 }
 
-/** The Anthropic-shaped `/v1/models` JSON for one model (`controller/model.go:291-298`). */
+/** The Anthropic-shaped `/v1/models` JSON for one model. */
 export function marshalAnthropicModel(model: AnthropicModel): Record<string, unknown> {
   return marshalDto(ANTHROPIC_MODEL_FIELDS, model as unknown as Record<string, unknown>);
 }
 
-/** The Gemini-shaped `/v1/models` JSON for one model (`controller/model.go:313-318`). */
+/** The Gemini-shaped `/v1/models` JSON for one model. */
 export function marshalGeminiModel(model: GeminiModel): Record<string, unknown> {
   return marshalDto(GEMINI_MODEL_FIELDS, model as unknown as Record<string, unknown>);
 }

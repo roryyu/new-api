@@ -1,6 +1,6 @@
 /**
- * The log-only URL rewriting `middleware/logger.go` applies, ported from
- * `relay/common/relay_utils.go` and Go's `net/url`.
+ * The log-only URL rewriting applies, ported from
+ * and the original implementation's `net/url`.
  *
  * The access log must not leak a credential that arrived in a query string, so
  * the formatter re-encodes the query and masks sensitive keys. Only the logged
@@ -9,7 +9,7 @@
 
 const MASKED = '***masked***';
 
-/** Go's `url.QueryEscape`: unreserved is alphanumeric plus `-_.~`, space becomes `+`. */
+/** The original implementation's `url.QueryEscape`: unreserved is alphanumeric plus `-_.~`, space becomes `+`. */
 export function queryEscape(value: string): string {
   let out = '';
   for (const byte of Buffer.from(value, 'utf8')) {
@@ -21,7 +21,7 @@ export function queryEscape(value: string): string {
   return out;
 }
 
-/** Go's `url.PathEscape`: the path-segment reserved characters `/;,?` are escaped. */
+/** The original implementation's `url.PathEscape`: the path-segment reserved characters `/;,?` are escaped. */
 export function pathEscape(value: string): string {
   let out = '';
   for (const byte of Buffer.from(value, 'utf8')) {
@@ -33,7 +33,7 @@ export function pathEscape(value: string): string {
   return out;
 }
 
-/** Go's `url.Values.Encode`: keys sorted, values in insertion order. */
+/** The original implementation's `url.Values.Encode`: keys sorted, values in insertion order. */
 export function encodeGoQuery(params: URLSearchParams): string {
   const keys = [...new Set([...params.keys()])].sort();
   const parts: string[] = [];

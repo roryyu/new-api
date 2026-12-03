@@ -170,9 +170,8 @@ export interface TaskArtifactClientRequest {
 }
 
 /**
- * A poller that also exposes the artifact hooks, mirroring Go's
+ * A poller that also exposes the artifact hooks, mirroring the original implementation's
  * `service.TaskArtifactProvider` interface assertion on a channel adaptor
- * (controller/task.go, service/task_artifact.go).
  */
 export interface TaskArtifactProvider extends TaskPollingAdaptor {
   listArtifacts?(task: Task, signal: AbortSignal): Promise<TaskArtifact[]>;
@@ -218,7 +217,7 @@ export class TaskAdaptorRegistry {
   }
 }
 
-/** Go asserts a poller to the submitter interface; the two required hooks are the discriminator. */
+/** The original implementation asserts a poller to the submitter interface; the two required hooks are the discriminator. */
 function isTaskSubmissionAdaptor(adaptor: TaskArtifactProvider): adaptor is TaskSubmissionAdaptor {
   const candidate: Partial<TaskSubmissionAdaptor> = adaptor;
   return typeof candidate.buildSubmitRequest === 'function' && typeof candidate.parseSubmitResponse === 'function';

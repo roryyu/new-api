@@ -1,5 +1,5 @@
 /**
- * The artifact error responses `controller/task.go` writes: the OpenAI or
+ * The artifact error responses writes: the OpenAI or
  * dashboard body shape per route prefix, and the capability collapse that turns
  * every failure into a plain 404 so a signed URL never leaks why it failed.
  */

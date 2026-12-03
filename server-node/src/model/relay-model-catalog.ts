@@ -1,4 +1,4 @@
-// Provider order matches Go APIType iteration; later duplicate owners win.
+// Provider order matches APIType iteration; later duplicate owners win.
 const MODEL_GROUPS = [
   ["openai", [
     "gpt-6-astra",

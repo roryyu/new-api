@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { imageNeedsSize, imageTokens } from './image';
 
-// Transcribed from tokenkit/image_test.go. Unless marked in a comment, `want`
+// Transcribed from. Unless marked in a comment, `want`
 // is the per-image prompt-token cost measured through upstream usage
 // (request with the image minus the same request without it) on 2026-10-07, so
 // these numbers are ground truth, not the port's own output.

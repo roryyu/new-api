@@ -1,9 +1,9 @@
 /**
  * The layers behind Gin's `NoRoute`: the `FRONTEND_BASE_URL` decision in
- * `router/main.go`, and the chain `router/web-router.go` registers when that
+ * and the chain registers when that
  * variable is empty.
  *
- * The Go build embeds the frontend into the binary; this port reads the same
+ * The original implementation build embeds the frontend into the binary; this port reads the same
  * files from the `FRONTEND_PATH` directory, whose default `web/dist` is where
  * `web/AGENTS.md` builds and the Docker image ships the bundle.
  *
@@ -14,7 +14,7 @@
  *
  * Not applied to these paths: the web-path arm of `AccessTokenAudit` (the Node
  * port audits only `/api` requests). The global gzip middleware stays off
- * because `main.go` disables it for SSE.
+ * because the original gateway disables it for SSE.
  */
 
 import fs from 'node:fs';
@@ -33,7 +33,7 @@ const ASSET_MAX_AGE = 'max-age=604800';
 const CACHE_VERSION = 'b688f2fb5be447c25e5aa3bd063087a83db32a288bf6a4f35f2d8db310e40b14';
 
 /**
- * The prefixes Go answers with a JSON 404 rather than the SPA document.
+ * The prefixes the original implementation answers with a JSON 404 rather than the SPA document.
  * `/assets` is a file tree, so a miss there is a missing file, not an API.
  */
 const NOT_FOUND_PREFIXES = ['/v1', '/api', '/assets'];
@@ -93,7 +93,7 @@ function resolveAsset(webRoot: string, urlPath: string): string | null {
 }
 
 /**
- * The tail of `router/web-router.go`'s `NoRoute` chain: serve a build file when
+ * The tail of the `NoRoute` chain: serve a build file when
  * the path is one, otherwise answer the SPA document or a JSON 404.
  *
  * `webRoot` is the caller's `FRONTEND_PATH`, resolved per gateway rather than
@@ -116,10 +116,10 @@ export function createWebFallback(webRoot: string): RequestHandler {
     }
     compressResponses(req, res);
 
-    // Go checks `c.Request.RequestURI`, the escaped path plus query, so a
+    // The original implementation checks `c.Request.RequestURI`, the escaped path plus query, so a
     // prefixed directory cannot slip through as a document.
     if (NOT_FOUND_PREFIXES.some((prefix) => req.originalUrl.startsWith(prefix))) {
-      // `controller/relay.go:478` names `c.Request.URL.Path`: the path with no
+      // names `c.Request.URL.Path`: the path with no
       // query. Echoing `req.originalUrl` here would repeat a credential that
       // arrived in the query string back to the client in the error body.
       relayNotFound(res, req.method, req.path);
@@ -149,7 +149,7 @@ export function createWebFallback(webRoot: string): RequestHandler {
 }
 
 /**
- * The `FRONTEND_BASE_URL` branch of `router/main.go`: a slave node answers every
+ * The `FRONTEND_BASE_URL` branch of: a slave node answers every
  * unmatched request with a permanent redirect to the remote frontend, while the
  * master node logs that the setting is ignored and serves locally.
  */
@@ -162,7 +162,7 @@ export function createRedirectFallback(frontendBaseUrl: string, isMasterNode: bo
 }
 
 /**
- * `router/main.go` resolves the frontend mode once at startup, so the choice
+ * Resolves the frontend mode once at startup, so the choice
  * between local files and a redirect is made here rather than per request.
  */
 export function selectFallback(

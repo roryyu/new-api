@@ -1,7 +1,7 @@
 /**
- * `setting/operation_setting/monitor_setting.go` — the scheduled channel test.
+ * The scheduled channel test.
  *
- * `GetMonitorSetting` is not a pure getter in Go: it applies the two
+ * `GetMonitorSetting` is not a pure getter: it applies the two
  * `CHANNEL_TEST_*` variables to the live struct on every call, normalizes the
  * mode and the concurrency, and returns that same struct. Reproducing that
  * matters because a deployment can pin the schedule through the environment and
@@ -56,7 +56,7 @@ globalConfig.register('monitor_setting', monitorSetting, schema);
 
 /**
  * `GetMonitorSetting` — the live struct after the environment overrides and the
- * normalization Go applies to it.
+ * normalization the original implementation applies to it.
  */
 export function getMonitorSetting(): MonitorSetting {
   const frequencyRaw = process.env['CHANNEL_TEST_FREQUENCY'] ?? '';

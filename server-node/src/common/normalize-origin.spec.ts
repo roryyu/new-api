@@ -1,7 +1,7 @@
 /**
  * `common.NormalizeOrigin` — the validator behind `SESSION_COOKIE_TRUSTED_URL`.
  * The accepted shape is exactly what a browser sends in an `Origin` header, so
- * both the canonical output and every rejection are asserted as Go reports them.
+ * both the canonical output and every rejection are asserted as the original implementation reports them.
  */
 
 import { OriginError, normalizeOrigin } from './normalize-origin';
@@ -31,7 +31,7 @@ describe('normalizeOrigin', () => {
   });
 
   it('rejects anything that is not a bare scheme and host', () => {
-    // Go trims surrounding space before it looks for CR or LF, so an external
+    // The original implementation trims surrounding space before it looks for CR or LF, so an external
     // newline is tolerated and only an embedded one is refused.
     expect(normalizeOrigin('  https://a.example.com  ')).toBe('https://a.example.com');
     for (const raw of ['', '   ', 'null', 'https://a.example.com\nX-Forwarded: 1']) {
@@ -50,14 +50,14 @@ describe('normalizeOrigin', () => {
   });
 
   it('reports a scheme it was not given rather than a parse failure', () => {
-    // Go's url.Parse accepts these and then fails the scheme check.
+    // The original implementation's url.Parse accepts these and then fails the scheme check.
     for (const raw of ['not a url', 'ftp://a.example.com', '//a.example.com']) {
       expect(errorText(raw)).toBe('origin scheme must be http or https');
     }
   });
 
   it('rejects a wildcard host', () => {
-    // Go reaches its host check and reports 'origin host is empty'; WHATWG URL
+    // The original implementation reaches its host check and reports 'origin host is empty'; WHATWG URL
     // parsing rejects a `*` host first, so only the rejection is guaranteed.
     expect(() => normalizeOrigin('https://*.example.com')).toThrow(OriginError);
   });

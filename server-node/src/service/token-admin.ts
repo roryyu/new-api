@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * Port of the console-facing API-token store: the read, write and search
- * helpers of `model/token.go` as the token handlers in `controller/token.go`
+ * The console-facing API-token store: the read, write and search
+ * helpers of as the token handlers in
  * drive them, plus the two key helpers they rely on — `common.GenerateKey`
- * (`common/utils.go:229`) for relay keys and `model/token.go:67` `MaskTokenKey`
+ * for relay keys and `MaskTokenKey`
  * for the masked views every list/get response returns.
  *
- * Go keeps a Redis snapshot of relay tokens (`model/token_kv_cache.go`) and
+ * The original implementation keeps a Redis snapshot of relay tokens and
  * invalidates it on every mutation. The Node relay access
  * (`src/service/relay-access.ts`) re-reads the row inside its authentication
  * transaction instead, so a write here is visible to the relay on the next
@@ -47,10 +47,10 @@ import { getMaxUserTokens } from '../setting/operation-setting/token-setting';
 import { filterTokenAutoGroups, isSelectableGroup, loadGroupSettings } from '../setting/ratio-setting/group';
 
 /**
- * `model/errors.go` reads a `*common.Message` through `errors.As`, so the
+ * Reads a `*common.Message` through `errors.As`, so the
  * handlers render `message_key`/`message_params` for translation. The service
  * carries the Message on the error; the controller passes `error.detail` to
- * `apiError`, which reproduces Go's `ApiError` body exactly.
+ * `apiError`, which reproduces the original implementation's `ApiError` body exactly.
  */
 export class TokenOperationError extends Error {
   constructor(readonly detail: Message) {
@@ -59,12 +59,12 @@ export class TokenOperationError extends Error {
   }
 }
 
-/** `common/utils.go:227` `keyChars` — the alphabet `common.GenerateKey` draws from. */
+/** `keyChars` — the alphabet `common.GenerateKey` draws from. */
 const KEY_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 const TOKEN_KEY_LENGTH = 48;
 
-/** `common/utils.go:237` `GenerateRandomCharsKey(48)` — uniform per-character draws. */
+/** `GenerateRandomCharsKey(48)` — uniform per-character draws. */
 export function generateTokenKey(): string {
   let key = '';
   for (let index = 0; index < TOKEN_KEY_LENGTH; index += 1) {
@@ -73,7 +73,7 @@ export function generateTokenKey(): string {
   return key;
 }
 
-/** `model/token.go:67` `MaskTokenKey` — byte lengths over an ASCII alphabet. */
+/** `MaskTokenKey` — byte lengths over an ASCII alphabet. */
 export function maskTokenKey(key: string): string {
   if (key === '') return '';
   if (key.length <= 4) return '*'.repeat(key.length);
@@ -81,10 +81,10 @@ export function maskTokenKey(key: string): string {
   return `${key.slice(0, 4)}**********${key.slice(-4)}`;
 }
 
-/** `common/constants.go:64` `ItemsPerPage`, the default page size. */
+/** `ItemsPerPage`, the default page size. */
 const ITEMS_PER_PAGE = 10;
 
-/** `common/page_info.go:9` `PageInfo`, with the JSON keys the console reads. */
+/** `PageInfo`, with the JSON keys the console reads. */
 export interface PageInfo {
   page: number;
   page_size: number;
@@ -99,7 +99,7 @@ function goAtoi(value: unknown): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
-/** `common/page_info.go:41` `GetPageQuery`, including its `ps`/`size` fallbacks. */
+/** `GetPageQuery`, including its `ps`/`size` fallbacks. */
 export function getPageQuery(query: Record<string, unknown>): PageInfo {
   let page = goAtoi(query['p']) ?? 0;
   let pageSize = goAtoi(query['page_size']) ?? 0;
@@ -114,10 +114,10 @@ export function getPageQuery(query: Record<string, unknown>): PageInfo {
 }
 
 /**
- * The `tokenResponse` the Go handlers build (`controller/token.go:42`): the
- * masked token row plus the decoded `auto_groups`. Go's column is `json:"-"`
- * and the response field is `null` for none. `model/token.go:39` declares the
- * JSON key set; `DeletedAt` carries no tag, so gorm's `DeletedAt.MarshalJSON`
+ * The `tokenResponse` the original implementation handlers build: the
+ * masked token row plus the decoded `auto_groups`. The original implementation's column is `json:"-"`
+ * and the response field is `null` for none. declares the
+ * JSON key set; `DeletedAt` carries no tag, so the ORM's `DeletedAt.MarshalJSON`
  * renders it as `null` for every row these views can show.
  */
 export interface TokenView {
@@ -142,13 +142,13 @@ export interface TokenView {
   allow_user_quota_query: boolean;
 }
 
-/** `controller/token.go:21` `tokenAutoGroupsInput` — presence distinguishes an explicit `null` from an absent field. */
+/** `tokenAutoGroupsInput` — presence distinguishes an explicit `null` from an absent field. */
 export interface TokenAutoGroupsInput {
   set: boolean;
   groups: string[] | null;
 }
 
-/** The fields `controller/token.go:35` `tokenRequest` binds from the console. */
+/** The fields `tokenRequest` binds from the console. */
 export interface TokenRequestBody {
   id: number;
   name: string;
@@ -206,7 +206,7 @@ function tokenView(token: Token): TokenView {
   };
 }
 
-/** `controller/token.go:47` `maxTokenQuota` — `WalletQuotaFromDecimalStrict(1e9 × QuotaPerUnit)`. */
+/** `maxTokenQuota` — `WalletQuotaFromDecimalStrict(1e9 × QuotaPerUnit)`. */
 function maxTokenQuota(): number {
   try {
     return walletQuotaFromDecimalStrict(1_000_000_000 * quotaPerUnit.value);
@@ -216,10 +216,9 @@ function maxTokenQuota(): number {
 }
 
 /**
- * `model/token.go:124` `sanitizeLikePattern` — escapes `!` and `_` with the
+ * `sanitizeLikePattern` — escapes `!` and `_` with the
  * `!` escape character, which every supported database accepts after
  * `ESCAPE '!'`, then applies `validateLikePattern`'s wildcard budget
- * (`model/token.go:138`).
  */
 function sanitizeLikePattern(input: string): string {
   const escaped = input.replaceAll('!', '!!').replaceAll('_', '!_');
@@ -244,29 +243,29 @@ function currentSeconds(): bigint {
 export class TokenAdminService {
   constructor(private readonly database: DatabaseService) {}
 
-  /** `model/token.go:443` `CountUserTokens`. */
+  /** `CountUserTokens`. */
   async countUserTokens(userId: number): Promise<number> {
     return this.database.main.token.count({ where: { user_id: userId, deleted_at: null } });
   }
 
-  /** `controller/token.go:132` `GetAllTokens` + `model/token.go:110` `GetAllUserTokens`. */
+  /** `GetAllTokens` + `GetAllUserTokens`. */
   async listTokens(userId: number, pageInfo: PageInfo): Promise<PageInfo> {
     const startIdx = (pageInfo.page - 1) * pageInfo.page_size;
     const tokens = await this.database.main.token.findMany({
       where: { user_id: userId, deleted_at: null },
       orderBy: { id: 'desc' },
-      // A negative GORM `Limit` omits the clause; a negative `Offset` is dropped.
+      // A negative the ORM `Limit` omits the clause; a negative `Offset` is dropped.
       skip: startIdx > 0 ? startIdx : 0,
       take: pageInfo.page_size > 0 ? pageInfo.page_size : undefined,
     });
-    // Go ignores the count error (`total, _ :=`), which leaves the zero value.
+    // The original implementation ignores the count error (`total, _:=`), which leaves the zero value.
     const total = await this.countUserTokens(userId).catch(() => 0);
     return { ...pageInfo, total, items: tokens.map(tokenView) };
   }
 
-  /** `controller/token.go:146` `SearchTokens` + `model/token.go:163` `SearchUserTokens`. */
+  /** `SearchTokens` + `SearchUserTokens`. */
   async searchTokens(userId: number, keyword: string, tokenQuery: string, pageInfo: PageInfo): Promise<PageInfo> {
-    // `model/token.go:161` `searchHardLimit` clamps the page the model receives.
+    // `searchHardLimit` clamps the page the model receives.
     let limit = pageInfo.page_size;
     if (limit <= 0 || limit > 100) limit = 100;
     let offset = (pageInfo.page - 1) * pageInfo.page_size;
@@ -274,7 +273,7 @@ export class TokenAdminService {
 
     const tokenKey = tokenQuery.startsWith('sk-') ? tokenQuery.slice(3) : tokenQuery;
 
-    // `model/token.go:176` — over-quota users may not fuzz-search at all.
+    // over-quota users may not fuzz-search at all.
     const maxTokens = getMaxUserTokens();
     const hasFuzzy = keyword.includes('%') || tokenKey.includes('%');
     if (hasFuzzy) {
@@ -295,9 +294,9 @@ export class TokenAdminService {
       }
     }
 
-    // The filters stay SQL LIKE with Go's `ESCAPE '!'`, because a user-supplied
+    // The filters stay SQL LIKE with the original implementation's `ESCAPE '!'`, because a user-supplied
     // `%` is a real wildcard and its case rules are the database's own — the
-    // same statement Go runs on all three engines (`model/token.go:190-206`).
+    // same statement the original implementation runs on all three engines.
     const engine = this.database.mainSource.engine;
     const column = (name: string): Prisma.Sql =>
       Prisma.raw(engine === 'postgres' ? `"${name}"` : `\`${name}\``);
@@ -313,8 +312,8 @@ export class TokenAdminService {
     }
     const where = Prisma.join(conditions, ' AND ');
     try {
-      // The count is capped by `maxTokens` exactly as Go caps the COUNT clause
-      // (`model/token.go:209`), so an over-quota user cannot force a full scan.
+      // The count is capped by `maxTokens` exactly as the original implementation caps the COUNT clause
+      // so an over-quota user cannot force a full scan.
       const countRows = await this.database.main.$queryRaw<Array<{ total: number | bigint }>>(
         Prisma.sql`SELECT COUNT(*) AS total FROM tokens WHERE ${where}`,
       );
@@ -326,7 +325,7 @@ export class TokenAdminService {
         ? []
         : await this.database.main.token.findMany({ where: { id: { in: matches.map((entry) => entry.id) } } });
       // The id query is ordered; `findMany({ where: { id: { in: ... } } })` is
-      // not, so restore Go's `id desc` order.
+      // not, so restore the original implementation's `id desc` order.
       tokens.sort((left, right) => right.id - left.id);
       return { ...pageInfo, total, items: tokens.map(tokenView) };
     } catch (error) {
@@ -339,13 +338,13 @@ export class TokenAdminService {
     }
   }
 
-  /** `controller/token.go:163` `GetToken` + `model/token.go:264` `GetTokenByIds`. */
+  /** `GetToken` + `GetTokenByIds`. */
   async getToken(id: number, userId: number): Promise<TokenView> {
     return tokenView(await this.getTokenRow(id, userId));
   }
 
   /**
-   * `controller/token.go:190` `GetTokenKey` — the unmasked key the owner may
+   * `GetTokenKey` — the unmasked key the owner may
    * re-read behind the critical rate limit. Only the id and name reach audit.
    */
   async getTokenKey(id: number, userId: number): Promise<{ id: number; name: string; key: string }> {
@@ -360,7 +359,7 @@ export class TokenAdminService {
     return { id: token.id, name: token.name, key: token.key };
   }
 
-  /** `controller/token.go:178` `GetTokenAutoGroups` + `service/group.go` `GetUserAutoGroup`. */
+  /** `GetTokenAutoGroups` + `GetUserAutoGroup`. */
   async autoGroupCatalog(userGroup: string): Promise<{ groups: string[]; max_count: number }> {
     const settings = await loadGroupSettings(this.database.main);
     return {
@@ -369,7 +368,7 @@ export class TokenAdminService {
     };
   }
 
-  /** `controller/token.go:82` `getTokenRequestUserGroup`'s database fallback. */
+  /** `getTokenRequestUserGroup`'s database fallback. */
   async requestUserGroup(userId: number, contextGroup: string): Promise<string> {
     if (contextGroup !== '') return contextGroup;
     const user = await this.database.main.user.findFirst({
@@ -381,9 +380,9 @@ export class TokenAdminService {
   }
 
   /**
-   * `controller/token.go:92` `setTokenAutoGroups` — validates the group list
+   * `setTokenAutoGroups` — validates the group list
    * against the caller's usable groups and returns the stored JSON value
-   * (`model/token.go:50` `SetAutoGroups` stores `''` for none).
+   * ( `SetAutoGroups` stores `''` for none).
    */
   private async resolveAutoGroups(userGroup: string, groups: string[] | null): Promise<string> {
     if (groups === null || groups.length === 0) return '';
@@ -408,7 +407,7 @@ export class TokenAdminService {
     return marshal(groups);
   }
 
-  /** The quota-range half of `controller/token.go:299` `AddToken`. */
+  /** The quota-range half of `AddToken`. */
   private validateQuota(remainQuota: number, unlimitedQuota: boolean): void {
     if (!unlimitedQuota) {
       if (remainQuota < 0) {
@@ -423,7 +422,7 @@ export class TokenAdminService {
     }
   }
 
-  /** `controller/token.go:299` `AddToken`. */
+  /** `AddToken`. */
   async addToken(userId: number, userGroup: string, request: TokenRequestBody): Promise<{ id: number; name: string }> {
     if (Buffer.byteLength(request.name) > 50) {
       throw new TokenOperationError(newMessage('Token name is too long'));
@@ -455,9 +454,9 @@ export class TokenAdminService {
         unlimited_quota: request.unlimited_quota,
         model_limits_enabled: request.model_limits_enabled,
         model_limits: request.model_limits,
-        // Go's nil pointer with the `default:''` tag lets the database default
+        // The original implementation's nil pointer with the `default:''` tag lets the database default
         // apply on insert, so an absent field is stored as `''` here and as
-        // `NULL` on update (`model/token.go:319` `Update` writes it back).
+        // `NULL` on update ( `Update` writes it back).
         allow_ips: request.allow_ips ?? undefined,
         group: request.group,
         cross_group_retry: crossGroupRetry,
@@ -469,10 +468,10 @@ export class TokenAdminService {
   }
 
   /**
-   * `controller/token.go:402` `UpdateToken`. The enable guards and the audit
+   * `UpdateToken`. The enable guards and the audit
    * diff (`changed_fields`, or `from`/`to` for a status-only toggle) are the
-   * handler's own contract with `middleware/audit.go:210`. The written column
-   * set mirrors `model/token.go:319` `Update`'s `Select` list.
+   * handler's own contract with. The written column
+   * set mirrors `Update`'s `Select` list.
    */
   async updateToken(
     userId: number,
@@ -547,7 +546,7 @@ export class TokenAdminService {
 
     const changedFields: string[] = [];
     if (!statusOnly) {
-      // `controller/token.go:483-504` — the audit allowlist, compared against
+      // the audit allowlist, compared against
       // the pre-update snapshot.
       const changed: Array<[string, boolean]> = [
         ['name', clean.name !== updated.name],
@@ -569,7 +568,7 @@ export class TokenAdminService {
     return { token: tokenView(updated), changedFields, statusFrom, statusTo };
   }
 
-  /** `controller/token.go:380` `DeleteToken` — the GORM soft delete. */
+  /** `DeleteToken` — the ORM soft delete. */
   async deleteToken(id: number, userId: number): Promise<{ id: number; name: string }> {
     const token = await this.getTokenRow(id, userId);
     await this.database.main.token.updateMany({
@@ -579,7 +578,7 @@ export class TokenAdminService {
     return { id: token.id, name: token.name };
   }
 
-  /** `controller/token.go:518` `DeleteTokenBatch` + `model/token.go:450` `BatchDeleteTokens`. */
+  /** `DeleteTokenBatch` + `BatchDeleteTokens`. */
   async deleteTokenBatch(ids: number[], userId: number): Promise<number> {
     if (ids.length === 0) {
       throw new TokenOperationError(newMessage('Token IDs cannot be empty'));
@@ -597,7 +596,7 @@ export class TokenAdminService {
     });
   }
 
-  /** `controller/token.go:544` `GetTokenKeysBatch` + `model/token.go:478` `GetTokenKeysByIds`. */
+  /** `GetTokenKeysBatch` + `GetTokenKeysByIds`. */
   async tokenKeys(ids: number[], userId: number): Promise<{ keys: Record<number, string>; returnedIds: number[] }> {
     const tokens = await this.database.main.token.findMany({
       where: { user_id: userId, id: { in: ids }, deleted_at: null },
@@ -612,7 +611,7 @@ export class TokenAdminService {
     return { keys, returnedIds };
   }
 
-  /** `model/token.go:264` `GetTokenByIds` — the shared row fetch for reads and writes. */
+  /** `GetTokenByIds` — the shared row fetch for reads and writes. */
   private async getTokenRow(id: number, userId: number): Promise<Token> {
     if (id === 0 || userId === 0) {
       throw new TokenOperationError(newMessage('Token ID or user ID is empty'));

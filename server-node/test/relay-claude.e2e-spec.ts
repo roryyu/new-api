@@ -1377,7 +1377,7 @@ describe('the native Claude relay', () => {
         const captured = upstreamRequests.at(-1)!;
         const url = new URL(captured.path, upstreamOrigin);
         expect(url.pathname).toBe(fixture.path);
-        // Go's RelayInfo.RequestURLPath is c.Request.URL.String(), so the original
+        // `RelayInfo.RequestURLPath` is `c.Request.URL.String()`, so the original
         // ?beta=true query is carried through for NewAPI/Sub2API channel types.
         expect(url.searchParams.get('beta')).toBe('true');
         expect(captured.headers.authorization).toBe(`Bearer ${fixture.secret}`);

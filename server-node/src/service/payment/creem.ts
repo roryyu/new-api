@@ -1,11 +1,11 @@
 /**
- * Port of `controller/topup_creem.go` and `model/topup.go`'s `RechargeCreem`.
+ * The Creem payment flow and `RechargeCreem`.
  *
  * The webhook secret is HMAC-SHA256 over the raw body, compared with
- * `timingSafeEqual` (Go used `hmac.Equal`, which is byte-length sensitive — the
+ * `timingSafeEqual` (used `hmac.Equal`, which is byte-length sensitive — the
  * port keeps that property by comparing only equal-length buffers). Test mode
- * with no configured secret skips the check exactly as Go does, and logs no
- * signature material beyond what Go logged.
+ * with no configured secret skips the check exactly as the original implementation does, and logs no
+ * signature material beyond what the original implementation logged.
  */
 
 import { createHmac } from 'node:crypto';
@@ -35,7 +35,7 @@ import {
 
 export const CREEM_SIGNATURE_HEADER = 'creem-signature';
 
-/** `setting/payment_creem.go` package vars, from option rows. */
+/** Package vars, from option rows. */
 export interface CreemSettings {
   apiKey: string;
   products: string;
@@ -64,7 +64,7 @@ export async function loadCreemSettings(executor: {
 }
 
 // ---------------------------------------------------------------------------
-// Availability (`controller/payment_webhook_availability.go`, Creem half).
+// Availability (Creem half).
 // ---------------------------------------------------------------------------
 
 /** `isCreemTopUpEnabled`. */
@@ -94,7 +94,7 @@ export function generateCreemSignature(payload: string, secret: string): string 
 
 /**
  * `verifyCreemSignature`: a configured secret is mandatory, except that test
- * mode with no secret skips the check, as Go does.
+ * mode with no secret skips the check, as the original implementation does.
  */
 export function verifyCreemSignature(payload: string, signature: string, settings: CreemSettings): boolean {
   if (settings.webhookSecret === '') {
@@ -143,7 +143,7 @@ export function parseCreemProducts(raw: string): CreemProduct[] {
 /**
  * `genCreemLink`: POST the checkout request to Creem. The test endpoint is
  * selected by `CreemTestMode`; the request carries the user's email and the
- * metadata Go sent.
+ * metadata the original implementation sent.
  */
 export async function genCreemLink(
   referenceId: string,
@@ -256,7 +256,7 @@ export function parseCreemWebhookEvent(rawBody: Buffer): CreemWebhookEvent {
 /**
  * `model.RechargeCreem`: the product's `Amount` is already the quota grant, so
  * no quota-per-unit multiplication happens here. An empty customer email on
- * the callback fills an empty user email, as Go does.
+ * the callback fills an empty user email, as the original implementation does.
  */
 export async function rechargeCreem(
   store: TopUpStore,

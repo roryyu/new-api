@@ -1,11 +1,11 @@
 /**
- * `relaykit/relayconvert/kitutil/log.go` — the kit's logging hooks and its
+ * The kit's logging hooks and its
  * `Debug` flag.
  *
  * The kit packages report rare data-shape anomalies (a converter that got a
  * payload it cannot read, an internal conversion failure) through these hooks so
  * `relaykit` stays free of the host's logger. Standalone users get the stderr
- * defaults below, which is what Go prints too; the host replaces them at
+ * defaults below, which is what the original implementation prints too; the host replaces them at
  * startup with `setLogging` / `setSystemErrorLogging`.
  *
  * `kitDebug` mirrors `common.DebugEnabled`: the host sets it once, and only

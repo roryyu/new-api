@@ -24,7 +24,7 @@ import { AuditLogService, auditResponseSuccess } from '../service/audit-log';
 const MAX_RESPONSE_CAPTURE = 64 * 1024;
 
 /**
- * `middleware/audit.go:44` `auditRouteActions` — the write routes whose handler did
+ * `auditRouteActions` — the write routes whose handler did
  * not instrument a precise audit row and whose action is therefore derived from the
  * route template. An unmapped write becomes `generic` with the method and route as its
  * parameters; the console renders a mapped action from its own i18n template.
@@ -66,7 +66,7 @@ const AUDIT_ROUTE_ACTIONS: Record<string, string> = {
 };
 
 /**
- * `middleware/audit.go:101-179` — the admin/root write-operation audit fallback Go
+ * The admin/root write-operation audit fallback the original implementation
  * installs inside `authHelper` when `minRole >= RoleAdminUser`, so every privileged
  * write leaves a trail even when a new route forgets to instrument one. A handler that
  * records its own audit row marks the request through `markAuditLogged` and this
@@ -108,7 +108,7 @@ export function createAdminAuditMiddleware(
       // `req.route` is only resolved once the router has matched the handler, so the
       // template has to be read here rather than when the tee was installed.
       const route = `${req.baseUrl}${req.route?.path ?? req.path}`;
-      // Go's router reports a group-root write as `/api/redemption/`; the Nest
+      // The original implementation's router reports a group-root write as `/api/redemption/`; the Nest
       // equivalent may register either spelling, so the map is keyed without it.
       const action = AUDIT_ROUTE_ACTIONS[`${req.method} ${route.replace(/\/$/, '')}`] ?? 'generic';
       const params: Record<string, string> = {};

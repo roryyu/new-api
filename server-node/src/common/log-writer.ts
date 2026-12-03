@@ -1,5 +1,5 @@
 /**
- * Port of the writer half of `common/sys_log.go`.
+ * The writer half.
  *
  * `LogWriter` and `ErrorLogWriter` are indirections that read
  * `gin.DefaultWriter` / `gin.DefaultErrorWriter` at write time, because log

@@ -1,5 +1,4 @@
 /**
- * Port of `tokenkit/image.go`.
  *
  * Image costs follow each provider's published sizing rules, calibrated against
  * measured upstream usage. Two numeric details are load-bearing and therefore
@@ -136,7 +135,7 @@ function openAIImageTokens(rule: OpenAIImageRule, w: number, h: number): number 
   return Math.ceil(patches * rule.multiplier);
 }
 
-/** float32 constant, matching the Go field type. */
+/** Float32 constant, matching the original implementation field type. */
 const f32 = Math.fround;
 
 function openAIImageRuleFor(model: string, detail: string): OpenAIImageRule {
@@ -366,12 +365,12 @@ function shrinkShortSide(w: number, h: number, limit: number): [number, number] 
   return [Math.max(Math.trunc((w * limit) / h), 1), limit];
 }
 
-/** Go's `(a + b - 1) / b` on ints; operands stay well inside 2^53. */
+/** The original implementation's `(a + b - 1) / b` on ints; operands stay well inside 2^53. */
 function ceilDiv(a: number, b: number): number {
   return Math.trunc((a + b - 1) / b);
 }
 
-/** Go's `math.RoundToEven`. */
+/** The original implementation's `math.RoundToEven`. */
 function roundToEven(value: number): number {
   const floor = Math.floor(value);
   const difference = value - floor;

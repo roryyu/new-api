@@ -187,7 +187,7 @@ export class BillingService {
   }
 
   async reserve(access: RelayAccess, prepared: PreparedBilling, channelId: number): Promise<BillingSession> {
-    // Playground relays bill the wallet only; Go skips `reserveToken` entirely.
+    // Playground relays bill the wallet only; the original implementation skips `reserveToken` entirely.
     const reserved = await this.database.main.$transaction(async (tx) => {
       const user = await tx.user.findFirst({
         where: { id: access.user.id, deleted_at: null },
@@ -208,7 +208,7 @@ export class BillingService {
       }
       const quotaSetting = getQuotaSetting();
       const threshold = BigInt(Math.floor(quotaSetting.trustQuotaUsd * QUOTA_PER_UNIT));
-      // A null token is the playground temp token; Go's IsPlayground path bills
+      // A null token is the playground temp token; the original implementation's IsPlayground path bills
       // the wallet only and never trusts the token quota.
       const tokenActive = token !== null && token.status === TOKEN_STATUS_ENABLED;
       const bypass =
@@ -280,7 +280,7 @@ export class BillingSession {
    * deduction share one transaction, so two concurrent responses of the same
    * session can never overdraw the wallet, and a negative charge is rejected
    * rather than credited. `used_quota` is left alone because settlement reports
-   * the session total, matching Go's `PostConsumeQuota`.
+   * the session total, matching the original implementation's `PostConsumeQuota`.
    */
   async chargeQuota(quota: number, database: DatabaseService): Promise<void> {
     if (this.finished) throw new Error('billing session already finished');
@@ -406,7 +406,7 @@ export class BillingSession {
     // session total (`quota`) because reservations and increments count the same
     // consumption once.
     const delta = quota - this.reservedQuota - this.chargedQuota;
-    // Go buffers these aggregates in batch mode (model/utils.go); the wallet
+    // The original implementation buffers these aggregates in batch mode; the wallet
     // and token remain_quota decrements stay transactional because this port
     // has no quota cache and the decrement is the only overdraft guard.
     if (this.batchUpdate.batchEnabled()) {

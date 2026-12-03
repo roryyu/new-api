@@ -1,8 +1,8 @@
 /**
- * The public read-only route groups of `router/api-router.go` and
- * `router/dashboard.go`: pricing, rankings, ratio_config, the check-in pair
+ * The public read-only route groups:
+ * pricing, rankings, ratio_config, the check-in pair
  * under `selfRoute`, the `usageRoute` token view, and the four dashboard
- * billing views. Go's `GlobalAPIRateLimit` on `dashboardRouter` is not ported
+ * billing views. The original implementation's `GlobalAPIRateLimit` on `dashboardRouter` is not ported
  * yet — the documented divergence shared with the other relay routers.
  */
 
@@ -39,7 +39,7 @@ interface HeaderNavAccess {
   requireAuth: boolean;
 }
 
-/** `middleware/header_nav.go` `parseHeaderNavAccess`. */
+/** `parseHeaderNavAccess`. */
 function parseHeaderNavAccess(raw: unknown, fallback: HeaderNavAccess): HeaderNavAccess {
   if (typeof raw === 'boolean') return { enabled: raw, requireAuth: fallback.requireAuth };
   if (typeof raw === 'string' || typeof raw === 'number') {
@@ -55,7 +55,7 @@ function parseHeaderNavAccess(raw: unknown, fallback: HeaderNavAccess): HeaderNa
   return fallback;
 }
 
-/** `middleware/header_nav.go` `parseHeaderNavBool`. */
+/** `parseHeaderNavBool`. */
 function parseHeaderNavBool(value: unknown, fallback: boolean): boolean {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'string') {

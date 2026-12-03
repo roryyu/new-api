@@ -1,5 +1,5 @@
 /**
- * The model-deployment route group — `router/api-router.go`'s
+ * The model-deployment route group — the
  * `/api/deployments` group with `middleware.AdminAuth()`.
  */
 

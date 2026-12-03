@@ -1,5 +1,5 @@
 /**
- * Port of `model/auth_flow.go`: the one-time, short-lived state an
+ * The one-time, short-lived state an
  * authentication ceremony leaves behind in the database.
  *
  * Three properties carry over because they are what the ceremonies depend on:
@@ -12,7 +12,7 @@
  *   one purpose cannot be spent on another user or session.
  * - Consumption claims with a write before it reads, because SQLite cannot
  *   reliably upgrade two concurrent deferred read transactions; the same rule
- *   that makes `model/auth_flow.go:250` do the update first.
+ * that makes do the update first.
  *
  * The Prisma client is passed in rather than reached for, so a caller that is
  * already inside a transaction hands its `TransactionClient` to the
@@ -28,7 +28,6 @@ import type { Prisma } from '../../generated/sqlite';
 import { generateHMACWithKey } from '../common/crypto';
 import { sessionSecret } from '../common/session-secret';
 
-/** `model/auth_flow.go:17-36`. */
 export const AUTH_FLOW_PURPOSE_OAUTH = 'oauth';
 export const AUTH_FLOW_PURPOSE_2FA_LOGIN = '2fa_login';
 export const AUTH_FLOW_PURPOSE_LOGIN_VERIFICATION = 'login_verification';
@@ -47,13 +46,13 @@ export const AUTH_FLOW_INTENT_LOGIN = 'login';
 export const AUTH_FLOW_INTENT_BIND = 'bind';
 export const AUTH_FLOW_INTENT_VERIFY = 'verify';
 
-/** `model/auth_flow.go:34-35` — token length and how long a spent row survives. */
+/** Token length and how long a spent row survives. */
 export const AUTH_FLOW_TOKEN_BYTES = 32;
 export const AUTH_FLOW_DEFAULT_CLEANUP_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 /**
- * `model/auth_flow.go:39-42`. The messages are the ones the gateway answers to
- * an operator's log and, through `middleware/secure_verification.go`, to the
+ * The messages are the ones the gateway answers to
+ * an operator's log and, through the security-verification middleware, to the
  * web console, so they stay verbatim.
  */
 export class AuthFlowError extends Error {
@@ -85,7 +84,7 @@ export class AuthFlowConsumedError extends AuthFlowError {
 }
 
 /**
- * `model.AuthFlow`. `tokenHash` and `payload` are `json:"-"` in Go and stay
+ * `model.AuthFlow`. `tokenHash` and `payload` are `json:"-"` and stay
  * out of anything the port serialises to a client.
  */
 export interface AuthFlowRecord {
@@ -124,7 +123,7 @@ export interface AuthFlowMatch {
 
 /**
  * `model.AuthSessionIdentity` — the server-validated identity a ceremony is
- * bound to. The versions are int64 in Go and arrive from Prisma as `bigint`, so
+ * bound to. The versions are int64 and arrive from Prisma as `bigint`, so
  * they are normalised to `number` here: every consumer compares or echoes them,
  * and a JWT claim is a JSON number either way.
  */
@@ -153,7 +152,7 @@ export type AuthFlowRunner = Prisma.TransactionClient & {
   $transaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 };
 
-/** `model/auth_flow.go:144` `authFlowTokenHash`. */
+/** `authFlowTokenHash`. */
 export function authFlowTokenHash(token: string): string {
   return generateHMACWithKey(
     Buffer.from(`auth-flow-v1:${sessionSecret.value}`, 'utf8'),
@@ -162,8 +161,8 @@ export function authFlowTokenHash(token: string): string {
 }
 
 /**
- * `model/auth_flow.go:127` `applyAuthFlowMatch`, as a Prisma `where`. Optional
- * fields filter only when non-empty, exactly as the Go helper guards each one,
+ * `applyAuthFlowMatch`, as a Prisma `where`. Optional
+ * fields filter only when non-empty, exactly as the original implementation helper guards each one,
  * so an omitted field never turns into `column = ''` and silently excludes the
  * row the caller means to spend.
  */
@@ -179,13 +178,13 @@ function authFlowWhere(token: string, match: AuthFlowMatch): Prisma.AuthFlowWher
   return where;
 }
 
-/** `model/auth_flow.go:74` — the empty-string columns Go writes for absent metadata. */
+/** The empty-string columns the original implementation writes for absent metadata. */
 function textColumn(value: string | undefined): string {
   return value ?? '';
 }
 
 /**
- * `model/auth_flow.go:217` `GetAuthFlow`, the non-consuming read a ceremony uses
+ * `GetAuthFlow`, the non-consuming read a ceremony uses
  * to show its next step.
  */
 export async function getAuthFlow(
@@ -203,7 +202,7 @@ export async function getAuthFlow(
 }
 
 /**
- * `model/auth_flow.go:152` `createAuthFlowWithTx`. Returns the opaque token to
+ * `createAuthFlowWithTx`. Returns the opaque token to
  * the caller alongside the stored row; the token itself never reaches the
  * database, only its HMAC.
  */
@@ -237,7 +236,7 @@ export async function createAuthFlow(
 }
 
 /**
- * `model/auth_flow.go:189` `ClaimExternalAuthAssertionWithTx`: records a signed
+ * `ClaimExternalAuthAssertionWithTx`: records a signed
  * provider assertion as spent, so the same assertion cannot authenticate twice.
  * The unique index makes the rejection atomic; a conflict is the answer, not an
  * error to report.
@@ -280,7 +279,7 @@ export async function claimExternalAuthAssertionWithTx(
   }
 }
 
-/** `model/auth_flow.go:180` `ClaimExternalAuthAssertion`, on its own transaction. */
+/** `ClaimExternalAuthAssertion`, on its own transaction. */
 export async function claimExternalAuthAssertion(
   runner: AuthFlowRunner,
   purpose: string,
@@ -292,7 +291,7 @@ export async function claimExternalAuthAssertion(
   );
 }
 
-/** `model/auth_flow.go:245` `ConsumeAuthFlowWithAction`, without the action. */
+/** `ConsumeAuthFlowWithAction`, without the action. */
 export async function consumeAuthFlow(
   executor: AuthFlowExecutor,
   token: string,
@@ -302,7 +301,7 @@ export async function consumeAuthFlow(
 }
 
 /**
- * `model/auth_flow.go:245` `ConsumeAuthFlowWithAction`. Runs on the executor it
+ * `ConsumeAuthFlowWithAction`. Runs on the executor it
  * is handed, so `ConsumeAuthFlow` gets a transaction from
  * `consumeAuthFlowOnRunner` and a ceremony inside its own transaction passes
  * that transaction straight in.
@@ -329,7 +328,7 @@ export async function consumeAuthFlowWithAction(
   return consumed;
 }
 
-/** `model/auth_flow.go:239` `ConsumeAuthFlow` as Go wires it: on a new transaction. */
+/** `ConsumeAuthFlow` as the original implementation wires it: on a new transaction. */
 export async function consumeAuthFlowOnRunner(
   runner: AuthFlowRunner,
   token: string,
@@ -339,7 +338,7 @@ export async function consumeAuthFlowOnRunner(
 }
 
 /**
- * `model/auth_flow.go:293` `UpdateAuthFlowPayload`: a compare-and-set on the
+ * `UpdateAuthFlowPayload`: a compare-and-set on the
  * payload of an unconsumed, unexpired flow, so of two concurrent submits of one
  * step exactly one proceeds. Reports whether this call made the change.
  */
@@ -363,7 +362,7 @@ export async function updateAuthFlowPayload(
   return result.count === 1;
 }
 
-/** `model/auth_flow.go:306` `DeleteExpiredAuthFlows`. */
+/** `DeleteExpiredAuthFlows`. */
 export async function deleteExpiredAuthFlows(
   executor: AuthFlowExecutor,
   now: Date,
@@ -409,7 +408,7 @@ function mapAuthFlow(row: {
 }
 
 /**
- * GORM's `IsZero()` plus the `After(time.Now())` guard the Go code applies; a
+ * The ORM's `IsZero` plus the `After(time.Now)` guard the original code applies; a
  * missing or unparseable date is the same rejection.
  */
 function isValidDate(value: Date): boolean {
@@ -418,7 +417,7 @@ function isValidDate(value: Date): boolean {
 
 /**
  * Prisma reports a unique-constraint violation as `P2002` on SQLite, MySQL and
- * PostgreSQL alike, which is the dialect-neutral form of Go's
+ * PostgreSQL alike, which is the dialect-neutral form of the original implementation's
  * `clause.OnConflict{DoNothing: true}` outcome.
  */
 function isUniqueViolation(error: unknown): boolean {

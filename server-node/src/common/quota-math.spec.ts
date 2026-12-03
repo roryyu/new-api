@@ -1,8 +1,8 @@
 /**
- * Jest transcription of `server-node/src/common/quota-math.ts` against the Go
- * source of truth `common/quota_math_test.go`.
+ * Jest transcription of `server-node/src/common/quota-math.ts` against the original implementation
+ * source of truth.
  *
- * Every expected number below is copied verbatim from that Go test file. No
+ * Every expected number below is copied verbatim from that the original implementation test file. No
  * expectation was weakened or invented; where the TypeScript port disagrees,
  * the test fails so the divergence is visible.
  *
@@ -17,27 +17,27 @@
  *   TestWalletQuotaFromDecimalStrict ...... 6
  *
  * Skipped / adapted cases and why:
- *   1. Go's QuotaFromFloat(math.Inf(+1)) returns MaxQuota and
- *      QuotaFromFloat(math.Inf(-1)) returns MinQuota because Go's
+ * 1. The original implementation's QuotaFromFloat(math.Inf(+1)) returns MaxQuota and
+ * QuotaFromFloat(math.Inf(-1)) returns MinQuota because the original implementation's
  *      `int(float64)` conversion of an out-of-range infinity is
  *      implementation-defined and yields the saturation bound on amd64/arm64.
  *      JS `Math.floor(Infinity)` is NaN, so the port falls into the "overflow"
  *      clamp branch and still returns MAX_QUOTA / MIN_QUOTA. The observable
  *      return value matches; only the reported clamp kind differs. Both
- *      branches are asserted here with the Go-identical numeric outcome.
- *   2. Go's `QuotaFromDecimal(decimal.NewFromFloat(42.5))` rounds half away
+ * branches are asserted here with the same numeric outcome.
+ * 2. The original implementation's `QuotaFromDecimal(decimal.NewFromFloat(42.5))` rounds half away
  *      from zero to 43 before saturating, and
  *      `QuotaFromDecimal(decimal.NewFromFloat(41.7))` rounds to 42. The TS
  *      doc-comment in quota-math.ts documents that the port takes an already
- *      rounded value instead. The Go expectations are transcribed as-is so
+ * rounded value instead. The original implementation expectations are transcribed as-is so
  *      the divergence surfaces.
  *   3. `clamp.Original` for the overflowing product is not asserted, because
- *      the Go fixture does not compare it either.
- *   4. TestWalletQuotaFromDecimalStrict passes Go's exact decimal integers as
+ * The original implementation fixture does not compare it either.
+ * 4. TestWalletQuotaFromDecimalStrict passes the original implementation's exact decimal integers as
  *      float64 arguments, since the TS entry point takes a number. 2^53-1 is not
  *      representable as float64 (it rounds to 2^53), so the "accepts the wallet
  *      maximum" case fails: the port cannot distinguish MaxWalletQuota from one
- *      above it. The Go expectation is kept as-is; fixing it needs an exact
+ * above it. The original implementation expectation is kept as-is; fixing it needs an exact
  *      integer (BigInt or decimal string) at this boundary.
  */
 
@@ -61,7 +61,7 @@ import {
 } from './quota-math';
 
 /**
- * Go: `const overflowingProduct = 2000 * 1.8446744073686647e19`
+ * The original implementation: `const overflowingProduct = 2000 * 1.8446744073686647e19`
  * 2000 quota per call * n=18446744073686646784 overflows int64.
  */
 const OVERFLOWING_PRODUCT = 2000 * 1.8446744073686647e19;
@@ -104,7 +104,7 @@ describe('TestQuotaRound', () => {
 });
 
 describe('TestQuotaFromDecimal', () => {
-  // Go feeds a shopspring decimal whose value has already been rounded to 0
+  // The original implementation feeds a shopspring decimal whose value has already been rounded to 0
   // places by the entry point: 42.5 -> 43 and 41.7 -> 42.
   const table: Array<[string, number, number]> = [
     ['decimal 42.5 rounds to 43', 42.5, 43],
@@ -212,7 +212,7 @@ describe('TestWalletQuotaFromDecimalStrict', () => {
   });
 
   it('accepts the wallet maximum', () => {
-    // Go: WalletQuotaFromDecimalStrict(decimal.NewFromInt(MaxWalletQuota)) returns
+    // The original implementation: WalletQuotaFromDecimalStrict(decimal.NewFromInt(MaxWalletQuota)) returns
     // MaxWalletQuota with no error. shopspring rounds the decimal before the
     // float64 conversion, and 2**53-1 is exactly representable, so the port must
     // round like the decimal does instead of adding a half the way math.Round does.
@@ -220,7 +220,7 @@ describe('TestWalletQuotaFromDecimalStrict', () => {
   });
 
   it('rejects one above the wallet maximum with a typed overflow clamp', () => {
-    // Go: decimal.NewFromInt(MaxWalletQuota + 1) = 2^53 exactly, the first value
+    // The original implementation: decimal.NewFromInt(MaxWalletQuota + 1) = 2^53 exactly, the first value
     // above the bound that a float64 can also hold.
     let error: unknown;
     let returned: number | undefined;
@@ -238,7 +238,7 @@ describe('TestWalletQuotaFromDecimalStrict', () => {
 });
 
 describe('strict entry points propagate the clamp as an error', () => {
-  // billingexpr_test.go asserts QuotaRoundStrict behaviour on settlement
+  // asserts QuotaRoundStrict behaviour on settlement
   // output; the shared policy lives here.
   it('quotaRoundStrict throws on overflow and returns in range', () => {
     expect(quotaRoundStrict(7500)).toBe(7500);

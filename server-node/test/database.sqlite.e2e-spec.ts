@@ -3,7 +3,7 @@
  *
  * This is the check that the schema and the client actually work together: the
  * generated migration is applied to a real SQLite file, a row is written and read
- * back through Prisma, and the pragmas that `common/database.go` argues for are
+ * back through Prisma, and the pragmas the gateway argues for are
  * confirmed on the live connection rather than assumed from the DSN.
  */
 
@@ -21,7 +21,7 @@ const root = path.resolve(__dirname, '..');
 
 /**
  * Every column the schema makes `NOT NULL` without a default. The gateway always
- * writes a whole struct, so those columns are only optional in Go's source, and
+ * writes a whole struct, so those columns are only optional in the original schema, and
  * a test insert has to say the same thing the write path does.
  */
 const EMPTY_USER = {
@@ -99,7 +99,7 @@ describe('the SQLite data layer', () => {
   it('writes and reads a wallet value wider than 32 bits', async () => {
     const created = await service.main.user.create({
       // The generated client keeps the gateway's column names, so a ported
-      // query reads like the Go it came from.
+      // query reads like the legacy query it came from.
       data: { ...EMPTY_USER, username: 'wallet', quota: 100000000n, used_quota: 0n },
     });
     expect(created.quota).toBe(100000000n);
@@ -150,7 +150,7 @@ describe('the SQLite data layer', () => {
   });
 
   it('opens ClickHouse as the log database without a Prisma client', async () => {
-    // The ClickHouse branch of `model/main.go:246` `InitLogDB`. A slave is used
+    // The ClickHouse branch of `InitLogDB`. A slave is used
     // on purpose: `migrateLOGDB` is what needs a live server, and this checks
     // the part that does not — that the engine chooses a ClickHouse client and
     // that nothing asks Prisma to drive a database it cannot drive. The DDL

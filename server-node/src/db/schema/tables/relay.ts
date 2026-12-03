@@ -1,21 +1,18 @@
 /**
- * The relay-side tables: `model/channel.go`, `model/token.go`,
- * `model/ability.go`, `model/model_meta.go`, `model/vendor_meta.go`,
- * `model/prefill_group.go`, `model/midjourney.go`, `model/task.go` and
- * `model/task_plugin.go`.
+ * The relay-side tables.
  *
  * The JSON columns are the gateway's own marshaled values (`ChannelInfo`,
  * `Properties`, `TaskPrivateData`, `dto.ChannelOtherSettings` inside
- * `settings`), which `model/*.go` reads back through `Scan`/`Value`. Prisma
+ * `settings`), which reads back through `Scan`/`Value`. Prisma
  * hands a `Json` column over as a parsed value, so the repository layer keeps
- * Go's normalization: a NULL column becomes the zero struct rather than an
+ * The original implementation's normalization: a NULL column becomes the zero struct rather than an
  * error, and a zero struct is written as NULL.
  */
 
 import type { Table } from '../columns';
 import { bigId, deletedAt, id, int32, int64, optional, required, string, text, varchar } from '../columns';
 
-/** `model/channel.go`: an upstream provider the gateway can route to. */
+/** An upstream provider the gateway can route to. */
 export const channelTable: Table = {
   model: 'Channel',
   table: 'channels',
@@ -61,7 +58,7 @@ export const channelTable: Table = {
   ],
 };
 
-/** `model/token.go`: a client-facing API key. */
+/** A client-facing API key. */
 export const tokenTable: Table = {
   model: 'Token',
   table: 'tokens',
@@ -95,7 +92,7 @@ export const tokenTable: Table = {
 };
 
 /**
- * `model/ability.go`: the routing table a request is matched against, keyed by
+ * The routing table a request is matched against, keyed by
  * group, model and channel.
  */
 export const abilityTable: Table = {
@@ -119,7 +116,7 @@ export const abilityTable: Table = {
   ],
 };
 
-/** `model/model_meta.go`: a model the console knows about. */
+/** A model the console knows about. */
 export const modelTable: Table = {
   model: 'Model',
   table: 'models',
@@ -145,7 +142,7 @@ export const modelTable: Table = {
   ],
 };
 
-/** `model/vendor_meta.go`: the publisher behind a set of models. */
+/** The publisher behind a set of models. */
 export const vendorTable: Table = {
   model: 'Vendor',
   table: 'vendors',
@@ -165,7 +162,7 @@ export const vendorTable: Table = {
   ],
 };
 
-/** `model/prefill_group.go`: a reusable chat prompt preset. */
+/** A reusable chat prompt preset. */
 export const prefillGroupTable: Table = {
   model: 'PrefillGroup',
   table: 'prefill_groups',
@@ -180,7 +177,7 @@ export const prefillGroupTable: Table = {
     deletedAt(),
   ],
   indexes: [
-    // GORM's `uniqueIndex:uk_prefill_name,where:deleted_at IS NULL`: Prisma has
+    // The ORM's `uniqueIndex:uk_prefill_name,where:deleted_at IS NULL`: Prisma has
     // no predicate for an index, so this is created as raw SQL by the migration
     // step and only where the engine has partial indexes.
     { name: 'uk_prefill_name', columns: ['name'], unique: true, whereDeletedAtIsNull: true },
@@ -189,7 +186,7 @@ export const prefillGroupTable: Table = {
   ],
 };
 
-/** `model/midjourney.go`: an Imagi/Midjourney relay request and its result. */
+/** An Imagi/Midjourney relay request and its result. */
 export const midjourneyTable: Table = {
   model: 'Midjourney',
   table: 'midjourneys',
@@ -231,7 +228,7 @@ export const midjourneyTable: Table = {
   ],
 };
 
-/** `model/task.go`: an asynchronous generation task and its billing state. */
+/** An asynchronous generation task and its billing state. */
 export const taskTable: Table = {
   model: 'Task',
   table: 'tasks',
@@ -240,7 +237,7 @@ export const taskTable: Table = {
     int64('created_at'),
     int64('updated_at'),
     // varchar(191) is the longest indexable utf8mb4 column on MySQL 5.7, which
-    // is why the Go model pins it.
+    // is why the original model pins it.
     varchar('task_id', 191),
     varchar('platform', 30),
     int32('user_id'),
@@ -273,7 +270,7 @@ export const taskTable: Table = {
   ],
 };
 
-/** `model/task_plugin.go`: a JavaScript task plugin build and its versions. */
+/** A JavaScript task plugin build and its versions. */
 export const taskPluginTable: Table = {
   model: 'TaskPlugin',
   table: 'task_plugins',
@@ -296,7 +293,7 @@ export const taskPluginTable: Table = {
   ],
 };
 
-/** The relay tables in the order `model/main.go` migrates them. */
+/** The relay tables in the order migrates them. */
 export const relayTables: Table[] = [
   channelTable,
   tokenTable,

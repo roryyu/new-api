@@ -1,8 +1,8 @@
 /**
- * `relaykit/dto/values.go` — the three lenient JSON scalars.
+ * The three lenient JSON scalars.
  *
  * Providers answer the same field as a string, a number, or a boolean depending
- * on the route and the day, and a strict decode would drop the value. Go models
+ * on the route and the day, and a strict decode would drop the value. The original implementation models
  * that with `StringValue`, `IntValue`, and `BoolValue` custom unmarshalers; the
  * acceptance order and the failure each of them reports is what a client ends up
  * seeing, so it is reproduced here.
@@ -10,13 +10,13 @@
  * `null` is a no-op for `encoding/json`: each of the three keeps its zero value
  * without an error. Two documented divergences:
  *
- * - Go decodes a number into `json.Number`, which keeps the literal as written
+ * - the original implementation decodes a number into `json.Number`, which keeps the literal as written
  *   (`1.76848816E9`), while `JSON.parse` yields a number whose text is
  *   normalised (`1768488160`). Same value, different spelling in a re-marshalled
  *   request.
- * - Go's `int` is 64-bit and its `float64` path is exact only to 53 bits, so a
- *   number beyond `Number.MAX_SAFE_INTEGER` can already be rounded on the Go
- *   side as well. The range check here is Go's int64 bound, not 2^53.
+ * - the original implementation's `int` is 64-bit and its `float64` path is exact only to 53 bits, so a
+ * number beyond `Number.MAX_SAFE_INTEGER` can already be rounded on the original implementation
+ * side as well. The range check here is the original implementation's int64 bound, not 2^53.
  */
 
 /** `encoding/json`'s wording, which these errors carry into a relay failure. */
@@ -53,8 +53,8 @@ const INT64_MIN = -9223372036854775808n;
 const INT64_MAX = 9223372036854775807n;
 
 /**
- * `IntValue`: an integer as itself, a float truncated toward zero (Go's
- * `int(f)`), or a decimal string parsed by `strconv.Atoi`.
+ * `IntValue`: an integer as itself, a float truncated toward zero (`int(f)`),
+ * or a decimal string parsed by `strconv.Atoi`.
  */
 export function toIntValue(value: unknown): number {
   if (value === null || value === undefined) return 0;
